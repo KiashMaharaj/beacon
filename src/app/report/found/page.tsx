@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
@@ -8,7 +8,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
 import { useBeacon } from '@/lib/store';
 import { foundReportSchema, type FoundReportForm } from '@/lib/schemas';
-import { confidenceLabel, type ScoredMatch } from '@/lib/matching';
+import type { ScoredMatch } from '@/lib/matching';
+import { comparePhotos } from '@/lib/photo-match';
 import type { PetReport } from '@/lib/types';
 import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
@@ -32,9 +33,12 @@ function nowTime() {
   return new Date().toTimeString().slice(0, 5);
 }
 
-function MatchCard({ match, onNotify }: { match: ScoredMatch; onNotify: () => void | Promise<void> }) {
+function MatchCard({ match, comparing, onNotify }: {
+  match: ScoredMatch;
+  comparing: boolean;
+  onNotify: () => void | Promise<void>;
+}) {
   const { report, score, reasons } = match;
-  const label = confidenceLabel(score);
   const [notified, setNotified] = useState(false);
 
   const handleNotify = async () => {
@@ -50,15 +54,15 @@ function MatchCard({ match, onNotify }: { match: ScoredMatch; onNotify: () => vo
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display font-bold text-ink dark:text-cream-50">{report.name}</h3>
-            <Badge tone={label === 'Strong' ? 'success' : label === 'Possible' ? 'warning' : 'neutral'}>
-              {score}% · {label}
+            <Badge tone="neutral" className="shrink-0">
+              Details {score}/100
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-ink-muted dark:text-stone-400">
             {[report.breed, report.colour].filter(Boolean).join(' · ')}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
-            {reasons.slice(0, 3).map((r) => (
+            {reasons.map((r) => (
               <span
                 key={r}
                 className="rounded-full bg-harbor-50 px-2 py-0.5 text-[11px] font-medium text-harbor-700 dark:bg-harbor-500/10 dark:text-harbor-300"
@@ -75,7 +79,7 @@ function MatchCard({ match, onNotify }: { match: ScoredMatch; onNotify: () => vo
             View pet
           </Button>
         </Link>
-        <Button size="sm" fullWidth variant={notified ? 'outline' : 'primary'} onClick={handleNotify} disabled={notified}>
+        <Button size="sm" fullWidth variant={notified ? 'outline' : 'primary'} onClick={handleNotify} disabled={notified || comparing}>
           {notified ? 'Owner notified ✓' : 'Notify owner'}
         </Button>
       </div>
@@ -83,9 +87,87 @@ function MatchCard({ match, onNotify }: { match: ScoredMatch; onNotify: () => vo
   );
 }
 
+function MatchList({ found, matches }: { found: PetReport; matches: ScoredMatch[] }) {
+  const { notifyOwnerOfMatch } = useBeacon();
+  const pending = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle');
+  const [ranked, setRanked] = useState<ScoredMatch[] | null>(null);
+  const canCompare = found.photoUrl && matches.filter((m) => m.report.photoUrl).length >= 2;
+
+  useEffect(() => () => pending.current?.abort(), []);
+
+  function reset() {
+    pending.current?.abort();
+    pending.current = null;
+    setRanked(null);
+    setStatus('idle');
+  }
+
+  async function compare() {
+    if (!found.photoUrl || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setStatus('loading');
+    try {
+      const next = await comparePhotos(found.photoUrl, matches, controller.signal);
+      if (controller.signal.aborted) return;
+      setRanked(next);
+      setStatus('ready');
+    } catch {
+      if (!controller.signal.aborted) setStatus('error');
+    } finally {
+      if (pending.current === controller) pending.current = null;
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {canCompare && (
+        <Card className="space-y-3 p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl">
+              <PetPhoto photoUrl={found.photoUrl} species={found.species} alt="Your found pet" rounded="rounded-2xl" />
+            </div>
+            <div>
+              <Badge tone="harbor">AI pilot</Badge>
+              <h3 className="mt-1 font-display font-bold text-ink dark:text-cream-50">Photo comparison</h3>
+            </div>
+          </div>
+          <p role="status" className="text-sm text-ink-soft dark:text-stone-300">
+            {status === 'idle' && 'Compare your photo with up to five missing pets on this device. The first use downloads a model (about 2 MB) plus software.'}
+            {status === 'loading' && 'Loading the model and comparing photos on your device…'}
+            {status === 'error' && 'We couldn’t compare enough photos. Your report is live and the original matches are still available.'}
+            {status === 'ready' && 'Photo similarity now helps order the list. The details score still uses report information only.'}
+          </p>
+          <p className="text-xs text-ink-muted dark:text-stone-400">
+            Similar backgrounds can mislead the model. Check markings and other details before contacting an owner.
+          </p>
+          {status === 'loading' || status === 'ready' ? (
+            <Button fullWidth variant="outline" onClick={reset}>
+              {status === 'loading' ? 'Cancel comparison' : 'Restore original order'}
+            </Button>
+          ) : (
+            <Button fullWidth variant="secondary" onClick={compare}>
+              {status === 'error' ? 'Try comparison again' : 'Compare photos'}
+            </Button>
+          )}
+        </Card>
+      )}
+      {(ranked ?? matches).map((m) => (
+        <MatchCard
+          key={m.report.id}
+          match={m}
+          comparing={status === 'loading'}
+          onNotify={() => notifyOwnerOfMatch(found.id, m.report.id, m.score)}
+        />
+      ))}
+    </div>
+  );
+}
+
 function FoundForm() {
   const router = useRouter();
-  const { createReport, matchesForFound, notifyOwnerOfMatch } = useBeacon();
+  const { createReport, matchesForFound } = useBeacon();
   const [step, setStep] = useState<'form' | 'result'>('form');
   const [created, setCreated] = useState<PetReport | null>(null);
   const [matches, setMatches] = useState<ScoredMatch[]>([]);
@@ -135,7 +217,7 @@ function FoundForm() {
         contactConsent: data.consent,
       });
       setCreated(report);
-      setMatches(matchesForFound(report));
+      setMatches(matchesForFound(report).filter((m) => m.report.species === report.species));
       setStep('result');
       window.scrollTo({ top: 0 });
     } catch {
@@ -170,18 +252,10 @@ function FoundForm() {
             <div className="mb-3 flex items-center gap-2">
               <SparkleIcon className="h-5 w-5 text-beacon-500" />
               <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
-                Likely matches ({matches.length})
+                Possible matches ({matches.length})
               </h2>
             </div>
-            <div className="space-y-3">
-              {matches.map((m) => (
-                <MatchCard
-                  key={m.report.id}
-                  match={m}
-                  onNotify={() => notifyOwnerOfMatch(created.id, m.report.id, m.score)}
-                />
-              ))}
-            </div>
+            <MatchList found={created} matches={matches} />
           </section>
         ) : (
           <Card className="mt-8 flex items-center gap-3 p-4">

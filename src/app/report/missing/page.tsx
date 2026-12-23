@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
 import { useBeacon } from '@/lib/store';
-import { missingReportSchema, type MissingReportForm } from '@/lib/schemas';
+import { missingReportSchema, speciesEnum, type MissingReportForm } from '@/lib/schemas';
 import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +27,13 @@ import { MapView } from '@/components/pets/MapView';
 import { MapPinIcon } from '@/components/ui/icons';
 import { prettyDate } from '@/lib/format';
 
+const lostDraftSchema = z.object({
+  name: z.string().trim().max(60),
+  species: speciesEnum,
+  breed: z.string().trim().max(80),
+  colour: z.string().trim().max(60),
+});
+
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -38,9 +46,11 @@ function MissingForm() {
   const { createReport } = useBeacon();
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [fromProfile, setFromProfile] = useState(false);
 
   const {
     register,
+    setValue,
     handleSubmit,
     control,
     watch,
@@ -60,6 +70,23 @@ function MissingForm() {
   });
 
   const values = watch();
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('beacon.lostDraft');
+      if (raw === null) return;
+      sessionStorage.removeItem('beacon.lostDraft');
+      const draft = lostDraftSchema.safeParse(JSON.parse(raw));
+      if (!draft.success) return;
+      setValue('name', draft.data.name);
+      setValue('species', draft.data.species);
+      setValue('breed', draft.data.breed);
+      setValue('colour', draft.data.colour);
+      setFromProfile(true);
+    } catch {
+      // A malformed draft or blocked storage should leave the regular form usable.
+    }
+  }, [setValue]);
 
   const goPreview = () => setStep('preview');
 
@@ -86,6 +113,13 @@ function MissingForm() {
         contactValue: data.contactValue?.trim() || null,
         contactConsent: data.consent,
       });
+      if (fromProfile) {
+        try {
+          sessionStorage.setItem('beacon.lostReport', report.id);
+        } catch {
+          // The report is already published even if this tab cannot store its ID.
+        }
+      }
       router.replace(`/pets/${report.id}?published=1`);
     } catch {
       setPublishing(false);
@@ -154,6 +188,12 @@ function MissingForm() {
   return (
     <AppShell title="Report missing pet" back>
       <form onSubmit={handleSubmit(goPreview)} className="space-y-6 pb-4">
+        {fromProfile && (
+          <p role="status" className="rounded-2xl bg-harbor-50 p-4 text-sm text-harbor-900 dark:bg-harbor-500/10 dark:text-harbor-200">
+            We filled in details from your pet’s profile. You can edit them here.
+            Add a recent photo and last seen location, then review the preview before publishing.
+          </p>
+        )}
         <div>
           <FieldLabel required>Photo</FieldLabel>
           <Controller

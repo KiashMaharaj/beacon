@@ -21,6 +21,12 @@ export type MatchStatus = 'suggested' | 'confirmed' | 'dismissed';
 export interface Database {
   public: {
     Tables: {
+      pet_care: {
+        Row: { owner_id: string; revision: number; pets: Json };
+        Insert: { owner_id: string; revision: number; pets: Json };
+        Update: { revision: number; pets: Json };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;

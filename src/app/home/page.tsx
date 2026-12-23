@@ -79,6 +79,10 @@ function HomeContent() {
         </p>
       </section>
 
+      <Link href="/care" className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-700 p-5 text-white">
+        <span><strong className="block text-lg">My pets</strong>Pet IDs, vet notes and reminders</span>
+        <ChevronRightIcon className="h-6 w-6" />
+      </Link>
       {/* Alerts nudge */}
       {!prefs.alertsEnabled && (
         <Card className="mt-5 flex items-center gap-3 border-beacon-200/70 bg-beacon-50/80 p-4 animate-fade-up dark:bg-beacon-500/10">

@@ -22,6 +22,7 @@ import { withSentryConfig } from '@sentry/nextjs';
 // build logs quiet when there's nothing to upload.
 export default withSentryConfig(nextConfig, {
   silent: true,
+  telemetry: false,
   // Route Sentry's browser requests through your own domain to dodge ad
   // blockers that would otherwise drop error reports.
   tunnelRoute: '/monitoring',

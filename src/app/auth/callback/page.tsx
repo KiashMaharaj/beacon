@@ -27,7 +27,7 @@ export default function AuthCallbackPage() {
     completeOAuth()
       .then((ok) => {
         if (cancelled) return;
-        if (ok) router.replace('/home');
+        if (ok) router.replace('/care');
         else {
           setFailed(true);
           router.replace('/welcome?error=auth');

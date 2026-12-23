@@ -1,0 +1,593 @@
+'use client';
+
+import { useEffect, useState, useRef, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Guard } from '@/components/layout/Guard';
+import { AppShell } from '@/components/layout/AppShell';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Input, Select } from '@/components/ui/Field';
+import { PetPhoto } from '@/components/pets/PetPhoto';
+import { PhotoUpload } from '@/components/pets/PhotoUpload';
+import { HeartIcon, MapPinIcon, CameraIcon, PlusIcon } from '@/components/ui/icons';
+import { VetScan } from '@/components/care/VetScan';
+import { useBeacon } from '@/lib/store';
+import { calendar, day, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
+
+const subtle = 'text-sm text-ink-muted dark:text-stone-400';
+const heading = 'font-display text-lg font-bold';
+const link = 'text-sm font-bold text-harbor-700 dark:text-harbor-300';
+function pretty(date: string) {
+  return new Date(date + 'T12:00:00').toLocaleDateString('en-ZA', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+async function thumbnail(url?: string) {
+  if (!url || (url.startsWith('data:image/jpeg;') && url.length < 150000)) return url;
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 320;
+  const size = Math.min(img.width, img.height);
+  canvas
+    .getContext('2d')!
+    .drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 320, 320);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+function ProfileForm({
+  pet,
+  save,
+  cancel,
+  remove,
+}: {
+  pet?: Pet;
+  save: (p: Pet) => void;
+  cancel?: () => void;
+  remove?: () => void;
+}) {
+  const [photo, setPhoto] = useState(pet?.photo);
+  const [error, setError] = useState('');
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const value = (name: string) => String(form.get(name) ?? '').trim();
+    if (!value('name')) return setError('Enter your pet’s name.');
+    try {
+      save({
+        ...pet,
+        id: pet?.id ?? crypto.randomUUID(),
+        name: value('name'),
+        species: value('species') as Pet['species'],
+        birth: value('birth'),
+        breed: value('breed'),
+        colour: value('colour'),
+        chip: value('chip'),
+        clinic: value('clinic'),
+        photo: await thumbnail(photo),
+        events: pet?.events ?? [],
+      });
+    } catch {
+      setError('Try a smaller photo or remove it.');
+    }
+  }
+  return (
+    <Card className="p-5">
+      <form className="space-y-4 text-sm font-medium" onSubmit={submit}>
+        <h2 className={heading}>{pet ? 'Edit pet ID' : 'Create a pet ID'}</h2>
+        <PhotoUpload value={photo} onChange={(v) => setPhoto(v ?? undefined)} />
+        <label className="block">
+          Pet name
+          <Input
+            required
+            name="name"
+            defaultValue={pet?.name}
+            maxLength={60}
+            placeholder="Your pet’s name"
+          />
+        </label>
+        <label className="block">
+          Species
+          <Select name="species" defaultValue={pet?.species}>
+            <option value="dog">Dog</option>
+            <option value="cat">Cat</option>
+            <option value="other">Other</option>
+          </Select>
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label>
+            Breed
+            <Input name="breed" defaultValue={pet?.breed} maxLength={80} />
+          </label>
+          <label>
+            Colour
+            <Input name="colour" defaultValue={pet?.colour} maxLength={60} />
+          </label>
+        </div>
+        <label className="block">
+          Date of birth
+          <Input type="date" name="birth" max={day()} defaultValue={pet?.birth} />
+        </label>
+        <label className="block">
+          Microchip number
+          <Input name="chip" defaultValue={pet?.chip} maxLength={40} />
+        </label>
+        <label className="block">
+          Usual vet or clinic
+          <Input name="clinic" defaultValue={pet?.clinic} maxLength={90} />
+        </label>
+        <p className={subtle}>
+          Only your pet’s name and species are required. This profile does not register a microchip.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <Button fullWidth type="submit">
+          Save pet
+        </Button>
+        <div className="flex justify-between">
+          {cancel && (
+            <Button type="button" variant="outline" onClick={cancel}>
+              Cancel
+            </Button>
+          )}
+          {remove && (
+            <button type="button" className="text-rose-600" onClick={remove}>
+              Delete profile
+            </button>
+          )}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function Care({ owner }: { owner: string }) {
+  const { reports } = useBeacon();
+  const router = useRouter();
+  const [book, setBook] = useState<Book>();
+  const [selected, select] = useState('');
+  const [panel, setPanel] = useState<'new' | 'edit' | 'task' | 'scan' | ''>('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState<Task>();
+  useEffect(() => {
+    let cancelled = false;
+    readBook(owner)
+      .then((value) => {
+        if (cancelled) return;
+        setBook(value);
+        try {
+          select(sessionStorage.getItem('beacon.selected.' + owner) ?? '');
+        } catch {}
+      })
+      .catch(() => {
+        if (!cancelled) setError('Unable to load your care records. Reload to try again.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [owner]);
+  const pet = book?.pets.find((p) => p.id === selected) ?? book?.pets[0];
+  function choose(id: string) {
+    select(id);
+    setPanel('');
+    setMessage('');
+    setEditing(undefined);
+    try {
+      sessionStorage.setItem('beacon.selected.' + owner, id);
+    } catch {}
+  }
+  async function save(pets: Pet[], id: string, notice: string, stay = false) {
+    if (!book || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await writeBook(owner, book, pets);
+      setBook(saved);
+      if (!stay) choose(id);
+      setMessage(notice);
+    } catch {
+      setError(
+        'Changes were not saved. Check storage or your connection and reload before retrying.',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function update(p: Pet, notice: string, stay = false) {
+    const list = book!.pets;
+    return save(
+      list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p],
+      p.id,
+      notice,
+      stay,
+    );
+  }
+  function add(title: string, date: string, source: string, scan = false) {
+    if (!pet) return;
+    const id = scan ? undefined : editing?.id;
+    if (pet.events.some((t) => t.id !== id && t.title === title && t.date === date)) {
+      setError('That reminder already exists.');
+      return;
+    }
+    const item = { title, date, source, id: id ?? crypto.randomUUID() };
+    void update(
+      { ...pet, events: [...pet.events.filter((t) => t.id !== id), item] },
+      'Reminder saved. Export it for a calendar alert.',
+      scan,
+    );
+  }
+  function lost(p: Pet) {
+    try {
+      const { name, breed, species, colour } = p;
+      sessionStorage.setItem('beacon.lostDraft', JSON.stringify({ name, breed, species, colour }));
+      sessionStorage.setItem('beacon.lostPet', owner + '|' + p.id);
+      sessionStorage.removeItem('beacon.lostReport');
+    } catch {}
+    router.push('/report/missing');
+  }
+  useEffect(() => {
+    if (!book || lock.current) return;
+    try {
+      const id = sessionStorage.getItem('beacon.lostReport');
+      const key = sessionStorage.getItem('beacon.lostPet');
+      const target = book.pets.find((p) => owner + '|' + p.id === key);
+      if (!id || !target || !reports.some((r) => r.id === id && r.reporterId === owner)) return;
+      sessionStorage.removeItem('beacon.lostReport');
+      sessionStorage.removeItem('beacon.lostPet');
+      void update({ ...target, report: id }, 'Missing report linked.');
+    } catch {}
+    // Consume the handoff once, after the signed-in user's reports have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, owner, reports]);
+  const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
+  const open = (pet?.events ?? [])
+    .filter((x) => !x.done)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const done = (pet?.events ?? [])
+    .filter((x) => x.done)
+    .sort((a, b) => b.done!.localeCompare(a.done!));
+  function task(t: Task) {
+    return (
+      <div key={t.id} className="space-y-2 border-t border-stone-200 py-4 dark:border-stone-700">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 break-words">
+            <strong>{t.title}</strong>
+            <p className={subtle}>
+              {t.done
+                ? 'Completed ' + pretty(t.done)
+                : (t.date < day() ? 'Overdue · ' : t.date === day() ? 'Today · ' : '') +
+                  pretty(t.date)}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              update(
+                {
+                  ...pet!,
+                  events: pet!.events.map((x) =>
+                    x.id === t.id ? { ...x, done: t.done ? undefined : day() } : x,
+                  ),
+                },
+                t.done ? 'Reminder restored.' : 'Added to care history.',
+              )
+            }
+          >
+            {t.done ? 'Undo' : 'Done'}
+          </Button>
+        </div>
+        {t.source && (
+          <p className="break-words text-xs text-ink-muted dark:text-stone-300">
+            Note · {t.source}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-4">
+          {!t.done && (
+            <>
+              <a
+                className={link}
+                download="Beacon.ics"
+                href={
+                  'data:text/calendar;charset=utf-8,' + encodeURIComponent(calendar(pet!.name, t))
+                }
+              >
+                Add to calendar
+              </a>
+              <button
+                className={link}
+                onClick={() => {
+                  setEditing(t);
+                  setPanel('task');
+                }}
+              >
+                Edit
+              </button>
+            </>
+          )}
+          <button
+            className={subtle}
+            onClick={() => {
+              if (confirm('Remove this entry from Beacon? Calendar copies will remain.'))
+                void update(
+                  { ...pet!, events: pet!.events.filter((x) => x.id !== t.id) },
+                  'Entry removed.',
+                );
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <AppShell
+      title="My pets"
+      action={
+        <Link href="/alerts" className={link}>
+          Alerts
+        </Link>
+      }
+    >
+      <div className="space-y-4 text-ink dark:text-cream-50">
+        {error && (
+          <p className="rounded-2xl bg-rose-100 p-3 text-sm text-rose-900" role="alert">
+            {error}{' '}
+            <button className="underline" onClick={() => location.reload()}>
+              Reload
+            </button>
+          </p>
+        )}
+        {!book && !error && <p role="status">Loading your pets…</p>}
+        {book && (
+          <fieldset className="min-w-0 space-y-4" disabled={busy}>
+            <p className="text-xs text-ink-muted dark:text-stone-400">
+              {book.cloud
+                ? 'Private · Saved to your account'
+                : 'Saved in this browser only. Use a personal device. Clearing site data removes these records.'}
+            </p>
+            {pet && (
+              <div className="flex flex-wrap items-center gap-2">
+                {book.pets.map((p) => (
+                  <button
+                    key={p.id}
+                    aria-pressed={pet.id === p.id}
+                    onClick={() => choose(p.id)}
+                    className={
+                      'max-w-full truncate rounded-full px-4 py-2 text-sm font-semibold ' +
+                      (pet.id === p.id ? 'bg-harbor-700 text-white' : 'bg-stone-100 text-stone-700')
+                    }
+                  >
+                    {p.name}
+                  </button>
+                ))}
+                <button onClick={() => setPanel('new')} className={link}>
+                  + Add pet
+                </button>
+              </div>
+            )}
+            <div role="status" className={link}>
+              {busy ? 'Saving…' : message}
+            </div>
+            {!pet || panel === 'new' || panel === 'edit' ? (
+              <ProfileForm
+                key={panel + pet?.id}
+                pet={panel === 'edit' ? pet : undefined}
+                save={(p) => update(p, 'Pet ID saved.')}
+                cancel={pet ? () => setPanel('') : undefined}
+                remove={
+                  panel === 'edit' && pet
+                    ? () => {
+                        if (
+                          confirm(
+                            'Delete this profile and its care history? Published missing reports stay separate.',
+                          )
+                        )
+                          void save(
+                            book.pets.filter((p) => p.id !== pet.id),
+                            '',
+                            'Profile deleted.',
+                          );
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <>
+                <div className="overflow-hidden rounded-4xl bg-harbor-800 p-5 text-white shadow-card">
+                  <div className="flex items-center gap-4">
+                    <div className="h-24 w-24 shrink-0">
+                      <PetPhoto photoUrl={pet.photo} species={pet.species} alt={pet.name} />
+                    </div>
+                    <div className="min-w-0 break-words">
+                      <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
+                        Beacon ID
+                      </p>
+                      <h2 className="font-display text-3xl font-bold">{pet.name}</h2>
+                      <p className="text-sm capitalize">
+                        {[pet.species, pet.breed, pet.colour].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 space-y-1 break-words text-sm">
+                    {pet.birth && <p>Born {pretty(pet.birth)}</p>}
+                    {pet.clinic && <p>Vet · {pet.clinic}</p>}
+                    {pet.chip && (
+                      <details>
+                        <summary>Microchip number</summary>
+                        {pet.chip}
+                      </details>
+                    )}
+                  </div>
+                  <div className="mt-3 flex justify-between border-t border-white/20 pt-3 text-sm">
+                    <span>BC–{pet.id.slice(0, 8).toUpperCase()}</span>
+                    <button onClick={() => setPanel('edit')} className="font-bold">
+                      Edit ID
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    onClick={() => {
+                      setEditing(undefined);
+                      setPanel(panel === 'task' ? '' : 'task');
+                    }}
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    Reminder
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setPanel(panel === 'scan' ? '' : 'scan')}
+                  >
+                    <CameraIcon className="h-4 w-4" />
+                    Scan note
+                  </Button>
+                </div>
+                {panel === 'scan' && (
+                  <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
+                )}
+                {panel === 'task' && (
+                  <Card className="p-4">
+                    <form
+                      key={editing?.id ?? 'new'}
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const fields = new FormData(e.currentTarget);
+                        add(
+                          String(fields.get('title')),
+                          String(fields.get('date')),
+                          String(fields.get('notes')).trim(),
+                        );
+                      }}
+                    >
+                      <label className="block">
+                        Care reminder
+                        <Select name="title" defaultValue={editing?.title}>
+                          {Array.from(
+                            new Set(
+                              [
+                                'Vet appointment',
+                                'NexGard',
+                                'Vaccination',
+                                'Deworming',
+                                'Grooming',
+                                'Other',
+                                editing?.title,
+                              ].filter(Boolean),
+                            ),
+                          ).map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </Select>
+                      </label>
+                      <label className="block">
+                        Due date
+                        <Input name="date" type="date" required defaultValue={editing?.date} />
+                      </label>
+                      <label className="block">
+                        Notes
+                        <Input
+                          name="notes"
+                          maxLength={180}
+                          defaultValue={editing?.source}
+                          placeholder="Clinic, time or instructions"
+                        />
+                      </label>
+                      <label className="flex gap-2 text-sm">
+                        <input type="checkbox" required />I checked the date against the appointment
+                        or care instructions.
+                      </label>
+                      <Button fullWidth type="submit">
+                        Save reminder
+                      </Button>
+                      <Button fullWidth type="button" variant="ghost" onClick={() => setPanel('')}>
+                        Cancel
+                      </Button>
+                    </form>
+                  </Card>
+                )}
+                <Card className="space-y-2 p-5">
+                  <h2 className={heading}>Coming up · {open.length}</h2>
+                  <p className={subtle}>
+                    {open.length
+                      ? 'Import an event into your calendar for an alert. Calendar copies do not sync.'
+                      : 'Add a reminder or scan a printed vet note to get started.'}
+                  </p>
+                  {open.map(task)}
+                </Card>
+                <Card className="p-5">
+                  <h2 className={heading}>Care history</h2>
+                  {done.length ? (
+                    done.map(task)
+                  ) : (
+                    <p className={subtle}>Completed reminders will appear here.</p>
+                  )}
+                </Card>
+                <Card className="space-y-2 p-5">
+                  <h2 className={heading}>Lost mode</h2>
+                  {report ? (
+                    <Link href={'/pets/' + report.id} className={link}>
+                      View missing report or mark reunited →
+                    </Link>
+                  ) : (
+                    <>
+                      <p className={subtle}>
+                        Review name, species, breed and colour before publishing. Care notes stay
+                        private.
+                      </p>
+                      <Button variant="outline" fullWidth onClick={() => lost(pet)}>
+                        Start missing report
+                      </Button>
+                    </>
+                  )}
+                </Card>
+              </>
+            )}
+            <Card className="space-y-3 p-5">
+              <h2 className={heading}>Explore nearby</h2>
+              <div className="flex flex-wrap gap-4">
+                {['Vets', 'Dog parks', 'Groomers'].map((place) => (
+                  <a
+                    key={place}
+                    target="_blank"
+                    rel="noreferrer"
+                    href={
+                      'https://www.google.com/maps/search/?api=1&query=' +
+                      encodeURIComponent(place + ' near me')
+                    }
+                    className={'flex items-center gap-1 ' + link}
+                  >
+                    <MapPinIcon className="h-4 w-4" />
+                    {place} ↗
+                  </a>
+                ))}
+              </div>
+              <p className={subtle}>Opens Google Maps using its location settings.</p>
+            </Card>
+            <Link href="/nearby" className={'flex items-center justify-center gap-2 ' + link}>
+              <HeartIcon className="h-5 w-5" />
+              Browse lost and found pets
+            </Link>
+          </fieldset>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+export default function Page() {
+  const { user, isLive } = useBeacon();
+  return (
+    <Guard>{(!isLive || user.id !== 'demo-user') && <Care key={user.id} owner={user.id} />}</Guard>
+  );
+}

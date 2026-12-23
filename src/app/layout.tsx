@@ -10,13 +10,16 @@ import { siteUrl } from '@/lib/config';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Beacon: Lost & Found Pets in Your Neighbourhood',
+    default: 'Beacon · Digital Pet ID, Care Reminders & Lost Pets',
     template: '%s · Beacon',
   },
   description:
-    'Beacon is a free neighbourhood lost-and-found app for pets. Report a missing or found dog, cat or pet, get nearby alerts, share sightings, and reunite lost pets with their families.',
+    'Create a digital pet ID, scan vet notes on your device and track care reminders. Report missing or found pets and check neighbourhood sightings.',
   applicationName: 'Beacon',
   keywords: [
+    'digital pet ID',
+    'pet care reminders',
+    'vet note scanner',
     'lost pets',
     'found pets',
     'lost and found pets',
@@ -61,8 +64,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'Beacon',
-    title: 'Beacon: Helping neighbours bring pets home',
-    description: 'Report lost or found pets, get nearby alerts, and reunite pets with their families.',
+    title: 'Beacon · Pet ID, care reminders and lost & found',
+    description: 'Keep a digital pet ID, review care dates from vet notes and find missing pets with neighbours.',
     url: siteUrl,
     images: [
       {
@@ -75,8 +78,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Beacon: Helping neighbours bring pets home',
-    description: 'Report lost or found pets, get nearby alerts, and reunite pets with their families.',
+    title: 'Beacon · Pet ID, care reminders and lost & found',
+    description: 'Keep a digital pet ID, review care dates from vet notes and find missing pets with neighbours.',
     images: ['/og-home.jpg'],
   },
 };
@@ -101,7 +104,7 @@ const structuredData = {
       url: siteUrl,
       logo: `${siteUrl}/icon-512.png`,
       email: 'support@usebeacon.co.za',
-      description: 'A free neighbourhood lost-and-found app for pets.',
+      description: 'A digital pet identity, care and neighbourhood lost-and-found app.',
       areaServed: 'ZA',
     },
     {
@@ -120,7 +123,7 @@ const structuredData = {
       operatingSystem: 'Web, Android',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'ZAR' },
       description:
-        'Report lost or found pets, get nearby alerts, and reunite pets with their families.',
+        'Keep a digital pet ID, review care dates from vet notes and find missing pets with neighbours.',
     },
   ],
 };

@@ -13,6 +13,7 @@ import type { Session } from '@supabase/supabase-js';
 import { distanceKm } from './geo';
 import { uid } from './id';
 import { findMatches, type ScoredMatch } from './matching';
+import { localKey } from './care';
 import { DEMO_USER, demoAreas, demoPrefs, demoReports } from './demo-data';
 import { getBrowserClient } from './supabase/client';
 import * as repo from './supabase/repo';
@@ -438,6 +439,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   }, [client]);
 
   const signOut = useCallback(async () => {
+    try { for (const key of ['beacon.lostDraft','beacon.lostPet','beacon.lostReport']) sessionStorage.removeItem(key); } catch {}
     if (client) await client.auth.signOut();
     setDemoSignedIn(false);
     setSession(null);
@@ -466,6 +468,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       if (!res.ok) throw new Error('Could not delete your account. Please try again.');
       await client.auth.signOut();
     }
+    try { localStorage.removeItem(localKey(session?.user.id ?? DEMO_USER.id)); } catch {}
     setDemoSignedIn(false);
     setSession(null);
   }, [client, session]);

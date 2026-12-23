@@ -162,10 +162,8 @@ export default function LandingPage() {
   // the built-in illustration so the page never breaks if the file is missing.
   const [heroImgOk, setHeroImgOk] = useState(true);
 
-  // The marketing page is public and stays reachable even when signed in (via
-  // the in-app logo), so signed-in visitors get "Open Beacon" CTAs into the app
-  // instead of being bounced away.
-  const appHref = signedIn ? '/home' : '/welcome?mode=signup';
+  const careHref = signedIn ? '/care' : '/welcome?mode=signup&next=care';
+  const finderHref = signedIn ? '/nearby' : '/welcome?mode=signup&next=finder';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -178,10 +176,10 @@ export default function LandingPage() {
             <ThemeToggle />
             {signedIn ? (
               <Link
-                href="/home"
+                href={careHref}
                 className="rounded-xl bg-beacon-gradient px-4 py-2 text-sm font-semibold text-white shadow-glow hover:brightness-105"
               >
-                Open Beacon
+                My pets
               </Link>
             ) : (
               <>
@@ -192,7 +190,7 @@ export default function LandingPage() {
                   Log in
                 </Link>
                 <Link
-                  href="/welcome?mode=signup"
+                  href={careHref}
                   className="hidden rounded-xl bg-beacon-gradient px-4 py-2 text-sm font-semibold text-white shadow-glow hover:brightness-105 sm:inline-flex"
                 >
                   Get started
@@ -217,40 +215,31 @@ export default function LandingPage() {
               className="inline-flex items-center gap-1.5 rounded-full bg-beacon-50 px-3 py-1 text-xs font-semibold text-beacon-600 dark:bg-beacon-500/10 dark:text-beacon-400"
             >
               <PawPrint className="h-3.5 w-3.5" />
-              Neighbourhood lost &amp; found for pets
+              Pet ID · Care · Lost &amp; found
             </motion.span>
             <motion.h1
               variants={fadeUp}
               className="mt-4 text-balance font-display text-4xl font-extrabold leading-[1.1] text-ink dark:text-cream-50 sm:text-5xl"
             >
-              Bring lost pets home, together.
+              Your pet’s ID and care plan, wherever you go.
             </motion.h1>
             <motion.p
               variants={fadeUp}
               className="mx-auto mt-4 max-w-md text-balance text-lg leading-relaxed text-ink-muted dark:text-stone-400 sm:mx-0"
             >
-              When a pet goes missing, every extra pair of eyes matters. Beacon rallies your
-              neighbourhood with a photo, a location and a gentle nearby alert, so the search starts
-              right away.
+              Keep your pet’s details on your phone, scan a vet note for dates and
+              review upcoming care. If a pet goes missing, turn to your neighbours for help.
             </motion.p>
             <motion.div
               variants={fadeUp}
-              className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center"
+              className="mt-7 flex flex-col items-stretch gap-3 lg:flex-row lg:items-center"
             >
-              {signedIn ? (
-                <Link href="/home" className={primaryCta}>
-                  Open Beacon
-                </Link>
-              ) : (
-                <>
-                  <Link href="/welcome?mode=signup" className={primaryCta}>
-                    Get started free
-                  </Link>
-                  <Link href="/welcome?mode=login" className={outlineCta}>
-                    I already have an account
-                  </Link>
-                </>
-              )}
+              <Link href={careHref} className={primaryCta}>
+                {signedIn ? 'My pets' : 'Create a pet ID'}
+              </Link>
+              <Link href={finderHref} className={outlineCta}>
+                Lost &amp; found
+              </Link>
             </motion.div>
           </motion.div>
           <motion.div
@@ -262,7 +251,7 @@ export default function LandingPage() {
             <motion.div
               animate={{ y: [0, -10, 0] }}
               transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-              className="flex w-full justify-center"
+              className="relative flex w-full justify-center pb-5"
             >
               {heroImgOk ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -281,6 +270,15 @@ export default function LandingPage() {
                   <CatIllustration className="absolute -right-1 top-2 h-20 w-20 animate-float" />
                 </div>
               )}
+              <div className="absolute bottom-0 left-4 right-4 mx-auto flex max-w-sm items-center gap-3 rounded-3xl border border-beacon-100 bg-white/95 p-4 shadow-soft backdrop-blur-md dark:border-stone-700 dark:bg-stone-900/95">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-harbor-50 text-harbor-700">
+                  <HeartIcon className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-ink-muted dark:text-stone-400">Sample pet ID · Milo</p>
+                  <p className="font-display font-bold text-ink dark:text-cream-50">Vet visit · 18 January</p>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         </div>
@@ -293,27 +291,27 @@ export default function LandingPage() {
             How Beacon works
           </h2>
           <p className="mt-2 text-ink-muted dark:text-stone-400">
-            Three simple steps from lost to found.
+            From a paper vet note to a reminder you can check on your phone.
           </p>
         </Reveal>
         <Reveal stagger className="grid gap-5 sm:grid-cols-3">
           <Step
             n={1}
-            icon={<CameraIcon className="h-6 w-6" />}
-            title="Report the pet"
-            body="Share a photo, the last-seen spot on the map and a few details. It takes under a minute."
+            icon={<HeartIcon className="h-6 w-6" />}
+            title="Create a digital pet ID"
+            body="Give each pet a profile. Keep their identifying details handy when you’re out and about."
           />
           <Step
             n={2}
-            icon={<BellIcon className="h-6 w-6" />}
-            title="Neighbours get alerted"
-            body="People nearby who opted in are gently notified, so the whole street can keep an eye out."
+            icon={<CameraIcon className="h-6 w-6" />}
+            title="Scan a vet note"
+            body="Read printed dates from a photo on your device. Check the suggested date against the original note before saving."
           />
           <Step
             n={3}
-            icon={<HeartIcon className="h-6 w-6" />}
-            title="Reunite them"
-            body="Sightings and matches point the way home. Mark the pet reunited and celebrate together."
+            icon={<BellIcon className="h-6 w-6" />}
+            title="Plan the next visit"
+            body="Add a reminder for a date your vet confirmed. Open your care plan to see what’s coming up and mark tasks done."
           />
         </Reveal>
       </section>
@@ -323,17 +321,17 @@ export default function LandingPage() {
         <div className="mx-auto max-w-5xl px-5">
           <Reveal className="mb-9 text-center">
             <h2 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
-              Smart matching &amp; nearby alerts
+              A neighbourhood finder for lost pets
             </h2>
             <p className="mt-2 text-ink-muted dark:text-stone-400">
-              Beacon does the watching for you.
+              Share a report, check sightings and help a pet get home.
             </p>
           </Reveal>
           <Reveal stagger className="grid gap-8 sm:grid-cols-2">
             <Feature
               icon={<SparkleIcon className="h-5 w-5" />}
-              title="Found &harr; missing matching"
-              body="Report a found pet and Beacon automatically surfaces likely matches from nearby missing reports, then notifies the owner."
+              title="Review possible matches"
+              body="Report a found pet, compare nearby missing reports and choose whether to notify an owner."
             />
             <Feature
               icon={<BellIcon className="h-5 w-5" />}
@@ -379,8 +377,8 @@ export default function LandingPage() {
               <li className="flex gap-3">
                 <ShieldIcon className="mt-0.5 h-5 w-5 shrink-0 text-beacon-500" />
                 <span className="text-[15px] leading-relaxed text-ink-soft dark:text-stone-300">
-                  <strong className="text-ink dark:text-cream-50">POPIA rights respected.</strong> See,
-                  correct or delete your data any time, and delete your account from the app.
+                  <strong className="text-ink dark:text-cream-50">Care stays on this device.</strong>{' '}
+                  Keep your original vet notes. Clearing browser data can remove local profiles and reminders.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -405,17 +403,16 @@ export default function LandingPage() {
       <section className="mx-auto max-w-5xl px-5 pb-16">
         <Reveal className="rounded-[2rem] bg-beacon-gradient px-6 py-12 text-center shadow-glow">
           <h2 className="text-balance font-display text-3xl font-extrabold text-white">
-            Ready to help bring a pet home?
+            Ready to set up your pet’s ID?
           </h2>
           <p className="mx-auto mt-3 max-w-md text-balance text-white/90">
-            Join your neighbourhood watch for pets. It&apos;s free, and it only takes a minute to
-            start.
+            Start with a profile today. Add the next appointment when your vet confirms it.
           </p>
           <Link
-            href={appHref}
+            href={careHref}
             className="mt-7 inline-flex h-14 items-center justify-center rounded-2xl bg-white px-8 text-base font-bold text-beacon-600 shadow-soft transition-all hover:bg-cream-50 active:scale-[0.98]"
           >
-            {signedIn ? 'Open Beacon' : 'Get started free'}
+            {signedIn ? 'My pets' : 'Get started free'}
           </Link>
         </Reveal>
       </section>
@@ -460,7 +457,7 @@ export default function LandingPage() {
           </div>
         </div>
         <p className="mt-5 text-center text-xs text-ink-muted/70">
-          Beacon &middot; Helping neighbours bring pets home
+          Beacon &middot; Everyday care and neighbourhood pet finding
         </p>
       </footer>
       </main>

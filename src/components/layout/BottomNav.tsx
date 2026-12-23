@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
-import { BellIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from '@/components/ui/icons';
+import { HeartIcon, HomeIcon, PlusIcon, SearchIcon, UserIcon } from '@/components/ui/icons';
 
 const items = [
-  { href: '/home', label: 'Home', icon: HomeIcon },
+  { href: '/care', label: 'My pets', icon: HeartIcon },
   { href: '/nearby', label: 'Nearby', icon: SearchIcon },
   { href: '/report', label: 'Report', icon: PlusIcon, primary: true },
-  { href: '/alerts', label: 'Alerts', icon: BellIcon },
+  { href: '/home', label: 'Community', icon: HomeIcon },
   { href: '/profile', label: 'Profile', icon: UserIcon },
 ];
 

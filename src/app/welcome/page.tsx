@@ -51,6 +51,7 @@ export default function WelcomePage() {
     enableAlerts,
   } = useBeacon();
 
+  const [destination, setDestination] = useState<'/care' | '/nearby'>('/care');
   const [phase, setPhase] = useState<Phase>('account');
   const [alertState, setAlertState] = useState<'idle' | 'requesting' | 'done'>('idle');
 
@@ -70,13 +71,15 @@ export default function WelcomePage() {
       setError('That sign-in did not complete. Please try again.');
     }
     // The landing page links here with ?mode=login or ?mode=signup.
+    // Only internal destinations, never a user-supplied URL.
+    if (params.get('next') === 'finder') setDestination('/nearby');
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);
 
   const finish = () => {
     completeOnboarding();
-    setTimeout(() => router.replace('/home'), 350);
+    setTimeout(() => router.replace(destination), 350);
   };
 
   const validate = (): string | null => {
@@ -196,7 +199,9 @@ export default function WelcomePage() {
                 {mode === 'signup' ? 'Create your account' : 'Welcome back'}
               </h1>
               <p className="mt-2 text-[15px] text-ink-muted dark:text-stone-400">
-                Join your neighbourhood watch for pets.
+                {destination === '/nearby'
+                  ? 'Browse missing and found pets near you, then share a report or sighting.'
+                  : 'Create a pet ID, scan a vet note on your device and keep track of care reminders.'}
               </p>
             </div>
 
@@ -338,8 +343,8 @@ export default function WelcomePage() {
               Enable nearby pet alerts
             </h1>
             <p className="mx-auto mt-3 max-w-sm text-balance text-[15px] leading-relaxed text-ink-muted dark:text-stone-400">
-              We&apos;ll let you know if a pet goes missing near a place you care about, so you can
-              keep an eye out. You choose the areas and how close is &ldquo;nearby&rdquo;.
+              Choose whether to hear about missing pets near your saved places. You can check
+              care reminders in your pet’s profile even if you skip these alerts.
             </p>
 
             <ul className="mx-auto mt-6 max-w-xs space-y-2.5 text-left">
@@ -370,7 +375,7 @@ export default function WelcomePage() {
                 onClick={finish}
                 className="w-full text-sm font-semibold text-ink-muted hover:text-ink-soft dark:text-stone-500"
               >
-                Maybe later
+                {destination === '/nearby' ? 'Skip to lost & found' : 'Skip to my pets'}
               </button>
             </div>
           </motion.div>

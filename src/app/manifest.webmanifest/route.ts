@@ -5,13 +5,13 @@ import { NextResponse } from 'next/server';
 export function GET() {
   return NextResponse.json({
     id: '/',
-    name: 'Beacon: Helping neighbours bring pets home',
+    name: 'Beacon: Pet care and recovery',
     short_name: 'Beacon',
     description:
-      'Beacon helps neighbours reunite lost pets. Report missing or found pets, get nearby alerts, share sightings and celebrate reunions.',
+      'Manage pet profiles and care reminders. Report missing or found pets, get nearby alerts, share sightings and celebrate reunions.',
     // Launch straight into the app (the installed app skips the marketing
     // landing at '/'); /home sends unauthenticated users to sign-in.
-    start_url: '/home?source=pwa',
+    start_url: '/care?source=pwa',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
