@@ -138,3 +138,17 @@ export const UserIcon = (p: P) => (
     <path d="M4 21a8 8 0 0 1 16 0" />
   </svg>
 );
+
+export const CalendarIcon = (p: P) => (
+  <svg {...base(p)} {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>
+  </svg>
+);
+export const PetIDIcon = (p: P) => (
+  <svg {...base(p)} {...p}>
+    <rect x="2" y="4" width="20" height="16" rx="3"/>
+    <circle cx="8" cy="10" r="2"/>
+    <path d="M5 16c0-3 6-3 6 0m3-6h4m-4 4h3"/>
+  </svg>
+);

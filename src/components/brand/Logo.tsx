@@ -49,15 +49,15 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Wordmark({ className, showTagline = false }: { className?: string; showTagline?: boolean }) {
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <LogoMark className="h-9 w-9" />
+    <div className={cn('flex items-center gap-1', className)}>
+      <LogoMark className="h-11 w-11" />
       <div className="leading-none">
-        <span className="font-display text-xl font-extrabold tracking-tight text-ink dark:text-cream-50">
+        <span className="font-display text-2xl font-extrabold tracking-[-0.06em] text-ink dark:text-cream-50">
           Beacon
         </span>
         {showTagline && (
           <span className="mt-0.5 block text-[11px] font-medium text-ink-muted dark:text-stone-400">
-            Helping neighbours bring pets home.
+            Pet care, every day.
           </span>
         )}
       </div>

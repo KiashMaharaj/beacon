@@ -206,7 +206,7 @@ export default function PrivacyPage() {
       </Section>
 
       <p className="mt-10 text-center text-xs text-ink-muted/70">
-        Beacon · Helping neighbours bring pets home ·{' '}
+        Beacon · Everyday pet care ·{' '}
         <Link href="/terms" className="underline">
           Terms of Service
         </Link>

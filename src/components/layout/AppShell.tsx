@@ -30,8 +30,8 @@ export function AppShell({
   const router = useRouter();
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-      <header className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 backdrop-blur-lg">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+      <header className="sticky top-0 z-30 flex bg-cream-50/90 dark:bg-stone-950/90 items-center gap-3 px-4 py-4 backdrop-blur-lg">
         {back ? (
           <button
             onClick={() => router.back()}
@@ -42,12 +42,12 @@ export function AppShell({
           </button>
         ) : (
           <Link href="/" aria-label="Beacon landing page" className="inline-flex">
-            <LogoMark className="h-9 w-9" />
+            <LogoMark className="-ml-2 h-11 w-11" />
           </Link>
         )}
 
         {title ? (
-          <h1 className="flex-1 truncate font-display text-lg font-bold text-ink dark:text-cream-50">
+          <h1 className="flex-1 truncate font-display text-xl font-extrabold text-ink dark:text-cream-50">
             {title}
           </h1>
         ) : (
@@ -60,7 +60,7 @@ export function AppShell({
         <ThemeToggle />
       </header>
 
-      <main className={cn('flex-1 px-4 pb-28', showNav && 'pb-32', className)}>{children}</main>
+      <main className={cn('flex-1 px-4 pb-28 sm:px-5', showNav && 'pb-32', className)}>{children}</main>
 
       {showNav && <BottomNav />}
     </div>

@@ -29,15 +29,8 @@ const tips = [
   },
 ];
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
 function HomeContent() {
-  const { reports, withDistance, user, prefs } = useBeacon();
+  const { reports, withDistance, prefs } = useBeacon();
   useViewerLocation();
 
   const nearby = useMemo(() => {
@@ -65,42 +58,12 @@ function HomeContent() {
   const activeMissing = reports.filter((r) => r.status === 'active' && r.kind === 'missing').length;
 
   return (
-    <AppShell>
-      {/* Greeting */}
-      <section className="animate-fade-up">
-        <p className="text-sm font-semibold text-beacon-600 dark:text-beacon-400">{greeting()},</p>
-        <h1 className="font-display text-2xl font-extrabold text-ink dark:text-cream-50">
-          {user.name.split(' ')[0]} 👋
-        </h1>
-        <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
-          {activeMissing > 0
-            ? `${activeMissing} pet${activeMissing > 1 ? 's are' : ' is'} missing near you. Keep an eye out.`
-            : 'All quiet nearby. Thanks for watching out for our pets.'}
-        </p>
-      </section>
-
-      <Link href="/care" className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-700 p-5 text-white">
-        <span><strong className="block text-lg">My pets</strong>Pet IDs, vet notes and reminders</span>
-        <ChevronRightIcon className="h-6 w-6" />
+    <AppShell title="Lost & found" action={<Link href="/alerts" className="text-sm font-bold">Alerts</Link>}>
+      <Link href="/nearby" className="flex items-center justify-between gap-4 rounded-3xl bg-harbor-800 p-5 text-white">
+        <span><strong className="block text-xl">Search local reports</strong>
+        <span className="text-sm">{activeMissing ? activeMissing + (activeMissing === 1 ? ' missing pet' : ' missing pets') : 'Browse missing and found pets'}</span></span>
+        <ChevronRightIcon />
       </Link>
-      {/* Alerts nudge */}
-      {!prefs.alertsEnabled && (
-        <Card className="mt-5 flex items-center gap-3 border-beacon-200/70 bg-beacon-50/80 p-4 animate-fade-up dark:bg-beacon-500/10">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-beacon-gradient text-white shadow-glow">
-            <BellIcon className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-ink dark:text-cream-50">Turn on nearby alerts</p>
-            <p className="text-xs text-ink-muted dark:text-stone-400">
-              Be the first to know if a pet goes missing near you.
-            </p>
-          </div>
-          <Link href="/alerts">
-            <Button size="sm">Enable</Button>
-          </Link>
-        </Card>
-      )}
-
       {/* Quick actions */}
       <section className="mt-6 grid grid-cols-2 gap-3">
         <Link href="/report/missing">
@@ -128,6 +91,24 @@ function HomeContent() {
           </Card>
         </Link>
       </section>
+
+      {/* Alerts nudge */}
+      {!prefs.alertsEnabled && (
+        <Card className="mt-5 flex items-center gap-3 border-beacon-200/70 bg-beacon-50/80 p-4 animate-fade-up dark:bg-beacon-500/10">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-beacon-gradient text-white shadow-glow">
+            <BellIcon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-ink dark:text-cream-50">Turn on nearby alerts</p>
+            <p className="text-xs text-ink-muted dark:text-stone-400">
+              Be the first to know if a pet goes missing near you.
+            </p>
+          </div>
+          <Link href="/alerts">
+            <Button size="sm">Enable</Button>
+          </Link>
+        </Card>
+      )}
 
       {/* Nearby missing pets */}
       <section className="mt-8">
@@ -211,7 +192,7 @@ function HomeContent() {
       </section>
 
       <p className="mt-10 text-center text-xs text-ink-muted/70">
-        Beacon · Helping neighbours bring pets home
+        Beacon · Everyday pet care
       </p>
     </AppShell>
   );

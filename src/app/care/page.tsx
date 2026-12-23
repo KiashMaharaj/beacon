@@ -10,7 +10,15 @@ import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Field';
 import { PetPhoto } from '@/components/pets/PetPhoto';
 import { PhotoUpload } from '@/components/pets/PhotoUpload';
-import { HeartIcon, MapPinIcon, CameraIcon, PlusIcon } from '@/components/ui/icons';
+import {
+  HeartIcon,
+  MapPinIcon,
+  CameraIcon,
+  PlusIcon,
+  CalendarIcon,
+  BellIcon,
+  ClockIcon,
+} from '@/components/ui/icons';
 import { VetScan } from '@/components/care/VetScan';
 import { useBeacon } from '@/lib/store';
 import { calendar, day, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
@@ -78,8 +86,12 @@ function ProfileForm({
   return (
     <Card className="p-5">
       <form className="space-y-4 text-sm font-medium" onSubmit={submit}>
-        <h2 className={heading}>{pet ? 'Edit pet ID' : 'Create a pet ID'}</h2>
-        <PhotoUpload value={photo} onChange={(v) => setPhoto(v ?? undefined)} />
+        <div>
+          <h2 className="text-2xl font-extrabold">{pet ? 'Edit pet ID' : 'Create a pet ID'}</h2>
+          <p className={subtle + ' mt-1'}>
+            Start with a name and species. You can add the rest later.
+          </p>
+        </div>
         <label className="block">
           Pet name
           <Input
@@ -98,31 +110,36 @@ function ProfileForm({
             <option value="other">Other</option>
           </Select>
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label>
-            Breed
-            <Input name="breed" defaultValue={pet?.breed} maxLength={80} />
+        <details
+          open={Boolean(pet)}
+          className="space-y-3 rounded-2xl bg-harbor-50 p-4 dark:bg-stone-800"
+        >
+          <summary className="font-bold">Photo and pet details</summary>
+          <PhotoUpload value={photo} onChange={(v) => setPhoto(v ?? undefined)} />
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              Breed
+              <Input name="breed" defaultValue={pet?.breed} maxLength={80} />
+            </label>
+            <label>
+              Colour
+              <Input name="colour" defaultValue={pet?.colour} maxLength={60} />
+            </label>
+          </div>
+          <label className="block">
+            Date of birth
+            <Input type="date" name="birth" max={day()} defaultValue={pet?.birth} />
           </label>
-          <label>
-            Colour
-            <Input name="colour" defaultValue={pet?.colour} maxLength={60} />
+          <label className="block">
+            Microchip number
+            <Input name="chip" defaultValue={pet?.chip} maxLength={40} />
           </label>
-        </div>
-        <label className="block">
-          Date of birth
-          <Input type="date" name="birth" max={day()} defaultValue={pet?.birth} />
-        </label>
-        <label className="block">
-          Microchip number
-          <Input name="chip" defaultValue={pet?.chip} maxLength={40} />
-        </label>
-        <label className="block">
-          Usual vet or clinic
-          <Input name="clinic" defaultValue={pet?.clinic} maxLength={90} />
-        </label>
-        <p className={subtle}>
-          Only your pet’s name and species are required. This profile does not register a microchip.
-        </p>
+          <label className="block">
+            Usual vet or clinic
+            <Input name="clinic" defaultValue={pet?.clinic} maxLength={90} />
+          </label>
+          <p className={subtle}>Saving a microchip number here does not register it.</p>
+        </details>
         {error && <p role="alert">{error}</p>}
         <Button fullWidth type="submit">
           Save pet
@@ -162,7 +179,17 @@ function Care({ owner }: { owner: string }) {
         if (cancelled) return;
         setBook(value);
         try {
-          select(sessionStorage.getItem('beacon.selected.' + owner) ?? '');
+          const target = new URLSearchParams(location.search).get('pet');
+          if (target && value.pets.some((p) => p.id === target)) {
+            select(target);
+            sessionStorage.setItem('beacon.selected.' + owner, target);
+            const anchor = location.hash.slice(1);
+            window.history.replaceState(window.history.state, '', '/care');
+            if (['history', 'upcoming'].includes(anchor))
+              requestAnimationFrame(() =>
+                document.getElementById(anchor)?.scrollIntoView({ block: 'start' }),
+              );
+          } else select(sessionStorage.getItem('beacon.selected.' + owner) ?? '');
         } catch {}
       })
       .catch(() => {
@@ -247,6 +274,9 @@ function Care({ owner }: { owner: string }) {
     // Consume the handoff once, after the signed-in user's reports have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, owner, reports]);
+  useEffect(() => {
+    if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'nearest' });
+  }, [panel, editing]);
   const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
   const open = (pet?.events ?? [])
     .filter((x) => !x.done)
@@ -333,8 +363,12 @@ function Care({ owner }: { owner: string }) {
     <AppShell
       title="My pets"
       action={
-        <Link href="/alerts" className={link}>
-          Alerts
+        <Link
+          href="/alerts"
+          aria-label="Neighbourhood alerts"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-soft dark:bg-stone-800"
+        >
+          <BellIcon aria-hidden />
         </Link>
       }
     >
@@ -350,11 +384,16 @@ function Care({ owner }: { owner: string }) {
         {!book && !error && <p role="status">Loading your pets…</p>}
         {book && (
           <fieldset className="min-w-0 space-y-4" disabled={busy}>
-            <p className="text-xs text-ink-muted dark:text-stone-400">
-              {book.cloud
-                ? 'Private · Saved to your account'
-                : 'Saved in this browser only. Use a personal device. Clearing site data removes these records.'}
-            </p>
+            <details className="text-xs text-ink-muted dark:text-stone-400">
+              <summary className="font-semibold">
+                {book.cloud ? 'Private · Saved to your account' : 'Saved on this browser only'}
+              </summary>
+              <p className="mt-1">
+                {book.cloud
+                  ? 'Your care records are separate from public pet reports.'
+                  : 'Use a personal device. Clearing site data removes your pet profiles and reminders.'}
+              </p>
+            </details>
             {pet && (
               <div className="flex flex-wrap items-center gap-2">
                 {book.pets.map((p) => (
@@ -375,9 +414,19 @@ function Care({ owner }: { owner: string }) {
                 </button>
               </div>
             )}
-            <div role="status" className={link}>
+            <div role="status" className={link + ' empty:hidden'}>
               {busy ? 'Saving…' : message}
             </div>
+            {!pet && (
+              <div className="relative overflow-hidden rounded-3xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/pet-care.webp"
+                  alt="A dog and a tabby cat"
+                  className="h-44 w-full object-cover object-[50%_41%]"
+                />
+              </div>
+            )}
             {!pet || panel === 'new' || panel === 'edit' ? (
               <ProfileForm
                 key={panel + pet?.id}
@@ -403,9 +452,9 @@ function Care({ owner }: { owner: string }) {
               />
             ) : (
               <>
-                <div className="overflow-hidden rounded-4xl bg-harbor-800 p-5 text-white shadow-card">
+                <div className="pet-passport overflow-hidden rounded-4xl bg-harbor-800 p-5 text-white shadow-card">
                   <div className="flex items-center gap-4">
-                    <div className="h-24 w-24 shrink-0">
+                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-3xl ring-2 ring-white/25">
                       <PetPhoto photoUrl={pet.photo} species={pet.species} alt={pet.name} />
                     </div>
                     <div className="min-w-0 break-words">
@@ -429,7 +478,9 @@ function Care({ owner }: { owner: string }) {
                     )}
                   </div>
                   <div className="mt-3 flex justify-between border-t border-white/20 pt-3 text-sm">
-                    <span>BC–{pet.id.slice(0, 8).toUpperCase()}</span>
+                    <span className="font-mono tracking-wider">
+                      BC–{pet.id.slice(0, 8).toUpperCase()}
+                    </span>
                     <button onClick={() => setPanel('edit')} className="font-bold">
                       Edit ID
                     </button>
@@ -453,72 +504,88 @@ function Care({ owner }: { owner: string }) {
                     Scan note
                   </Button>
                 </div>
-                {panel === 'scan' && (
-                  <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
+                {(panel === 'scan' || panel === 'task') && (
+                  <div id="care-editor" className="scroll-mt-24 scroll-mb-32">
+                    {panel === 'scan' && (
+                      <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
+                    )}
+                    {panel === 'task' && (
+                      <Card className="p-4">
+                        <form
+                          key={editing?.id ?? 'new'}
+                          className="space-y-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const fields = new FormData(e.currentTarget);
+                            add(
+                              String(fields.get('title')),
+                              String(fields.get('date')),
+                              String(fields.get('notes')).trim(),
+                            );
+                          }}
+                        >
+                          <label className="block">
+                            Care reminder
+                            <Select name="title" defaultValue={editing?.title}>
+                              {Array.from(
+                                new Set(
+                                  [
+                                    'Vet appointment',
+                                    'NexGard',
+                                    'Vaccination',
+                                    'Deworming',
+                                    'Grooming',
+                                    'Other',
+                                    editing?.title,
+                                  ].filter(Boolean),
+                                ),
+                              ).map((x) => (
+                                <option key={x}>{x}</option>
+                              ))}
+                            </Select>
+                          </label>
+                          <label className="block">
+                            Due date
+                            <Input name="date" type="date" required defaultValue={editing?.date} />
+                          </label>
+                          <label className="block">
+                            Notes
+                            <Input
+                              name="notes"
+                              maxLength={180}
+                              defaultValue={editing?.source}
+                              placeholder="Clinic, time or instructions"
+                            />
+                          </label>
+                          <label className="flex gap-2 text-sm">
+                            <input type="checkbox" required />I checked the date against the
+                            appointment or care instructions.
+                          </label>
+                          <Button fullWidth type="submit">
+                            Save reminder
+                          </Button>
+                          <Button
+                            fullWidth
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setPanel('')}
+                          >
+                            Cancel
+                          </Button>
+                        </form>
+                      </Card>
+                    )}
+                  </div>
                 )}
-                {panel === 'task' && (
-                  <Card className="p-4">
-                    <form
-                      key={editing?.id ?? 'new'}
-                      className="space-y-3"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const fields = new FormData(e.currentTarget);
-                        add(
-                          String(fields.get('title')),
-                          String(fields.get('date')),
-                          String(fields.get('notes')).trim(),
-                        );
-                      }}
-                    >
-                      <label className="block">
-                        Care reminder
-                        <Select name="title" defaultValue={editing?.title}>
-                          {Array.from(
-                            new Set(
-                              [
-                                'Vet appointment',
-                                'NexGard',
-                                'Vaccination',
-                                'Deworming',
-                                'Grooming',
-                                'Other',
-                                editing?.title,
-                              ].filter(Boolean),
-                            ),
-                          ).map((x) => (
-                            <option key={x}>{x}</option>
-                          ))}
-                        </Select>
-                      </label>
-                      <label className="block">
-                        Due date
-                        <Input name="date" type="date" required defaultValue={editing?.date} />
-                      </label>
-                      <label className="block">
-                        Notes
-                        <Input
-                          name="notes"
-                          maxLength={180}
-                          defaultValue={editing?.source}
-                          placeholder="Clinic, time or instructions"
-                        />
-                      </label>
-                      <label className="flex gap-2 text-sm">
-                        <input type="checkbox" required />I checked the date against the appointment
-                        or care instructions.
-                      </label>
-                      <Button fullWidth type="submit">
-                        Save reminder
-                      </Button>
-                      <Button fullWidth type="button" variant="ghost" onClick={() => setPanel('')}>
-                        Cancel
-                      </Button>
-                    </form>
-                  </Card>
-                )}
-                <Card className="space-y-2 p-5">
-                  <h2 className={heading}>Coming up · {open.length}</h2>
+                <Card id="upcoming" className="scroll-mt-24 space-y-2 p-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className={heading + ' flex items-center gap-2'}>
+                      <CalendarIcon aria-hidden /> Coming up · {open.length}
+                    </h2>
+                    <Link href="/planner" className={link}>
+                      All pets →
+                    </Link>
+                  </div>
                   <p className={subtle}>
                     {open.length
                       ? 'Import an event into your calendar for an alert. Calendar copies do not sync.'
@@ -526,8 +593,11 @@ function Care({ owner }: { owner: string }) {
                   </p>
                   {open.map(task)}
                 </Card>
-                <Card className="p-5">
-                  <h2 className={heading}>Care history</h2>
+                <Card id="history" className="scroll-mt-24 p-5">
+                  <h2 className={heading + ' mb-2 flex items-center gap-2'}>
+                    <ClockIcon aria-hidden />
+                    Care history
+                  </h2>
                   {done.length ? (
                     done.map(task)
                   ) : (
@@ -535,7 +605,7 @@ function Care({ owner }: { owner: string }) {
                   )}
                 </Card>
                 <Card className="space-y-2 p-5">
-                  <h2 className={heading}>Lost mode</h2>
+                  <h2 className={heading}>Lost &amp; found</h2>
                   {report ? (
                     <Link href={'/pets/' + report.id} className={link}>
                       View missing report or mark reunited →
@@ -543,8 +613,8 @@ function Care({ owner }: { owner: string }) {
                   ) : (
                     <>
                       <p className={subtle}>
-                        Review name, species, breed and colour before publishing. Care notes stay
-                        private.
+                        Missing your pet? Start with their ID and review the details before sharing.
+                        Care notes stay private.
                       </p>
                       <Button variant="outline" fullWidth onClick={() => lost(pet)}>
                         Start missing report
