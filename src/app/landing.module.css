@@ -130,7 +130,8 @@
 .hero h1 {
   font-size: clamp(48px, 5.95vw, 82px);
   line-height: 1.06;
-  letter-spacing: -0.071em;
+  letter-spacing: -0.055em;
+  word-spacing: 0.035em;
   font-weight: 800;
 }
 .hero h1 span {
@@ -577,7 +578,7 @@
     gap: 8px;
   }
   .small {
-    padding: 9px;
+    display: none;
   }
   .ctas a {
     font-size: 13px;
