@@ -57,7 +57,7 @@ function ProfileContent() {
         <h1 className="mt-3 font-display text-xl font-extrabold text-ink dark:text-cream-50">
           {user.name}
         </h1>
-        <p className="text-sm text-ink-muted dark:text-stone-400">Good neighbour · Beacon member</p>
+        <p className="text-sm text-ink-muted dark:text-stone-400">Beacon member</p>
 
         <div className="mt-5 flex w-full divide-x divide-stone-100 dark:divide-stone-800">
           <Stat value={mine.length} label="Reports" />
@@ -66,12 +66,13 @@ function ProfileContent() {
         </div>
       </Card>
 
+      <Link href="/care" className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-800 p-5 font-bold text-white">My pets and care plans <ChevronRightIcon /></Link>
       {/* Quick links */}
       <div className="mt-4 grid grid-cols-3 gap-3">
         <Link href="/alerts">
           <Card className="flex flex-col items-center gap-1.5 p-4 transition hover:-translate-y-0.5">
             <BellIcon className="h-5 w-5 text-beacon-500" />
-            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Alerts</span>
+            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Pet alerts</span>
           </Card>
         </Link>
         <Link href="/report/found">
@@ -83,7 +84,7 @@ function ProfileContent() {
         <Link href="/nearby">
           <Card className="flex flex-col items-center gap-1.5 p-4 transition hover:-translate-y-0.5">
             <HeartIcon className="h-5 w-5 text-rose-500" />
-            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Nearby</span>
+            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Finder</span>
           </Card>
         </Link>
       </div>
@@ -150,7 +151,7 @@ function ProfileContent() {
           Sign out
         </Button>
         <p className="mt-6 text-center text-xs text-ink-muted/70">
-          Beacon v1.0 · Helping neighbours bring pets home
+          Beacon v1.0 · Everyday pet care
         </p>
         <p className="mt-2 text-center text-xs text-ink-muted/70">
           <Link href="/privacy" className="underline hover:text-ink-soft">

@@ -27,7 +27,14 @@ export default function AuthCallbackPage() {
     completeOAuth()
       .then((ok) => {
         if (cancelled) return;
-        if (ok) router.replace('/care');
+        if (ok) {
+          let route='/care';
+          try {
+            if(sessionStorage.getItem('beacon.afterLogin')==='/home') route='/home';
+            sessionStorage.removeItem('beacon.afterLogin');
+          } catch {}
+          router.replace(route);
+        }
         else {
           setFailed(true);
           router.replace('/welcome?error=auth');

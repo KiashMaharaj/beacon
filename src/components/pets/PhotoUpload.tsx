@@ -50,7 +50,7 @@ export function PhotoUpload({
   };
 
   const actionBtn =
-    'inline-flex items-center justify-center gap-2 rounded-2xl border border-beacon-200 bg-white/70 px-3 py-2.5 text-sm font-semibold text-ink transition hover:bg-beacon-50 active:scale-[0.98] dark:border-stone-700 dark:bg-stone-800/60 dark:text-cream-50 dark:hover:bg-stone-800';
+    'inline-flex items-center justify-center gap-2 rounded-2xl border border-harbor-200 bg-white/70 px-3 py-2.5 text-sm font-semibold text-ink transition hover:bg-harbor-50 active:scale-[0.98] dark:border-stone-700 dark:bg-stone-800/60 dark:text-cream-50 dark:hover:bg-stone-800';
 
   return (
     <div className={className}>
@@ -59,19 +59,19 @@ export function PhotoUpload({
           'relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-3xl border-2 border-dashed',
           value
             ? 'border-transparent'
-            : 'border-beacon-200 bg-beacon-50/60 dark:border-stone-700 dark:bg-stone-800/40',
+            : 'border-harbor-200 bg-harbor-50/60 dark:border-stone-700 dark:bg-stone-800/40',
         )}
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="Selected pet" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex flex-col items-center gap-2 px-4 text-center text-beacon-500">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-beacon-100 text-beacon-600 dark:bg-beacon-500/15">
+          <div className="flex flex-col items-center gap-2 px-4 text-center text-harbor-700 dark:text-harbor-300">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-harbor-100 text-harbor-700 dark:bg-harbor-500/15">
               <CameraIcon className="h-6 w-6" />
             </span>
             <span className="text-sm font-semibold">Add a photo</span>
-            <span className="text-xs text-ink-muted">A clear photo helps neighbours help you</span>
+            <span className="text-xs text-ink-muted">Choose a clear photo of your pet</span>
           </div>
         )}
       </div>

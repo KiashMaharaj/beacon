@@ -3,17 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useBeacon } from '@/lib/store';
 import { Wordmark } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, FieldLabel, Input } from '@/components/ui/Field';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { PawPrint } from '@/components/illustrations/Pets';
-import { BellIcon, CheckIcon } from '@/components/ui/icons';
-
-type Phase = 'account' | 'alerts';
-
 function GoogleGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden>
@@ -48,13 +43,9 @@ export default function WelcomePage() {
     signInWithGoogle,
     sendPasswordReset,
     completeOnboarding,
-    enableAlerts,
   } = useBeacon();
 
-  const [destination, setDestination] = useState<'/care' | '/nearby'>('/care');
-  const [phase, setPhase] = useState<Phase>('account');
-  const [alertState, setAlertState] = useState<'idle' | 'requesting' | 'done'>('idle');
-
+  const [destination, setDestination] = useState<'/care' | '/home'>('/care');
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -72,14 +63,14 @@ export default function WelcomePage() {
     }
     // The landing page links here with ?mode=login or ?mode=signup.
     // Only internal destinations, never a user-supplied URL.
-    if (params.get('next') === 'finder') setDestination('/nearby');
+    if (params.get('next') === 'finder') setDestination('/home');
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);
 
   const finish = () => {
     completeOnboarding();
-    setTimeout(() => router.replace(destination), 350);
+    router.replace(destination);
   };
 
   const validate = (): string | null => {
@@ -103,7 +94,7 @@ export default function WelcomePage() {
     if (!isLive) {
       if (mode === 'signup' && marketing) void subscribeNewsletter(email, 'signup');
       signInDemo(name || 'Neighbour');
-      setPhase('alerts');
+      finish();
       return;
     }
 
@@ -121,7 +112,7 @@ export default function WelcomePage() {
       } else {
         await signInWithEmail({ email, password });
       }
-      setPhase('alerts');
+      finish();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
@@ -151,32 +142,23 @@ export default function WelcomePage() {
     setError(null);
     setBusy(true);
     try {
+      if (isLive) {
+        try {
+          sessionStorage.setItem('beacon.afterLogin', destination);
+        } catch {}
+      }
       await signInWithGoogle();
       // Live: redirects to Google and back via /auth/callback.
-      // Demo: signs in immediately, so continue to the alerts step.
-      if (!isLive) setPhase('alerts');
+      // Demo sign-in completes here.
+      if (!isLive) finish();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start Google sign-in.');
       setBusy(false);
     }
   };
 
-  const handleEnableAlerts = async () => {
-    setAlertState('requesting');
-    try {
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        await Notification.requestPermission();
-      }
-    } catch {
-      /* permission APIs vary by platform: non-fatal */
-    }
-    await enableAlerts();
-    setAlertState('done');
-    finish();
-  };
-
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 py-6">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-4 md:max-w-5xl md:px-10">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="Beacon home">
           <Wordmark />
@@ -184,203 +166,155 @@ export default function WelcomePage() {
         <ThemeToggle />
       </div>
 
-      <AnimatePresence mode="wait">
-        {phase === 'account' && (
-          <motion.div
-            key="account"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="flex flex-1 flex-col justify-center"
-          >
-            <div className="mb-6 text-center">
-              <PawPrint className="mx-auto mb-4 h-10 w-10 text-beacon-400 animate-paw-bounce" />
-              <h1 className="font-display text-2xl font-extrabold text-ink dark:text-cream-50">
-                {mode === 'signup' ? 'Create your account' : 'Welcome back'}
-              </h1>
-              <p className="mt-2 text-[15px] text-ink-muted dark:text-stone-400">
-                {destination === '/nearby'
-                  ? 'Browse missing and found pets near you, then share a report or sighting.'
-                  : 'Create a pet ID, scan a vet note on your device and keep track of care reminders.'}
-              </p>
-            </div>
-
-            {isLive && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  fullWidth
-                  size="lg"
-                  loading={busy}
-                  onClick={handleGoogle}
-                >
-                  <GoogleGlyph className="h-5 w-5" />
-                  Continue with Google
-                </Button>
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
-                  <span className="text-xs font-medium text-ink-muted">or</span>
-                  <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
-                </div>
-              </>
-            )}
-
-            <form onSubmit={submitAccount} className="space-y-4">
-              {mode === 'signup' && (
-                <div>
-                  <FieldLabel htmlFor="name" required>
-                    Your name
-                  </FieldLabel>
-                  <Input
-                    id="name"
-                    placeholder="Alex Rivera"
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-              )}
-              <div>
-                <FieldLabel htmlFor="email" required>
-                  Email
-                </FieldLabel>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              {isLive && (
-                <div>
-                  <FieldLabel htmlFor="password" required>
-                    Password
-                  </FieldLabel>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="At least 6 characters"
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-              )}
-
-              {mode === 'signup' && (
-                <label className="flex cursor-pointer items-start gap-2.5 text-left">
-                  <input
-                    type="checkbox"
-                    checked={marketing}
-                    onChange={(e) => setMarketing(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 text-beacon-500 focus:ring-beacon-400 dark:border-stone-600 dark:bg-stone-800"
-                  />
-                  <span className="text-[13px] leading-snug text-ink-muted dark:text-stone-400">
-                    Send me occasional Beacon updates, safety tips and news by email. Optional, and
-                    you can unsubscribe any time.
-                  </span>
-                </label>
-              )}
-
-              <FieldError>{error}</FieldError>
-              {info && (
-                <p className="rounded-2xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  {info}
-                </p>
-              )}
-
-              <Button type="submit" fullWidth size="lg" loading={busy}>
-                {mode === 'signup' ? 'Create account' : 'Log in'}
-              </Button>
-            </form>
-
-            {isLive && mode === 'login' && (
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                className="mt-3 w-full text-center text-sm font-semibold text-beacon-600 hover:text-beacon-700 dark:text-beacon-400"
-              >
-                Forgot password?
-              </button>
-            )}
-
-            {isLive ? (
-              <button
-                onClick={() => {
-                  setMode((m) => (m === 'signup' ? 'login' : 'signup'));
-                  setError(null);
-                  setInfo(null);
-                }}
-                className="mt-4 w-full text-sm font-semibold text-ink-muted hover:text-ink-soft dark:text-stone-500"
-              >
-                {mode === 'signup'
-                  ? 'Already have an account? Log in'
-                  : 'New to Beacon? Create an account'}
-              </button>
-            ) : (
-              <p className="mt-3 text-center text-xs text-ink-muted">
-                By continuing you agree to be a kind neighbour. 🐾
-              </p>
-            )}
-          </motion.div>
-        )}
-
-        {phase === 'alerts' && (
-          <motion.div
-            key="alerts"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="flex flex-1 flex-col justify-center text-center"
-          >
-            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-4xl bg-beacon-gradient shadow-glow">
-              <BellIcon className="h-11 w-11 text-white" />
-            </div>
-            <h1 className="text-balance font-display text-2xl font-extrabold text-ink dark:text-cream-50">
-              Enable nearby pet alerts
+      <div className="my-auto grid items-center gap-8 py-6 md:grid-cols-2 md:gap-14">
+        <div className="overflow-hidden rounded-[2rem]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/pet-care.webp"
+            alt="A dog and a tabby cat resting together"
+            className="h-32 w-full object-cover object-[50%_40%] md:h-[540px]"
+          />
+        </div>
+        <motion.div
+          key="account"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          className="flex flex-1 flex-col justify-center"
+        >
+          <div className="mb-6 text-left">
+            <h1 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
+              {mode === 'signup' ? 'Create your account' : 'Welcome back'}
             </h1>
-            <p className="mx-auto mt-3 max-w-sm text-balance text-[15px] leading-relaxed text-ink-muted dark:text-stone-400">
-              Choose whether to hear about missing pets near your saved places. You can check
-              care reminders in your pet’s profile even if you skip these alerts.
+            <p className="mt-2 text-[15px] text-ink-muted dark:text-stone-400">
+              {destination === '/home'
+                ? 'Browse missing and found pets near you, then share a report or sighting.'
+                : 'Keep pet IDs, upcoming visits and care history together.'}
             </p>
+          </div>
 
-            <ul className="mx-auto mt-6 max-w-xs space-y-2.5 text-left">
-              {[
-                'Only alerts near your saved areas',
-                'No continuous background tracking, ever',
-                'Turn it off anytime in settings',
-              ].map((t) => (
-                <li key={t} className="flex items-center gap-2.5 text-sm text-ink-soft dark:text-stone-300">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15">
-                    <CheckIcon className="h-4 w-4" />
-                  </span>
-                  {t}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8 space-y-3">
+          {isLive && (
+            <>
               <Button
+                type="button"
+                variant="outline"
                 fullWidth
                 size="lg"
-                loading={alertState === 'requesting'}
-                onClick={handleEnableAlerts}
+                loading={busy}
+                onClick={handleGoogle}
               >
-                Enable alerts
+                <GoogleGlyph className="h-5 w-5" />
+                Continue with Google
               </Button>
-              <button
-                onClick={finish}
-                className="w-full text-sm font-semibold text-ink-muted hover:text-ink-soft dark:text-stone-500"
-              >
-                {destination === '/nearby' ? 'Skip to lost & found' : 'Skip to my pets'}
-              </button>
+              <div className="my-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+                <span className="text-xs font-medium text-ink-muted">or</span>
+                <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+              </div>
+            </>
+          )}
+
+          <form onSubmit={submitAccount} className="space-y-4">
+            {mode === 'signup' && (
+              <div>
+                <FieldLabel htmlFor="name" required>
+                  Your name
+                </FieldLabel>
+                <Input
+                  id="name"
+                  placeholder="Alex Rivera"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            )}
+            <div>
+              <FieldLabel htmlFor="email" required>
+                Email
+              </FieldLabel>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            {isLive && (
+              <div>
+                <FieldLabel htmlFor="password" required>
+                  Password
+                </FieldLabel>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="At least 6 characters"
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            )}
+
+            {mode === 'signup' && (
+              <label className="flex cursor-pointer items-start gap-2.5 text-left">
+                <input
+                  type="checkbox"
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 text-beacon-500 focus:ring-beacon-400 dark:border-stone-600 dark:bg-stone-800"
+                />
+                <span className="text-[13px] leading-snug text-ink-muted dark:text-stone-400">
+                  Send me occasional Beacon updates, safety tips and news by email. Optional, and
+                  you can unsubscribe any time.
+                </span>
+              </label>
+            )}
+
+            <FieldError>{error}</FieldError>
+            {info && (
+              <p className="rounded-2xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                {info}
+              </p>
+            )}
+
+            <Button type="submit" fullWidth size="lg" loading={busy}>
+              {mode === 'signup' ? 'Create account' : 'Log in'}
+            </Button>
+          </form>
+
+          {isLive && mode === 'login' && (
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="mt-3 w-full text-center text-sm font-semibold text-beacon-600 hover:text-beacon-700 dark:text-beacon-400"
+            >
+              Forgot password?
+            </button>
+          )}
+
+          {isLive ? (
+            <button
+              onClick={() => {
+                setMode((m) => (m === 'signup' ? 'login' : 'signup'));
+                setError(null);
+                setInfo(null);
+              }}
+              className="mt-4 w-full text-sm font-semibold text-ink-muted hover:text-ink-soft dark:text-stone-500"
+            >
+              {mode === 'signup'
+                ? 'Already have an account? Log in'
+                : 'New to Beacon? Create an account'}
+            </button>
+          ) : (
+            <p className="mt-3 text-center text-xs text-ink-muted">
+              Demo mode · Records stay in this browser.
+            </p>
+          )}
+        </motion.div>
+      </div>
     </div>
   );
 }

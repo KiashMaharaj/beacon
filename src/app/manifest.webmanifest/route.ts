@@ -17,8 +17,8 @@ export function GET() {
     orientation: 'portrait',
     lang: 'en-GB',
     dir: 'ltr',
-    background_color: '#fff7ed',
-    theme_color: '#f97316',
+    background_color: '#faf9f3',
+    theme_color: '#165948',
     categories: ['social', 'lifestyle', 'utilities'],
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -27,6 +27,7 @@ export function GET() {
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
     shortcuts: [
+      { name: 'Care planner', short_name: 'Planner', url: '/planner', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
       {
         name: 'Report a missing pet',
         short_name: 'Missing',

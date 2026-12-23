@@ -15,11 +15,11 @@ const variants: Record<Variant, string> = {
   primary:
     'bg-beacon-gradient text-white shadow-glow hover:brightness-105 active:brightness-95 focus-visible:ring-beacon-400',
   secondary:
-    'bg-harbor-600 text-white shadow-soft hover:bg-harbor-700 active:bg-harbor-800 focus-visible:ring-harbor-400',
+    'bg-harbor-100 text-harbor-900 hover:bg-harbor-200 active:bg-harbor-800 focus-visible:ring-harbor-400',
   outline:
-    'border border-beacon-200 bg-white/70 text-ink hover:bg-beacon-50 dark:border-stone-700 dark:bg-stone-800/60 dark:text-cream-50 dark:hover:bg-stone-800 focus-visible:ring-beacon-400',
+    'border border-harbor-200 bg-white/70 text-ink hover:bg-harbor-50 dark:border-stone-700 dark:bg-stone-800/60 dark:text-cream-50 dark:hover:bg-stone-800 focus-visible:ring-beacon-400',
   ghost:
-    'text-ink-soft hover:bg-beacon-50 dark:text-stone-300 dark:hover:bg-stone-800 focus-visible:ring-beacon-300',
+    'text-ink-soft hover:bg-harbor-50 dark:text-stone-300 dark:hover:bg-stone-800 focus-visible:ring-beacon-300',
   danger:
     'bg-rose-500 text-white shadow-soft hover:bg-rose-600 active:bg-rose-700 focus-visible:ring-rose-300',
 };
@@ -39,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center rounded-2xl font-semibold transition-all duration-200',
+        'inline-flex items-center justify-center rounded-full font-bold transition-all duration-200',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent',
         'disabled:cursor-not-allowed disabled:opacity-60 active:scale-[0.98]',
         variants[variant],

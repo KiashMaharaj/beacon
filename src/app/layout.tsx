@@ -69,10 +69,10 @@ export const metadata: Metadata = {
     url: siteUrl,
     images: [
       {
-        url: '/og-home.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Beacon - helping neighbours bring lost pets home',
+        url: '/pet-care.webp',
+        width: 1240,
+        height: 1240,
+        alt: 'Beacon · Everyday pet care',
       },
     ],
   },
@@ -80,18 +80,17 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Beacon · Pet ID, care reminders and lost & found',
     description: 'Keep a digital pet ID, review care dates from vet notes and find missing pets with neighbours.',
-    images: ['/og-home.jpg'],
+    images: ['/pet-care.webp'],
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fff7ed' },
+    { media: '(prefers-color-scheme: light)', color: '#faf9f3' },
     { media: '(prefers-color-scheme: dark)', color: '#0c0a09' },
   ],
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 const structuredData = {
@@ -133,6 +132,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <ThemeScript />
+        <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
