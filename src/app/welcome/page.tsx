@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { destination as resolveDestination } from '@/lib/destinations';
 import { useBeacon } from '@/lib/store';
+import Loading from '@/app/loading';
 import { Wordmark } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, FieldLabel, Input } from '@/components/ui/Field';
@@ -46,6 +47,7 @@ export default function WelcomePage() {
     completeOnboarding,
   } = useBeacon();
 
+  const [resolved, setResolved] = useState(false);
   const [destination, setDestination] = useState('/home');
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [name, setName] = useState('');
@@ -65,6 +67,7 @@ export default function WelcomePage() {
     // The landing page links here with ?mode=login or ?mode=signup.
     // Only internal destinations, never a user-supplied URL.
     setDestination(resolveDestination(params.get('next')));
+    setResolved(true);
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);
@@ -161,6 +164,7 @@ export default function WelcomePage() {
     }
   };
 
+  if (!resolved) return <Loading />;
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-4 md:max-w-5xl md:px-10">
       <div className="flex items-center justify-between">
@@ -170,36 +174,58 @@ export default function WelcomePage() {
         <ThemeToggle />
       </div>
 
-      <div className="my-auto grid items-center gap-8 py-6 md:grid-cols-2 md:gap-14">
-        <div className="overflow-hidden rounded-[2rem]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/pet-care.webp"
-            alt="A dog and a tabby cat resting together"
-            className="h-32 w-full object-cover object-[50%_40%] md:h-[540px]"
-          />
-        </div>
+      <div className="my-auto grid items-center gap-5 py-4 md:grid-cols-2 md:gap-14">
+        <section className="space-y-3">
+          {['/home', '/care', '/business', '/discover'].includes(destination) ? (
+            <fieldset>
+              <legend className="mb-3 text-base font-bold">How would you like to start?</legend>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl bg-harbor-100 p-1 dark:bg-stone-800 md:grid-cols-1">
+                {[
+                  ['Pet owner', '/home', 'Manage pet IDs and care dates'],
+                  ['Business', '/business', 'Set up an inbox for visits and records'],
+                  ['Explore', '/discover', 'Browse places and set up later'],
+                ].map(([label, url, hint]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={(destination === '/care' ? '/home' : destination) === url}
+                    className="min-h-11 rounded-xl px-1 py-2 text-sm font-bold aria-pressed:bg-harbor-800 aria-pressed:text-white md:p-4 md:text-left"
+                    onClick={() => setDestination(url)}
+                  >
+                    {label}
+                    <span className="hidden text-sm font-normal md:block">{hint}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-sm">You can switch later in More.</p>
+            </fieldset>
+          ) : (
+            <p className="text-sm">Continue where you left off after signing in.</p>
+          )}
+        </section>
         <motion.div
           key="account"
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
           className="flex flex-1 flex-col justify-center"
         >
           <div className="mb-6 text-left">
-            <h1 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
+            <h1 className="font-display text-xl font-extrabold text-ink dark:text-cream-50">
               {mode === 'signup' ? 'Create your account' : 'Welcome back'}
             </h1>
             <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
-              {destination === '/invite'
-                ? 'Use your invited email. After confirmation return to the invitation to review the request.'
-                : destination === '/business'
-                  ? 'Open the free business pilot to request records from pet owners and review submissions.'
-                  : destination === '/requests'
-                    ? 'Review provider requests or prepare a private record pack.'
-                    : destination === '/community'
-                      ? 'Browse missing and found pets near you, then share a report or sighting.'
-                      : 'Keep pet IDs, upcoming visits and care history together.'}
+              {destination === '/discover'
+                ? 'Start with local places. Add a pet or business whenever you’re ready.'
+                : destination === '/invite'
+                  ? 'Use your invited email. After confirmation return to the invitation to review the request.'
+                  : destination === '/business'
+                    ? 'Open the free business pilot to request records from pet owners and review submissions.'
+                    : destination === '/requests'
+                      ? 'Review provider requests or prepare a private record pack.'
+                      : destination === '/community'
+                        ? 'Browse missing and found pets near you, then share a report or sighting.'
+                        : 'Keep pet IDs, upcoming visits and care history together.'}
             </p>
           </div>
 

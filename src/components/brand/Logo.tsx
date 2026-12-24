@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 64 64"
+      width="32" height="32" viewBox="0 0 64 64"
       className={cn('h-10 w-10', className)}
       role="img"
       aria-label="Beacon logo"
@@ -50,9 +50,9 @@ export function LogoMark({ className }: { className?: string }) {
 export function Wordmark({ className, showTagline = false }: { className?: string; showTagline?: boolean }) {
   return (
     <div className={cn('flex items-center gap-1', className)}>
-      <LogoMark className="h-11 w-11" />
+      <LogoMark className="h-9 w-9" />
       <div className="leading-none">
-        <span className="font-display text-2xl font-extrabold tracking-[-0.06em] text-ink dark:text-cream-50">
+        <span className="font-display text-xl font-extrabold tracking-[-0.06em] text-ink dark:text-cream-50">
           Beacon
         </span>
         {showTagline && (

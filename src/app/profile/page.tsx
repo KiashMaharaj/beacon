@@ -1,5 +1,6 @@
 'use client';
 
+import { NetworkSettings } from '@/components/care/Network';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,36 +45,34 @@ function ProfileContent() {
   };
 
   return (
-    <AppShell title="Profile">
-      <Card className="flex flex-col items-center p-6 text-center">
-        <Avatar name={user.name} src={user.avatarUrl} size={72} />
-        <h1 className="mt-3 font-display text-xl font-extrabold text-ink dark:text-cream-50">
+    <AppShell title="More">
+      <Card className="flex items-center gap-3 p-3">
+        <Avatar name={user.name} src={user.avatarUrl} size={44} />
+        <h2 className="min-w-0 flex-1 truncate font-display text-lg font-extrabold text-ink dark:text-cream-50">
           {user.name}
-        </h1>
+        </h2>
         <p className="text-sm text-ink-muted dark:text-stone-400">Beacon member</p>
       </Card>
 
-      <Link
-        href="/care"
-        className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-800 p-5 font-bold text-white"
-      >
+      <Link className="mt-2 flex min-h-12 items-center justify-between p-3 font-bold" href="/home">
+        Pet owner home <ChevronRightIcon />
+      </Link>
+      <Link href="/care" className="flex min-h-12 items-center justify-between p-3 font-bold">
         My pets and care plans <ChevronRightIcon />
       </Link>
-      <Link
-        href="/alerts"
-        className="mt-3 flex items-center gap-3 rounded-3xl bg-harbor-100 p-5 font-bold text-harbor-900"
-      >
+      <Link href="/alerts" className="flex min-h-12 items-center gap-3 p-3 font-bold">
         <BellIcon /> Neighbourhood notifications
       </Link>
-      <Link
-        href="/requests"
-        className="mt-3 flex min-h-12 items-center justify-between p-3 font-bold"
-      >
+      <Link href="/requests" className="flex min-h-12 items-center justify-between p-3 font-bold">
         My record requests <ChevronRightIcon />
       </Link>
       <Link href="/business" className="flex min-h-12 items-center justify-between p-3 font-bold">
         Business inbox <ChevronRightIcon />
       </Link>
+      <Link className="flex min-h-12 items-center justify-between p-3 font-bold" href="/planner">
+        Household planner <ChevronRightIcon />
+      </Link>
+      <NetworkSettings key={user.id} />
       {/* Admin */}
       {isAdmin && (
         <Link href="/admin">

@@ -42,8 +42,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col items-center px-6 py-12 text-center', className)}>
-      {illustration && <div className="mb-5 animate-float">{illustration}</div>}
+    <div className={cn('flex flex-col items-center px-4 py-6 text-center', className)}>
+      {illustration && <div className="mb-3">{illustration}</div>}
       <h3 className="font-display text-lg font-bold text-ink dark:text-cream-50">{title}</h3>
       {description && (
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-muted dark:text-stone-400">

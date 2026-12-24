@@ -214,6 +214,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      care_network: { Args: {op:string;target?:string;choice?:string}; Returns: Json };
       accept_record_invite:{Args:{locator:string};Returns:boolean};
       distance_km: {
         Args: { lat1: number; lng1: number; lat2: number; lng2: number };

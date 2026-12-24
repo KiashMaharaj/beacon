@@ -34,12 +34,14 @@ const muted = 'text-sm text-ink-soft dark:text-stone-300';
 const action =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-harbor-100 px-4 text-sm font-bold text-harbor-900 hover:bg-harbor-200';
 function Place({
+  member,
   verified,
   place,
   km,
   saved,
   toggle,
 }: {
+  member?: boolean;
   verified: boolean;
   place: Venue;
   km: number | null;
@@ -84,8 +86,14 @@ function Place({
         <h3 className="text-lg font-extrabold leading-tight">{name}</h3>
         {purpose && (
           <p className="mt-1 text-xs font-bold">
-            {verified ? 'Verified listing' : 'Unclaimed listing · Confirm directly'} · No automatic
-            sharing
+            {member !== undefined
+              ? member
+                ? 'Beacon · Verified · Visit points'
+                : 'Beacon · Verified'
+              : verified
+                ? 'Verified listing'
+                : 'Unclaimed listing · Confirm directly'}{' '}
+            · No automatic sharing
           </p>
         )}
         <p className={'mt-1 ' + muted}>{address}</p>
@@ -157,9 +165,19 @@ async function data<T>(file: string, signal: AbortSignal): Promise<T[]> {
   return rows;
 }
 function Directory({ owner }: { owner: string }) {
+  const [members, setMembers] = useState(new Map<string, boolean>());
+  const [only, setOnly] = useState(false);
   const [verified, setVerified] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
+    void getBrowserClient()
+      ?.rpc('care_network', { op: 'directory' })
+      .then(({ data }) => {
+        if (live && Array.isArray(data))
+          setMembers(
+            new Map((data as { id: string; points: boolean }[]).map((x) => [x.id, x.points])),
+          );
+      });
     void getBrowserClient()
       ?.from('verified_places')
       .select('place_id')
@@ -258,7 +276,14 @@ function Directory({ owner }: { owner: string }) {
           (a) => a[3] === '' && ['Cape Town', 'Johannesburg', 'Durban', 'Pretoria'].includes(a[0]),
         )
         .reverse();
-  const list = nearby(places, origin, filter, radius, saved, term);
+  const list = nearby(
+    only ? places.filter((v) => members.has(v[0])) : places,
+    origin,
+    filter,
+    radius,
+    saved,
+    term,
+  );
   const show = !!origin || filter === 'Saved';
   return (
     <div className="space-y-5">
@@ -273,13 +298,13 @@ function Directory({ owner }: { owner: string }) {
           </Button>
         </section>
       ) : (
-        <section className="pet-passport rounded-3xl bg-harbor-800 p-5 text-white sm:p-7">
+        <section className="rounded-2xl border border-harbor-100 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
                 {origin?.label || 'Explore nearby'}
               </h2>
-              <p className="mt-1 text-sm text-harbor-100">
+              <p className="mt-1 text-sm opacity-80">
                 {origin
                   ? 'Straight-line distances from this point'
                   : 'Find a vet, a dog walk or a stop for coffee.'}
@@ -290,9 +315,7 @@ function Directory({ owner }: { owner: string }) {
               Use my location
             </Button>
           </div>
-          <p className="mt-3 text-sm text-harbor-100">
-            Beacon calculates distances on this device.
-          </p>
+          <p className="mt-3 text-sm opacity-80">Beacon calculates distances on this device.</p>
           {notice && (
             <p role="status" className="mt-2 font-semibold">
               {notice}
@@ -325,7 +348,7 @@ function Directory({ owner }: { owner: string }) {
                 {suggestions.map(([name, lat, lng, town]) => (
                   <button
                     key={lat + ',' + lng + name}
-                    className="min-h-11 rounded-2xl bg-white/15 px-3 text-sm font-bold hover:bg-white/25"
+                    className="min-h-11 rounded-xl bg-harbor-100 px-3 text-sm font-bold text-harbor-900 hover:bg-harbor-200 dark:bg-stone-800 dark:text-cream-50"
                     onClick={() => choose(lat, lng, name)}
                   >
                     {name}
@@ -365,7 +388,7 @@ function Directory({ owner }: { owner: string }) {
               'min-h-11 rounded-2xl px-3 text-sm font-bold ' +
               (filter === f
                 ? 'bg-harbor-800 text-white dark:bg-harbor-200 dark:text-harbor-900'
-                : 'border border-stone-300 bg-white text-ink hover:bg-harbor-50')
+                : 'border border-stone-300 bg-white text-ink hover:bg-harbor-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200')
             }
             onClick={() => {
               setFilter(f);
@@ -410,6 +433,23 @@ function Directory({ owner }: { owner: string }) {
               </Select>
             )}
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
+            <input
+              className="h-5 w-5"
+              type="checkbox"
+              checked={only}
+              onChange={(e) => {
+                setOnly(e.target.checked);
+                setLimit(9);
+              }}
+            />
+            Verified Beacon businesses only
+          </label>
+          {only && !list.length && (
+            <p className={muted}>
+              No linked Beacon businesses in these results. Turn off the filter for other listings.
+            </p>
+          )}
           <div aria-live="polite">
             <h2 className="text-xl font-bold">
               {filter === 'Picks' ? (term ? 'Search results' : 'Nearby picks') : filter} ·{' '}
@@ -457,6 +497,7 @@ function Directory({ owner }: { owner: string }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {list.slice(0, limit).map(({ place, km }) => (
                 <Place
+                  member={members.get(place[0])}
                   verified={verified.includes(place[0])}
                   key={place[0]}
                   place={place}

@@ -18,7 +18,7 @@ async function setup() {
       'user' + i + '@example.invalid',
       i === 3 ? null : new Date(),
     ]);
-  for (const name of ['0014_pet_care', '0015_care_requests', '0016_provider_pilot'])
+  for (const name of ['0014_pet_care', '0015_care_requests', '0016_provider_pilot', '0017_connected_care'])
     await db.exec(readFileSync('supabase/migrations/' + name + '.sql', 'utf8'));
   const as = (i) =>
     db.exec(
