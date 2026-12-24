@@ -270,9 +270,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText(/Level 1 · 1 point/).waitFor();
     await page.getByText(/\+1 point/).waitFor();
     await shot('rewards');
-    await page.getByLabel('Join visit points').uncheck();
+    await page.getByLabel('Join visit points').click();
     await page.waitForSelector('input[type=checkbox]:not(:checked)');
-    await page.getByLabel('Join visit points').check();
+    await page.getByLabel('Join visit points').click();
     await page.waitForSelector('input[type=checkbox]:checked');
     await page.goto(root + '/home');
     await page.getByText('Maple', { exact: true }).waitFor();
@@ -341,6 +341,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         await shot('questions');
         await click('Moments');
         await click('Save a private moment →');
+        await page.waitForFunction(()=>document.querySelector('select[name=title]')?.value==='Favourite memory',null,{timeout:8000})
         await page.getByText('Save record').waitFor();
       }
     }
