@@ -59,6 +59,8 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           'care_requests',
           'provider_profiles',
           'pet_care',
+          'visit_history',
+          'care_followup',
           'care_network',
           'accept_record_invite',
         ].includes(table)
@@ -67,6 +69,22 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'visit_history')
+            return reply(
+              (await db.query('select visit_history($1) as value', [body.before_id ?? null]))
+                .rows[0].value,
+            );
+          if (table === 'care_followup')
+            return reply(
+              (
+                await db.query('select care_followup($1,$2,$3,$4) as value', [
+                  body.op,
+                  body.target ?? null,
+                  body.proposed_day ?? null,
+                  body.pet_id ?? null,
+                ])
+              ).rows[0].value,
+            );
           if (table === 'care_network')
             return reply(
               (
@@ -219,6 +237,11 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('dashboard');
     await page.getByRole('button', { name: /Reviewed/ }).click();
     page.on('dialog', (d) => d.accept());
+    await page
+      .getByLabel('Suggest a follow-up')
+      .fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+    await click('Suggest date');
+    await page.getByText('Withdraw suggestion').waitFor();
     await click('Record today’s visit');
     await page.getByText(/Awaiting owner confirmation/).waitFor();
     await click('← Back to inbox');
@@ -232,10 +255,25 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByRole('button', { name: /Reviewed/ }).click();
     await click('Confirm I attended');
     await page.getByText(/Confirmed visit/).waitFor();
+    await page.goto(root + '/home');
+    await page.getByText(/Review date/).click();
+    await page.getByLabel('Choose pet').selectOption({ index: 1 });
+    await shot('proposal');
+    await click('Add to timeline');
+    await page.getByText('View timeline').click();
+    await page.getByText('Accepted suggestion', { exact: false }).first().waitFor();
     await shot('confirmed');
     await page.goto(root + '/profile');
     await page.getByText(/1 earned/).waitFor();
     await shot('more');
+    await click('Rewards and levels');
+    await page.getByText(/Level 1 · 1 point/).waitFor();
+    await page.getByText(/\+1 point/).waitFor();
+    await shot('rewards');
+    await page.getByLabel('Join visit points').uncheck();
+    await page.waitForSelector('input[type=checkbox]:not(:checked)');
+    await page.getByLabel('Join visit points').check();
+    await page.waitForSelector('input[type=checkbox]:checked');
     await page.goto(root + '/home');
     await page.getByText('Maple', { exact: true }).waitFor();
     await shot('home');
@@ -249,52 +287,113 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.selectOption('select[name=title]', 'NexGard');
     await page.fill('input[name=date]', '2029-07-07');
     await page.getByLabel(/I checked the date/).check();
+    await click('Enter an unlisted business');
+    await page.getByLabel('Business name').fill('Fictional Vet');
     await click('Save reminder');
     await page.getByText('NexGard', { exact: true }).first().waitFor();
     await page.goto(root + '/home');
     await page.getByText('NexGard').first().waitFor();
+    await page
+      .getByText(/Fictional Vet/)
+      .first()
+      .waitFor();
     await shot('schedule');
     await page.getByText('Lost Mode', { exact: true }).click();
     await click('Start missing report');
     await page.waitForURL('**/report/missing');
     await shot('lost');
+    await page.goto(root + '/discover?category=Vets');
+    await page.getByLabel('Suburb or town').fill('Cape Town');
+    await page
+      .getByRole('button', { name: /Cape Town/i })
+      .first()
+      .click();
+    await page.getByText('Add to pet timeline →').first().waitFor();
+    await page
+      .getByRole('button', { name: /^Save / })
+      .first()
+      .click();
+    await shot('results');
+    await page.getByRole('button', { name: /Saved · 1/ }).click();
+    await page.getByText('Add to pet timeline →').first().click();
+    await page
+      .getByText(/ · Discover$/)
+      .first()
+      .waitFor();
+    await page.fill('input[name=date]', '2029-08-08');
+    await page.getByLabel(/I checked the date/).check();
+    await shot('linked');
+    await click('Save reminder');
+    await page
+      .getByText(/View provider/)
+      .last()
+      .click();
+    await page.getByText('Prepare records', { exact: true }).last().click();
+    await page.waitForURL('**/requests?create=1*');
     for (const path of ['discover', 'community', 'planner']) {
       await page.goto(root + '/' + path);
       await page.locator('nav').first().waitFor();
       await shot(path);
+      if (path === 'community') {
+        await click('Questions');
+        await click('How can I help with a sighting?');
+        await page.getByText('Browse reports').waitFor();
+        await shot('questions');
+        await click('Moments');
+        await click('Save a private moment →');
+        await page.getByText('Save record').waitFor();
+      }
     }
     await page.goto(root + '/requests');
     await page.getByRole('button', { name: /Reviewed/ }).click();
     page.on('dialog', (d) => d.accept());
     await click('Revoke and delete');
     await page.getByText(/Request removed/).waitFor();
+    await page.goto(root + '/home');
+    await page.getByRole('link', { name: 'Rewards', exact: true }).click();
+    await page.getByText(/Welcome · 0 points/).waitFor();
+    await page.getByText(/No confirmed visits yet/).waitFor();
     page = provider;
     await click('Refresh');
     await page.getByText('No requests yet.').waitFor();
-    await page.getByRole('link',{name:'Discover',exact:true}).click();
-    await page.getByRole('link',{name:'Inbox',exact:true}).click();
+    await page.getByRole('link', { name: 'Discover', exact: true }).click();
+    await page.getByRole('link', { name: 'Inbox', exact: true }).click();
     await page.waitForURL('**/business');
-    page=await actor(2,process.env.DARK?1280:375);
-    await page.goto(root);await page.getByText(/Start free/).first().click();
-    await page.getByRole('button',{name:/Pet owner/}).click();
+    page = await actor(2, process.env.DARK ? 1280 : 375);
+    await page.goto(root);
+    await page
+      .getByText(/Start free/)
+      .first()
+      .click();
+    await page.getByRole('button', { name: /Pet owner/ }).click();
     await signup(2);
-    await page.getByText(/Create a pet ID/).first().click();
-    await page.fill('input[name=name]','Juniper');
+    await page
+      .getByText(/Create a pet ID/)
+      .first()
+      .click();
+    await page.fill('input[name=name]', 'Juniper');
     await click('Photo and pet details');
-    await page.fill('[name=birth]','2021-05-10');await click('Save pet');
-    await page.getByText('Juniper',{exact:true}).first().waitFor();
-    await page.getByRole('link',{name:'Home',exact:true}).click();
-    await page.getByText('10 May').waitFor();await shot('birthday');
-    page=await actor(2,process.env.DARK?360:1280);
-    await page.goto(root);await page.getByText(/Start free/).first().click();
-    await page.getByRole('button',{name:/Explore/}).click();
+    await page.fill('[name=birth]', '2021-05-10');
+    await click('Save pet');
+    await page.getByText('Juniper', { exact: true }).first().waitFor();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByText('10 May').waitFor();
+    await shot('birthday');
+    page = await actor(2, process.env.DARK ? 360 : 1280);
+    await page.goto(root);
+    await page
+      .getByText(/Start free/)
+      .first()
+      .click();
+    await page.getByRole('button', { name: /Explore/ }).click();
     await signup(2);
     await page.waitForURL('**/discover');
-    await page.getByRole('button',{name:'Cape Town',exact:true}).first().click();
+    await page.getByRole('button', { name: 'Cape Town', exact: true }).first().click();
     await page.getByLabel('Verified Beacon businesses only').check();
     await shot('explore');
-    await page.getByRole('link',{name:'More',exact:true}).click();
-    await click('Pet owner home');await page.getByText('Juniper',{exact:true}).waitFor();
+    await page.getByRole('link', { name: 'More', exact: true }).click();
+    await click('Pet owner home');
+    await page.getByText('Juniper', { exact: true }).waitFor();
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(

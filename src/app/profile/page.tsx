@@ -57,8 +57,9 @@ function ProfileContent() {
       <Link className="mt-2 flex min-h-12 items-center justify-between p-3 font-bold" href="/home">
         Pet owner home <ChevronRightIcon />
       </Link>
+      <Link href="/rewards" className="flex min-h-12 items-center justify-between p-3 font-bold">Rewards and levels <ChevronRightIcon /></Link>
       <Link href="/care" className="flex min-h-12 items-center justify-between p-3 font-bold">
-        My pets and care plans <ChevronRightIcon />
+        My pets and timelines <ChevronRightIcon />
       </Link>
       <Link href="/alerts" className="flex min-h-12 items-center gap-3 p-3 font-bold">
         <BellIcon /> Neighbourhood notifications

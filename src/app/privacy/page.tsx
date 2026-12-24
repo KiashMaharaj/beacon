@@ -52,6 +52,7 @@ export default function PrivacyPage() {
       </Section>
       <Section title="Information we collect">
         <p>Pet profiles and reminders are saved in this browser when device storage is indicated. Other people with access to this browser may be able to read them. Remove profiles before leaving a shared device. Where account storage is enabled, the records are saved against your account. Insurance details and document photos you choose to save are stored with your pet profile. The scanner reads a vet note image locally. Approving a reminder saves its recognised line. Calendar exports are separate copies controlled by your calendar provider. Starting a missing report copies selected identifying details for your review. Private care history stays out of that report.</p>
+        <p>Adding a provider to your timeline does not contact the business or share your profile. A verified provider can suggest one follow-up date after reviewing a request. The business sees your decision. An accepted date stays in your private records after the request is deleted. Beacon does not automatically import practice records.</p>
         <p>For the lost-and-found service we collect the following</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>

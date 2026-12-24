@@ -139,7 +139,7 @@ function Planner({ owner }: { owner: string }) {
                     <p className="text-xs font-bold text-harbor-700 dark:text-harbor-300">
                       {pet.name}
                     </p>
-                    <strong>{task.title}</strong>
+                    <strong>{task.title}</strong>{task.provider&&<span className="block text-sm break-words">{task.provider.name}{task.origin==="provider"?" · Accepted suggestion":task.origin==="scan"?" · Approved scan":" · Added by you"}</span>}
                     {!history && task.time && <p className="text-sm font-medium">{task.time}</p>}
                   </div>
                   <ChevronRightIcon aria-hidden />

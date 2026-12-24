@@ -20,14 +20,15 @@ type State = {
   accepted?: boolean;
   reminded?: string;
 };
-function useNetwork(target?: string) {
+export function useNetwork(target?: string) {
   const [state, setState] = useState<State>();
   const [error, fail] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
     const client = getBrowserClient();
-    if (client?.rpc)
+    if (!client?.rpc) fail(true);
+    else
       void client
         .rpc('care_network', { op: target ? 'read' : 'settings', target })
         .then(({ data, error }) => {

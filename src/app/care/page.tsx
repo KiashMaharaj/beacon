@@ -1,4 +1,5 @@
 'use client';
+import { Picker, Details, resolveProvider, type Provider } from '@/components/care/Provider';
 
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -205,21 +206,38 @@ function Care({ owner }: { owner: string }) {
   const [error, setError] = useState('');
   const [repeat, setRepeat] = useState('');
   const [section, setSection] = useState('Overview');
+  const [provider, setProvider] = useState<Provider>();
   const [editing, setEditing] = useState<Task>();
   useEffect(() => {
     let cancelled = false;
     readBook(owner)
-      .then((value) => {
+      .then(async (value) => {
         if (cancelled) return;
         setBook(value);
         try {
           const params = new URLSearchParams(location.search);
           const target = params.get('pet');
           const action = params.get('action');
+          if (action === 'history' && params.get('moment') === '1') setRepeat('Favourite memory');
+          const listing = params.get('provider');
+          if (listing && action === 'task') {
+            const tag = await resolveProvider(listing).catch(() => undefined);
+            if (cancelled) return;
+            if (tag) {
+              setProvider(tag);
+              setRepeat(
+                tag.kind === 'Clinic'
+                  ? 'Vet appointment'
+                  : tag.kind === 'Boarding'
+                    ? 'Boarding visit'
+                    : tag.kind === 'Shelter'
+                      ? 'Other'
+                      : 'Grooming',
+              );
+            } else setError('Listing unavailable. Choose another provider or enter one manually.');
+          }
           if (params.get('add') === '1' || action) {
-            setSection(
-              action === 'history' ? 'Health' : action === 'new' ? 'Overview' : 'Care plan',
-            );
+            setSection(action === 'new' ? 'Overview' : 'Timeline');
             if (value.pets.length)
               setPanel(
                 action === 'scan' || action === 'history' || action === 'new' ? action : 'task',
@@ -233,11 +251,10 @@ function Care({ owner }: { owner: string }) {
             const entry = value.pets
               .find((p) => p.id === target)
               ?.events.find((t) => 'entry-' + t.id === anchor);
-            if (entry || ['history', 'upcoming'].includes(anchor))
-              setSection(entry?.done || anchor === 'history' ? 'Health' : 'Care plan');
+            if (entry || ['history', 'upcoming'].includes(anchor)) setSection('Timeline');
             window.history.replaceState(window.history.state, '', '/care');
             if (
-              ['history', 'upcoming','lost'].includes(anchor) ||
+              ['history', 'upcoming', 'lost'].includes(anchor) ||
               value.pets
                 .find((p) => p.id === target)
                 ?.events.some((t) => 'entry-' + t.id === anchor)
@@ -261,6 +278,7 @@ function Care({ owner }: { owner: string }) {
     if (id !== pet?.id) setSection('Overview');
     setPanel('');
     setRepeat('');
+    setProvider(undefined);
     setMessage('');
     setEditing(undefined);
     try {
@@ -308,7 +326,10 @@ function Care({ owner }: { owner: string }) {
       }
       const saved = await writeBook(owner, book, pets);
       setBook(saved);
-      if (!stay) choose(id);
+      if (!stay && !book.pets.length && (provider?.id || repeat === 'Favourite memory')) {
+        select(id);
+        setPanel(provider?.id ? 'task' : 'history');
+      } else if (!stay) choose(id);
       setMessage(notice);
     } catch {
       setError(
@@ -339,12 +360,23 @@ function Care({ owner }: { owner: string }) {
     if (!pet) return;
     const id = scan || past ? undefined : editing?.id;
     if (
-      pet.events.some((t) => t.id !== id && t.title === title && t.date === date && t.time === time)
+      pet.events.some(
+        (t) =>
+          t.id !== id &&
+          t.title === title &&
+          t.date === date &&
+          t.time === time &&
+          (t.provider?.id ?? t.provider?.name) === (provider?.id ?? provider?.name),
+      )
     ) {
       setError('That reminder already exists.');
       return;
     }
-    const item = {
+    if (provider && !provider.name.trim())
+      return setError('Enter a business name or remove the provider.');
+    const item: Task = {
+      provider,
+      origin: scan ? 'scan' : 'owner',
       title,
       date,
       source,
@@ -382,8 +414,8 @@ function Care({ owner }: { owner: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, owner, reports]);
   useEffect(() => {
-    if (panel === 'task' || panel === 'scan') setSection('Care plan');
-    if (panel === 'history') setSection('Health');
+    if (panel === 'task' || panel === 'scan') setSection('Timeline');
+    if (panel === 'history') setSection('Timeline');
     if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'start' });
   }, [panel, editing, repeat, book]);
   const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
@@ -429,6 +461,21 @@ function Care({ owner }: { owner: string }) {
             {t.done ? 'Reopen' : 'Done'}
           </Button>
         </div>
+        <Details
+          task={t}
+          pet={pet!.id}
+          save={(provider) =>
+            void update(
+              {
+                ...pet!,
+                events: pet!.events.map((x) =>
+                  x.id === t.id ? { ...x, provider, origin: 'owner' } : x,
+                ),
+              },
+              'Provider updated.',
+            )
+          }
+        />
         {t.source && (
           <p className="break-words text-sm text-ink-muted dark:text-stone-300">
             Note · {t.source}
@@ -450,6 +497,7 @@ function Care({ owner }: { owner: string }) {
                 className={link}
                 onClick={() => {
                   setEditing(t);
+                  setProvider(t.provider);
                   setPanel('task');
                 }}
               >
@@ -463,6 +511,7 @@ function Care({ owner }: { owner: string }) {
               onClick={() => {
                 setEditing(undefined);
                 setRepeat(t.title);
+                setProvider(t.provider);
                 setPanel('task');
               }}
             >
@@ -541,7 +590,9 @@ function Care({ owner }: { owner: string }) {
                   <button
                     key={p.id}
                     aria-pressed={pet.id === p.id}
-                    onClick={() => choose(p.id)}
+                    onClick={() =>
+                      panel === 'task' && !editing && provider ? select(p.id) : choose(p.id)
+                    }
                     className={
                       'max-w-full truncate rounded-full px-4 py-2 text-sm font-semibold ' +
                       (pet.id === p.id ? 'bg-harbor-700 text-white' : 'bg-stone-100 text-stone-700')
@@ -598,7 +649,7 @@ function Care({ owner }: { owner: string }) {
                   aria-label="Pet sections"
                   className="grid grid-cols-2 gap-1 rounded-3xl bg-harbor-100/70 p-1 min-[435px]:grid-cols-[1fr_0.8fr_1.1fr_1fr] dark:bg-stone-800"
                 >
-                  {['Overview', 'Health', 'Documents', 'Care plan'].map((label) => (
+                  {['Overview', 'Health', 'Documents', 'Timeline'].map((label) => (
                     <button
                       key={label}
                       aria-pressed={section === label}
@@ -607,6 +658,7 @@ function Care({ owner }: { owner: string }) {
                         setPanel('');
                         setEditing(undefined);
                         setRepeat('');
+                        setProvider(undefined);
                         setMessage('');
                       }}
                       className={
@@ -669,7 +721,7 @@ function Care({ owner }: { owner: string }) {
                     </div>
 
                     <button
-                      onClick={() => setSection('Care plan')}
+                      onClick={() => setSection('Timeline')}
                       className="flex w-full items-center justify-between gap-3 rounded-2xl bg-harbor-100 p-4 text-left text-harbor-900 dark:bg-harbor-900 dark:text-white"
                     >
                       <span className="min-w-0 break-words">
@@ -681,6 +733,7 @@ function Care({ owner }: { owner: string }) {
                             ? open[0].title +
                               ' · ' +
                               pretty(open[0].date) +
+                              (open[0].provider ? ' · ' + open[0].provider.name : '') +
                               (open[0].time ? ' at ' + open[0].time : '')
                             : 'Set a reminder or scan a vet note'}
                         </span>
@@ -689,12 +742,13 @@ function Care({ owner }: { owner: string }) {
                     </button>
                   </>
                 )}
-                {section === 'Care plan' && (
+                {section === 'Timeline' && (
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       onClick={() => {
                         setEditing(undefined);
                         setRepeat('');
+                        setProvider(undefined);
                         setPanel(panel === 'task' ? '' : 'task');
                       }}
                     >
@@ -703,20 +757,24 @@ function Care({ owner }: { owner: string }) {
                     </Button>
                     <Button
                       variant="secondary"
-                      onClick={() => setPanel(panel === 'scan' ? '' : 'scan')}
+                      onClick={() => {
+                        setProvider(undefined);
+                        setPanel(panel === 'scan' ? '' : 'scan');
+                      }}
                     >
                       <CameraIcon className="h-4 w-4" />
                       Scan note
                     </Button>
                   </div>
                 )}
-                {(section === 'Health' || section === 'Overview') && (
+                {(section === 'Health' || section === 'Timeline' || section === 'Overview') && (
                   <div className="flex justify-around gap-2">
                     <button
                       className={link + ' py-2'}
                       onClick={() => {
                         setEditing(undefined);
                         setRepeat('');
+                        setProvider(undefined);
                         setPanel(panel === 'history' ? '' : 'history');
                       }}
                     >
@@ -738,7 +796,10 @@ function Care({ owner }: { owner: string }) {
                   <div id="care-editor" className="scroll-mt-24 scroll-mb-32">
                     {panel === 'share' && <Handoff key={pet.id} pet={pet} />}
                     {panel === 'scan' && (
-                      <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
+                      <>
+                        <Picker value={provider} change={setProvider} />
+                        <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
+                      </>
                     )}
                     {(panel === 'task' || panel === 'history') && (
                       <Card className="p-4">
@@ -758,13 +819,14 @@ function Care({ owner }: { owner: string }) {
                             );
                           }}
                         >
+                          <p className="text-sm font-bold break-words">For {pet.name}</p>
                           <label className="block">
                             {panel === 'history' ? 'Care or milestone' : 'Care reminder'}
                             <Select
                               name="title"
                               defaultValue={
                                 editing?.title ??
-                                ((panel === 'task' && repeat) || 'Vet appointment')
+                                (repeat || 'Vet appointment')
                               }
                             >
                               {Array.from(
@@ -775,7 +837,10 @@ function Care({ owner }: { owner: string }) {
                                     'Vaccination',
                                     'Deworming',
                                     'Grooming',
-                                    ...(panel==='history'?['Adoption day','Milestone','Favourite memory']:[]),
+                                    'Boarding visit',
+                                    ...(panel === 'history'
+                                      ? ['Adoption day', 'Milestone', 'Favourite memory']
+                                      : []),
                                     'Other',
                                     editing?.title,
                                     repeat,
@@ -806,6 +871,7 @@ function Care({ owner }: { owner: string }) {
                               </span>
                             </label>
                           )}
+                          <Picker value={provider} change={setProvider} />
                           <label className="block">
                             Notes
                             <Input
@@ -837,7 +903,7 @@ function Care({ owner }: { owner: string }) {
                     )}
                   </div>
                 )}
-                {section === 'Care plan' && (
+                {section === 'Timeline' && (
                   <Card id="upcoming" className="scroll-mt-24 space-y-2 p-5">
                     <div className="flex items-center justify-between">
                       <h2 className={heading + ' flex items-center gap-2'}>
@@ -876,7 +942,7 @@ function Care({ owner }: { owner: string }) {
                     )}
                   </Card>
                 )}
-                {section === 'Health' && (
+                {section === 'Timeline' && (
                   <Card id="history" className="scroll-mt-24 p-5">
                     <h2 className={heading + ' mb-2 flex items-center gap-2'}>
                       <ClockIcon aria-hidden />
