@@ -65,6 +65,15 @@ function ProfileContent() {
       >
         <BellIcon /> Neighbourhood notifications
       </Link>
+      <Link
+        href="/requests"
+        className="mt-3 flex min-h-12 items-center justify-between p-3 font-bold"
+      >
+        My record requests <ChevronRightIcon />
+      </Link>
+      <Link href="/business" className="flex min-h-12 items-center justify-between p-3 font-bold">
+        Business inbox <ChevronRightIcon />
+      </Link>
       {/* Admin */}
       {isAdmin && (
         <Link href="/admin">
@@ -137,11 +146,17 @@ function ProfileContent() {
           Beacon v1.0 · Everyday pet care
         </p>
         <p className="mt-2 text-center text-sm text-ink-muted dark:text-stone-300">
-          <Link href="/privacy" className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white">
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white"
+          >
             Privacy Policy
           </Link>{' '}
           ·{' '}
-          <Link href="/terms" className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white">
+          <Link
+            href="/terms"
+            className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white"
+          >
             Terms of Service
           </Link>
         </p>

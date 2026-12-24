@@ -79,3 +79,22 @@ html.dark { color-scheme: dark; }
 .beacon-app :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
 .beacon-app :focus-visible { outline: 3px solid #a33c0b; outline-offset: 2px; }
 .dark .beacon-app :focus-visible, .beacon-app .pet-passport :focus-visible { outline-color:#fdba74; }
+
+@media print {
+  body:has(.record-print) {
+    background: white;
+    color-scheme: light;
+  }
+  body:has(.record-print) *:not(:has(.record-print),.record-print,.record-print *) { display: none !important; }
+  body:has(.record-print) *:has(.record-print) {
+    display: block !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  .record-print figure { break-inside:avoid; }
+}

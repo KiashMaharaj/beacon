@@ -15,6 +15,7 @@ import {
   ChevronRightIcon,
   SearchIcon,
 } from '@/components/ui/icons';
+import { getBrowserClient } from '@/lib/supabase/client';
 import { useBeacon } from '@/lib/store';
 import { day, readBook, type Book } from '@/lib/care';
 import { schedule, maps } from '@/lib/dashboard';
@@ -23,6 +24,27 @@ const link = 'touch-link text-sm font-bold text-harbor-700 dark:text-harbor-300'
 const heading = 'text-xl font-extrabold tracking-tight';
 function Dashboard({ owner }: { owner: string }) {
   const { user, reports, withDistance } = useBeacon();
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    const client = getBrowserClient();
+    if (!client) return;
+    let active = true;
+    async function check() {
+      const { count, error } = await client!
+        .from('care_requests')
+        .select('id', { count: 'exact', head: true })
+        .neq('provider_id', owner)
+        .in('stage', ['Requested', 'Needs information'])
+        .gt('expires_at', new Date().toISOString());
+      if (active && !error) setWaiting(count ?? 0);
+    }
+    void check();
+    window.addEventListener('focus', check);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', check);
+    };
+  }, [owner]);
   const [book, setBook] = useState<Book>();
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -224,6 +246,14 @@ function Dashboard({ owner }: { owner: string }) {
                 </div>
               )}
             </section>
+            {waiting > 0 && (
+              <Link
+                href="/requests"
+                className="flex min-h-12 items-center justify-between rounded-2xl bg-harbor-100 p-4 font-bold text-harbor-900"
+              >
+                {waiting} record {waiting === 1 ? 'request' : 'requests'} to review →
+              </Link>
+            )}
             {book?.pending && (
               <Link href="/care" className={link + ' block'}>
                 Review profiles saved on this device →
@@ -349,6 +379,16 @@ function Dashboard({ owner }: { owner: string }) {
               <div className="flex-1">
                 <strong className={heading}>Explore nearby</strong>
                 <p className="mt-1 text-sm">Vets, parks, groomers and cafés</p>
+              </div>
+              <ChevronRightIcon />
+            </Link>
+            <Link
+              href="/requests"
+              className="flex min-h-12 items-center justify-between gap-2 rounded-3xl bg-harbor-100 p-5 text-harbor-900"
+            >
+              <div>
+                <strong className={heading}>Share records</strong>
+                <p className="mt-1 text-sm">Prepare a visit, boarding or insurance pack</p>
               </div>
               <ChevronRightIcon />
             </Link>

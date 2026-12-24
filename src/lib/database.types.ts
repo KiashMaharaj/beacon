@@ -21,6 +21,12 @@ export type MatchStatus = 'suggested' | 'confirmed' | 'dismissed';
 export interface Database {
   public: {
     Tables: {
+      care_requests: {
+        Row: {id:string;provider_id:string;provider_email:string;owner_email:string;owner_id:string|null;business:string;service:'Clinic'|'Grooming'|'Boarding'|'Insurance';items:string[];created_at:string;expires_at:string;stage:'Requested'|'Submitted'|'Needs information'|'Reviewed';packet:Json|null;feedback:string;submitted_at:string|null;reviewed_at:string|null;revisions:number};
+        Insert: {owner_email:string;business:string;service:string;items:string[]};
+        Update: {stage:string;feedback?:string;packet?:Json};
+        Relationships: [];
+      };
       pet_care: {
         Row: { owner_id: string; revision: number; pets: Json };
         Insert: { owner_id: string; revision: number; pets: Json };

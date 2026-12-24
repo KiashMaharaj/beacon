@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 // Contact address shown on the policy; Google requires a working privacy contact.
 const CONTACT_EMAIL = 'support@usebeacon.co.za';
-const LAST_UPDATED = '23 December 2026';
+const LAST_UPDATED = '24 December 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -40,11 +40,14 @@ export default function PrivacyPage() {
       <p className="mt-2 text-sm text-ink-muted dark:text-stone-400">Last updated: {LAST_UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-ink-soft dark:text-stone-300">
-        Beacon (&ldquo;we&rdquo;, &ldquo;us&rdquo;) helps neighbours reunite lost pets with their
-        owners. This policy explains what information we collect, how we use it, and the choices you
+        Beacon helps owners manage pet care, share selected records with providers and find missing pets. This policy explains what information we collect, how we use it, and the choices you
         have. By using Beacon you agree to this policy.
       </p>
 
+      <Section title="Business requests">
+        <p>Requests include both account emails, the business name, requested items, status and dates. Providers supply their own business names. Confirm their identity independently. Only send requests with the owner’s permission.</p>
+        <p>Submitting creates a separate snapshot of the pet name, species and information you choose. Profile edits and deleting a pet do not update or remove that snapshot. Providers can view it for seven days from the request date unless you revoke access earlier. Submitted records and feedback remain in My record requests until you remove them or either account is deleted. Revocation cannot remove a copy a recipient already saved. Unanswered requests become inaccessible after expiry but may remain stored until account deletion. Do not include payment details or personal identity documents.</p>
+      </Section>
       <Section title="Information we collect">
         <p>Pet profiles and reminders are saved in this browser when device storage is indicated. Other people with access to this browser may be able to read them. Remove profiles before leaving a shared device. Where account storage is enabled, the records are saved against your account. Insurance details and document photos you choose to save are stored with your pet profile. The scanner reads a vet note image locally. Approving a reminder saves its recognised line. Calendar exports are separate copies controlled by your calendar provider. Starting a missing report copies selected identifying details for your review. Private care history stays out of that report.</p>
         <p>For the lost-and-found service we collect the following</p>

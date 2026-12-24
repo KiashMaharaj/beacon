@@ -79,6 +79,11 @@ function ProfileForm({
         colour: value('colour'),
         chip: value('chip'),
         clinic: value('clinic'),
+        weight: value('weight'),
+        allergies: value('allergies'),
+        medication: value('medication'),
+        conditions: value('conditions'),
+        handling: value('handling'),
         insurance: value('insurance'),
         photo: await thumbnail(photo),
         events: pet?.events ?? [],
@@ -146,6 +151,23 @@ function ProfileForm({
             Insurance provider and policy reference
             <Input name="insurance" maxLength={120} defaultValue={pet?.insurance} />
           </label>
+          <label className="block">
+            Last recorded weight (kg)
+            <Input
+              type="number"
+              min="0.001"
+              max="9999"
+              step="0.001"
+              name="weight"
+              defaultValue={pet?.weight}
+            />
+          </label>
+          {(['allergies', 'medication', 'conditions', 'handling'] as const).map((key, i) => (
+            <label key={key} className="block">
+              {['Allergies', 'Current medication', 'Medical conditions', 'Handling preferences'][i]}
+              <Input name={key} maxLength={300} defaultValue={pet?.[key]} />
+            </label>
+          ))}
           <p className={subtle}>Saving a microchip number here does not register it.</p>
         </details>
         {error && <p role="alert">{error}</p>}
@@ -833,6 +855,27 @@ function Care({ owner }: { owner: string }) {
                   </Card>
                 )}
                 {section === 'Health' && (
+                  <Card className="space-y-2 break-words p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className={heading}>Health profile</h2>
+                      <button className={link} onClick={() => setPanel('edit')}>
+                        Edit ID
+                      </button>
+                    </div>
+                    {pet.weight && <p>Last recorded weight · {pet.weight} kg</p>}
+                    {(['allergies', 'medication', 'conditions', 'handling'] as const).map(
+                      (key, i) => (
+                        <p key={key}>
+                          <strong>
+                            {['Allergies', 'Medication', 'Conditions', 'Handling'][i]}
+                          </strong>{' '}
+                          · {pet[key] || 'Not recorded'}
+                        </p>
+                      ),
+                    )}
+                  </Card>
+                )}
+                {section === 'Health' && (
                   <Card id="history" className="scroll-mt-24 p-5">
                     <h2 className={heading + ' mb-2 flex items-center gap-2'}>
                       <ClockIcon aria-hidden />
@@ -859,6 +902,14 @@ function Care({ owner }: { owner: string }) {
                     </div>
                     <Records key={pet.id + book.revision} pet={pet} save={update} />
                   </>
+                )}
+                {(section === 'Overview' || section === 'Documents') && (
+                  <Link
+                    className="flex w-full justify-between rounded-2xl bg-harbor-100 p-4 font-bold text-harbor-900"
+                    href={'/requests?pet=' + pet.id}
+                  >
+                    Prepare records for a provider →
+                  </Link>
                 )}
                 {section === 'Overview' && (
                   <Card className="space-y-2 p-5">

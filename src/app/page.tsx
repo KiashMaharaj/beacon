@@ -254,6 +254,11 @@ export default function LandingPage() {
           </Link>
         </section>
         <section className={styles.updates}>
+          <h2>Collect records before a visit</h2>
+          <p>Run a clinic, grooming salon or daycare? Request the documents you need, flag missing items and review updates in one inbox.</p>
+          <Link href="/business" className={styles.primary}>Open the business pilot →</Link>
+        </section>
+        <section className={styles.updates}>
           <h2>Keep in touch</h2>
           <p>Get occasional Beacon updates by email. Unsubscribe anytime.</p>
           <NewsletterSignup />
@@ -261,6 +266,7 @@ export default function LandingPage() {
       </main>
       <footer className={styles.footer}>
         <Wordmark />
+        <Link href="/business">For businesses</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <a href="mailto:support@usebeacon.co.za">Contact</a>

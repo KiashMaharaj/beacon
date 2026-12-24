@@ -13,7 +13,7 @@ const items = [
     icon: SearchIcon,
     paths: ['/community', '/nearby', '/pets', '/report', '/alerts'],
   },
-  { href: '/profile', label: 'Profile', icon: UserIcon, paths: ['/profile'] },
+  { href: '/profile', label: 'Profile', icon: UserIcon, paths: ['/profile','/business','/requests'] },
 ];
 export function BottomNav() {
   const pathname = usePathname();
