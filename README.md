@@ -48,7 +48,7 @@ into a broader neighbourhood platform (safety alerts, estate notices, local serv
 | Backend        | **Supabase** (Postgres, Auth, Storage, Realtime, RLS) |
 | Auth           | Email + password and **Google** OAuth (Supabase)   |
 | Push (arch.)   | **Firebase Cloud Messaging** architecture          |
-| Maps           | **Leaflet** + OpenStreetMap (CARTO tiles) + **Nominatim** geocoding, no API key |
+| Maps           | **Leaflet** + OpenStreetMap standard tiles + **Nominatim** geocoding, no API key |
 | Testing        | **Jest** + **Testing Library**                     |
 
 ## 🚀 Quick start
@@ -212,3 +212,7 @@ announcements and a marketplace. The **Alerts** screen already previews what's c
 ---
 
 <p align="center">Built with care, so someone can smile when their pet comes home. 🏡🐕🐈</p>
+
+### Map service limits
+
+The default interactive map uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/). Keep attribution visible and browser caching enabled. Do not bulk download or prefetch tiles. This community service has no uptime guarantee. Before scaling, arrange suitable tile hosting and update attribution to match the provider. Public tile URL settings are visible in the browser.
