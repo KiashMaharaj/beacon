@@ -79,7 +79,7 @@ function Place({
         <h3 className="text-lg font-extrabold leading-tight">{name}</h3>
         <p className={'mt-1 ' + muted}>{address}</p>
         {hours === '24/7' && (
-          <p className="mt-2 text-sm font-bold">Listed as 24 hours · Call first</p>
+          <p className="mt-2 text-sm font-bold">24h emergency care listed · Call first</p>
         )}
         {kind === 'Parks' ? (
           <p className={muted}>Dog policy unknown</p>
@@ -108,7 +108,12 @@ function Place({
           </a>
         )}
         <a
-          href={'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng}
+          href={
+            'https://www.google.com/maps/dir/?api=1&destination=' +
+            (place[0].startsWith('za-')
+              ? encodeURIComponent(name + ', ' + address + ', South Africa')
+              : lat + ',' + lng)
+          }
           target="_blank"
           rel="noreferrer"
           className={action}
@@ -149,6 +154,7 @@ function Directory({ owner }: { owner: string }) {
   const [saved, setSaved] = useState<string[]>([]),
     [notice, setNotice] = useState(''),
     [finding, setFinding] = useState(false);
+  const [changing, setChanging] = useState(false);
   const seq = useRef(0);
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get('category');
@@ -157,8 +163,9 @@ function Directory({ owner }: { owner: string }) {
       const ids = JSON.parse(localStorage.getItem(key) || '[]');
       if (Array.isArray(ids)) setSaved(ids.filter((id) => typeof id === 'string'));
     } catch {}
+    const requests = seq;
     return () => {
-      seq.current++;
+      requests.current++;
     };
   }, [key]);
   useEffect(() => {
@@ -178,6 +185,7 @@ function Directory({ owner }: { owner: string }) {
   }, [attempt]);
   function choose(lat: number, lng: number, label: string) {
     seq.current++;
+    setChanging(false);
     setOrigin({ lat, lng, label });
     setQuery('');
     setFinding(false);
@@ -224,72 +232,100 @@ function Directory({ owner }: { owner: string }) {
   const show = !!origin || filter === 'Saved';
   return (
     <div className="space-y-5">
-      <section className="pet-passport rounded-3xl bg-harbor-800 p-5 text-white sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {origin && !changing && !error && !notice ? (
+        <section className="pet-passport flex flex-wrap items-center justify-between gap-2 rounded-3xl p-4 text-white">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {origin?.label || 'Explore nearby'}
-            </h2>
-            <p className="mt-1 text-sm text-harbor-100">
-              {origin
-                ? 'Straight-line distances from this point'
-                : 'Find a vet, a dog walk or a stop for coffee.'}
-            </p>
+            <h2 className="text-xl font-extrabold">{origin.label}</h2>
+            <p className="text-sm text-harbor-100">Straight-line distances</p>
           </div>
-          <Button variant="secondary" loading={finding} onClick={locate}>
-            <MapPinIcon />
-            Use my location
+          <Button variant="secondary" size="sm" onClick={() => setChanging(true)}>
+            Change area
           </Button>
-        </div>
-        <p className="mt-3 text-sm text-harbor-100">Beacon calculates distances on this device.</p>
-        {notice && (
-          <p role="status" className="mt-2 font-semibold">
-            {notice}
-          </p>
-        )}
-        <Input
-          type="search"
-          className="mt-3 bg-white"
-          aria-label="Suburb or town"
-          placeholder="Search South African suburbs or towns"
-          value={query}
-          maxLength={80}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (finding) {
-              seq.current++;
-              setFinding(false);
-            }
-          }}
-        />
-        {error ? (
-          <Button className="mt-3" variant="secondary" onClick={() => retry(attempt + 1)}>
-            Retry loading directory
-          </Button>
-        ) : !places.length ? (
-          <p role="status">Loading places…</p>
-        ) : (
-          (!origin || query.trim()) && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {suggestions.map(([name, lat, lng, town]) => (
-                <button
-                  key={lat + ',' + lng + name}
-                  className="min-h-11 rounded-2xl bg-white/15 px-3 text-sm font-bold hover:bg-white/25"
-                  onClick={() => choose(lat, lng, name)}
-                >
-                  {name}
-                  {town && ' · near ' + town}
-                </button>
-              ))}
-              {!suggestions.length && (
-                <p role="status" className="text-sm">
-                  No match yet. Try a nearby town or use your location.
-                </p>
-              )}
+        </section>
+      ) : (
+        <section className="pet-passport rounded-3xl bg-harbor-800 p-5 text-white sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                {origin?.label || 'Explore nearby'}
+              </h2>
+              <p className="mt-1 text-sm text-harbor-100">
+                {origin
+                  ? 'Straight-line distances from this point'
+                  : 'Find a vet, a dog walk or a stop for coffee.'}
+              </p>
             </div>
-          )
-        )}
-      </section>
+            <Button variant="secondary" loading={finding} onClick={locate}>
+              <MapPinIcon />
+              Use my location
+            </Button>
+          </div>
+          <p className="mt-3 text-sm text-harbor-100">
+            Beacon calculates distances on this device.
+          </p>
+          {notice && (
+            <p role="status" className="mt-2 font-semibold">
+              {notice}
+            </p>
+          )}
+          <Input
+            type="search"
+            className="mt-3 bg-white"
+            aria-label="Suburb or town"
+            placeholder="SA suburb or town"
+            value={query}
+            maxLength={80}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (finding) {
+                seq.current++;
+                setFinding(false);
+              }
+            }}
+          />
+          {error ? (
+            <Button className="mt-3" variant="secondary" onClick={() => retry(attempt + 1)}>
+              Retry loading directory
+            </Button>
+          ) : !places.length ? (
+            <p role="status">Loading places…</p>
+          ) : (
+            (!origin || query.trim()) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {suggestions.map(([name, lat, lng, town]) => (
+                  <button
+                    key={lat + ',' + lng + name}
+                    className="min-h-11 rounded-2xl bg-white/15 px-3 text-sm font-bold hover:bg-white/25"
+                    onClick={() => choose(lat, lng, name)}
+                  >
+                    {name}
+                    {town && ' · near ' + town}
+                  </button>
+                ))}
+                {!suggestions.length && (
+                  <p role="status" className="text-sm">
+                    No match yet. Try a nearby town or use your location.
+                  </p>
+                )}
+              </div>
+            )
+          )}
+          {origin && changing && (
+            <button
+              className="min-h-11 font-bold"
+              onClick={() => {
+                seq.current++;
+                setNotice('');
+                setQuery('');
+                setFinding(false);
+                setChanging(false);
+              }}
+            >
+              Keep current area
+            </button>
+          )}
+        </section>
+      )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Place categories">
         {filters.map((f) => (
           <button
@@ -318,7 +354,7 @@ function Directory({ owner }: { owner: string }) {
             <Input
               className="min-w-0 flex-1"
               type="search"
-              placeholder={filter === 'Picks' ? 'Search all places' : 'Filter by name or area'}
+              placeholder={filter === 'Picks' ? 'Search all places' : 'Name or area'}
               aria-label="Search places"
               value={term}
               onChange={(e) => {

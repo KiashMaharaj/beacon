@@ -15,3 +15,9 @@ areas.json rows contain name, latitude, longitude, nearby town.
 Named public listings selected by pet, animal service, dog access and park tags.
 Way coordinates are approximate vertex averages. Some entries may be outdated.
 Panorama Veterinary Clinic contact details from https://panoramavet.co.za/
+Additional hospital entries (za- IDs), contact and availability corrections
+https://www.westvet.co.za/contactUs
+https://bryanstonvet.co.za/contact/
+https://tah.co.za/rosmead/
+https://belmontroadvets.co.za/contact-us/
+https://www.valleyfarmvet.co.za/hospital-services/
