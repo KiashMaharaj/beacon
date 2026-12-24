@@ -1,0 +1,89 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { Exchange } from '../care/Exchange';
+import { getBrowserClient } from '@/lib/supabase/client';
+
+jest.mock('@/lib/supabase/client', () => ({ getBrowserClient: jest.fn() }));
+jest.mock('@/components/layout/AppShell', () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+}));
+jest.mock('@/components/layout/Guard', () => ({
+  Guard: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+jest.mock('@/lib/store', () => ({ useBeacon: () => ({ user: { id: 'test' }, isLive: true }) }));
+jest.mock('@/lib/care', () => ({
+  readBook: async () => ({
+    pets: [
+      { id: '1', name: 'Milo', species: 'dog', allergies: 'Grass', chip: 'secret', events: [] },
+      { id: '2', name: 'Luna', species: 'cat', events: [] },
+    ],
+  }),
+}));
+const initial = {
+  business: 'Sample',
+  stage: 'Requested',
+  service: 'Grooming',
+  items: ['Handling'],
+  provider_email: 'provider@example.invalid',
+  owner_email: 'owner@example.invalid',
+  id: 'q',
+  revisions: 0,
+  created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + 86400000).toISOString(),
+  packet: null,
+};
+function mockClient(row: object) {
+  const table = {
+    select: jest.fn().mockReturnThis(),
+    order: jest.fn().mockReturnThis(),
+    update: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    neq: jest.fn().mockReturnThis(),
+    insert: jest.fn().mockResolvedValue({ error: null }),
+    single: async () => ({ data: row }),
+    maybeSingle: async () => ({ data: row }),
+    data: [row],
+  };
+  (getBrowserClient as jest.Mock).mockReturnValue({ from: () => table });
+  window.scrollTo = jest.fn();
+  return table;
+}
+it('requires consent again after changes and resets all selections when changing pet', async () => {
+  const db = mockClient(initial);
+  render(<Exchange />);
+  fireEvent.click(await screen.findByText(/Sample/));
+  const share = await screen.findByText('Share selected records');
+  expect(share).toBeDisabled();
+  fireEvent.click(screen.getByLabelText(/I verified/));
+  expect(share).toBeEnabled();
+  fireEvent.click(screen.getByLabelText(/Allergies/));
+  expect(share).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/^Pet/), { target: { value: '2' } });
+  expect(screen.queryByText(/Grass/)).toBeNull();
+  fireEvent.click(screen.getByLabelText(/I verified/));
+  fireEvent.click(share);
+  await screen.findByText(/Selected records shared/);
+  expect(db.update).toHaveBeenCalledWith({
+    stage: 'Submitted',
+    packet: { pet: 'Luna · cat', details: [], dates: [], photos: [], note: '' },
+  });
+});
+it('requires feedback for incomplete records and saves only the review', async () => {
+  const db = mockClient({
+    ...initial,
+    stage: 'Submitted',
+    packet: { pet: 'Milo · dog', details: [], dates: [], photos: [], note: '' },
+  });
+  render(<Exchange business />);
+  fireEvent.click(await screen.findByText(/Sample/));
+  const more = await screen.findByText('Request more information');
+  expect(more).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Feedback to owner'), {
+    target: { value: 'Please include the vaccination card' },
+  });
+  fireEvent.click(more);
+  await screen.findByText(/Review saved/);
+  expect(db.update).toHaveBeenCalledWith({
+    stage: 'Needs information',
+    feedback: 'Please include the vaccination card',
+  });
+});

@@ -68,7 +68,7 @@ function AccountSettingsContent() {
           <Card className="border border-rose-200/70 p-5 dark:border-rose-500/20">
             <p className="font-bold text-ink dark:text-cream-50">Delete my account</p>
             <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
-              Permanently delete your account, your reports and your saved areas. This cannot be
+              Permanently delete your account, your account-stored pet records, shared requests, reports and saved areas. This cannot be
               undone.
             </p>
             <div className="mt-4">
@@ -108,7 +108,7 @@ function DeleteAccountModal({
     <Modal open={open} onClose={onClose} title="Delete your account?">
       <div className="space-y-4">
         <p className="text-sm text-ink-soft dark:text-stone-300">
-          This permanently deletes your account, your reports and your saved areas. Reunited pets and
+          This permanently deletes your account, your account-stored pet records, shared requests, reports and saved areas. Reunited pets and
           sightings you helped with stay in the community, but no longer show your name. This cannot
           be undone.
         </p>

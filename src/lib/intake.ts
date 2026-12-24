@@ -66,3 +66,12 @@ export function makePacket(pet: Pet, chosen: string[], note: string): Packet {
       .map(({ title, image }) => ({ title, image })),
   };
 }
+
+// Count each request once, including those awaiting a second submission.
+export function firstReview(rows: Pick<RequestRow, 'stage' | 'revisions'>[]) {
+  const decided = rows.filter(
+    (r) => r.stage === 'Reviewed' || r.stage === 'Needs information' || r.revisions > 1,
+  );
+  const complete = decided.filter((r) => r.stage === 'Reviewed' && r.revisions === 1).length;
+  return { complete, total: decided.length, followUps: decided.length - complete };
+}

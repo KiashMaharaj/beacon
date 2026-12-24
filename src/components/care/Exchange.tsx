@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select, Textarea } from '@/components/ui/Field';
+import { firstReview } from '@/lib/intake';
 import { useBeacon } from '@/lib/store';
 import { getBrowserClient } from '@/lib/supabase/client';
 import { readBook, type Pet } from '@/lib/care';
@@ -143,9 +144,10 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
       setMode('new');
     }
     void load();
-    return () => {
-      seq.current++;
+    const invalidate = () => {
+      seq.current += 1;
     };
+    return invalidate;
   }, [load, business]);
   useEffect(() => {
     if (!active || !business) return;
@@ -258,6 +260,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
     }, 'Request removed.');
   }
   const snapshot = packetSchema.safeParse(active?.packet);
+  const stats = firstReview(rows);
   const review = rows.filter((r) => r.stage === 'Submitted');
   const list = rows.filter((r) => filter === 'All' || r.stage === filter);
   return (
@@ -325,6 +328,20 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                 </Card>
               ))}
             </div>
+          )}
+          {business && (
+            <details className="rounded-2xl bg-harbor-50 px-4 text-harbor-900">
+              <summary className="font-bold">
+                First review{' '}
+                {stats.total > 0
+                  ? '· ' + stats.complete + ' of ' + stats.total + ' complete'
+                  : '· Awaiting reviews'}
+              </summary>
+              <p className="pb-4 text-sm">
+                {stats.followUps} required a follow-up. Counts only active requests that reached a
+                review. Expired and revoked requests drop out.
+              </p>
+            </details>
           )}
           <div className="flex items-center justify-between">
             <h2 className={title}>{business ? 'Active requests' : 'My requests'}</h2>
@@ -422,6 +439,11 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               </p>
             )}
             <p className={muted}>Provider access ends {date(active.expires_at)}</p>
+            {business && active.submitted_at && (
+              <p className={muted}>
+                Submission {active.revisions} · {date(active.submitted_at)}
+              </p>
+            )}
             <strong className="block">Requested items</strong>
             <ul className="list-disc space-y-1 pl-5">
               {active.items.map((item, i) => (

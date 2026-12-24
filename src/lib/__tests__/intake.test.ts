@@ -1,4 +1,4 @@
-import { makePacket, packetSchema } from '../intake';
+import { firstReview, makePacket, packetSchema } from '../intake';
 import { type Pet, careSummary } from '../care';
 const pet: Pet = {
   id: 'owner-only',
@@ -45,4 +45,16 @@ it('rejects remote images and oversized sets', () => {
     packetSchema.safeParse({ ...data, photos: [{ title: 'x', image: 'https://example.org/a' }] })
       .success,
   ).toBe(false);
+});
+it('counts a follow-up only once and excludes requests awaiting first review', () => {
+  expect(
+    firstReview([
+      { stage: 'Requested', revisions: 0 },
+      { stage: 'Submitted', revisions: 1 },
+      { stage: 'Submitted', revisions: 2 },
+      { stage: 'Needs information', revisions: 1 },
+      { stage: 'Reviewed', revisions: 1 },
+      { stage: 'Reviewed', revisions: 3 },
+    ]),
+  ).toEqual({ complete: 1, total: 4, followUps: 3 });
 });

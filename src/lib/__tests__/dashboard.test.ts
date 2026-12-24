@@ -17,7 +17,7 @@ it('sorts across pets, splits after today and skips completed tasks', () => {
   expect(agenda.upcoming[0].pet.name).toBe('Leo');
 });
 it('preserves intended login destinations and rejects outside redirects', () => {
-  for (const path of ['/planner', '/community', '/discover', '/home', '/care', '/report/found']) {
+  for (const path of ['/requests','/business','/planner', '/community', '/discover', '/home', '/care', '/report/found']) {
     expect(
       destination(new URL(loginPath(path), 'https://test.local').searchParams.get('next')),
     ).toBe(path);
