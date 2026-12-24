@@ -45,7 +45,7 @@ const tips = [
   ],
 ] as const;
 function HomeContent() {
-  const { feedError,refreshFeed,moreReports,reports, withDistance, prefs } = useBeacon();
+  const { feedError, refreshFeed, moreReports, reports, withDistance, prefs } = useBeacon();
   useViewerLocation();
   const [tab, select] = useState('Lost & found');
 
@@ -111,6 +111,7 @@ function HomeContent() {
       {tab === 'Lost & found' && (
         <>
           <p className="mt-4 text-sm">
+            {moreReports && 'Loaded reports · '}
             {activeMissing} missing ·{' '}
             {reports.filter((r) => r.kind === 'found' && r.status === 'active').length} found
             {!prefs.alertsEnabled && (
@@ -134,12 +135,14 @@ function HomeContent() {
             </div>
 
             {nearby.length === 0 ? (
-              <Card className="p-4 text-sm">
-                No active reports to show.{' '}
-                <Link href="/alerts" className="underline">
-                  Check alerts
-                </Link>
-              </Card>
+              feedError ? null : (
+                <Card className="p-4 text-sm">
+                  No active reports to show.{' '}
+                  <Link href="/alerts" className="underline">
+                    Check alerts
+                  </Link>
+                </Card>
+              )
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {nearby.map((r) => (
@@ -158,11 +161,14 @@ function HomeContent() {
               Remember an adoption day, a first walk or a favourite memory. These stay on your
               private timeline.
             </p>
-            <Link className="inline-block py-3 font-bold underline" href="/care?action=history&amp;moment=1">
+            <Link
+              className="inline-block py-3 font-bold underline"
+              href="/care?action=history&amp;moment=1"
+            >
               Save a private moment →
             </Link>
             {!reunited.length && (
-              <p>When a neighbour marks a pet reunited, their report can appear here.</p>
+              <p>Your closed reports can appear here after you mark a pet reunited.</p>
             )}
           </section>
           {reunited.length > 0 && (
@@ -197,8 +203,12 @@ function HomeContent() {
           ))}
         </section>
       )}
-    {feedError&&<p role="alert">Reports could not refresh. The list may be incomplete.</p>}
-    {(moreReports||feedError)&&<button className="min-h-11 underline" onClick={()=>refreshFeed(!feedError)}>{feedError?'Retry reports':'Load more reports'}</button>}
+      {feedError && <p role="alert">Reports could not refresh. The list may be incomplete.</p>}
+      {tab === 'Lost & found' && (moreReports || feedError) && (
+        <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
+          {feedError ? 'Retry reports' : 'Load more reports'}
+        </button>
+      )}
     </AppShell>
   );
 }

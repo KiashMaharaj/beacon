@@ -1,8 +1,8 @@
 'use client';
 
-import {getBrowserClient} from '@/lib/supabase/client';
-import {loginPath} from '@/lib/destinations';
-import {useEffect, useMemo, useState } from 'react';
+import { getBrowserClient } from '@/lib/supabase/client';
+import { loginPath } from '@/lib/destinations';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -67,18 +67,23 @@ function PetDetailContent() {
   const [flagging, setFlagging] = useState(false);
   const [flagDone, setFlagDone] = useState(false);
 
- const [contact,setContact]=useState<{id:string;pref:string;value:string}|null>(null);
- const base=getReport(params.id);
- const {refreshFeed:reload,isLive:live}=useBeacon();
- const missing=!base;
- useEffect(()=>{if(live&&missing)void reload()},[live,missing,reload,params.id]);
- async function openContact(){
- const client=getBrowserClient();
- if(client){const {data}=await client.rpc('report_contact',{target:params.id});setContact(data?{...data,id:params.id}:null)}
- setShowContact(true);
- }
- const pref=contact?.id===params.id?contact.pref:base?.contactPref;
- const value=contact?.id===params.id?contact.value:base?.contactValue;
+  const [contact, setContact] = useState<{ id: string; pref: string; value: string } | null>(null);
+  const base = getReport(params.id);
+  const { refreshFeed: reload, isLive: live } = useBeacon();
+  const missing = !base;
+  useEffect(() => {
+    if (live && missing) void reload();
+  }, [live, missing, reload, params.id]);
+  async function openContact() {
+    const client = getBrowserClient();
+    if (client) {
+      const { data } = await client.rpc('report_contact', { target: params.id });
+      setContact(data ? { ...data, id: params.id } : null);
+    }
+    setShowContact(true);
+  }
+  const pref = contact?.id === params.id ? contact.pref : base?.contactPref;
+  const value = contact?.id === params.id ? contact.value : base?.contactValue;
   const report = useMemo(() => (base ? withDistance([base])[0] : undefined), [base, withDistance]);
 
   if (!report) {
@@ -103,7 +108,10 @@ function PetDetailContent() {
   const isOwner = report.reporterId === user.id;
   const justPublished = search.get('published') === '1';
   const title =
-    report.name ?? (report.kind === 'found' ? `Found ${speciesLabel(report.species).toLowerCase()}` : 'Unnamed pet');
+    report.name ??
+    (report.kind === 'found'
+      ? `Found ${speciesLabel(report.species).toLowerCase()}`
+      : 'Unnamed pet');
 
   const sightings = report.sightings ?? [];
 
@@ -147,7 +155,11 @@ function PetDetailContent() {
     if (/Android/i.test(ua)) {
       window.location.href = `geo:${lat},${lng}?q=${lat},${lng}(${name})`;
     } else if (/iPad|iPhone|iPod/i.test(ua)) {
-      window.open(`https://maps.apple.com/?ll=${lat},${lng}&q=${name}`, '_blank', 'noopener,noreferrer');
+      window.open(
+        `https://maps.apple.com/?ll=${lat},${lng}&q=${name}`,
+        '_blank',
+        'noopener,noreferrer',
+      );
     } else {
       window.open(
         `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
@@ -168,7 +180,10 @@ function PetDetailContent() {
   };
 
   const handleDelete = async () => {
-    if (typeof window !== 'undefined' && !window.confirm('Remove this report permanently? This cannot be undone.')) {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Remove this report permanently? This cannot be undone.')
+    ) {
       return;
     }
     setDeleting(true);
@@ -205,7 +220,7 @@ function PetDetailContent() {
           <div>
             <p className="text-sm font-bold text-ink dark:text-cream-50">Your beacon is live</p>
             <p className="text-xs text-ink-muted dark:text-stone-400">
-              Neighbours within {report.alertRadiusKm} km are being alerted.
+              Your report is visible in Community. Alert delivery is unconfirmed.
             </p>
           </div>
         </motion.div>
@@ -214,7 +229,12 @@ function PetDetailContent() {
       {/* Hero */}
       <div className="overflow-hidden rounded-4xl shadow-card">
         <div className="relative aspect-[4/3]">
-          <PetPhoto photoUrl={report.photoUrl} species={report.species} alt={title} rounded="rounded-none" />
+          <PetPhoto
+            photoUrl={report.photoUrl}
+            species={report.species}
+            alt={title}
+            rounded="rounded-none"
+          />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent p-4">
             <div className="flex items-center gap-2">
               <StatusBadge report={report} />
@@ -224,7 +244,9 @@ function PetDetailContent() {
                 </Badge>
               )}
             </div>
-            <h1 className="mt-1.5 font-display text-2xl font-extrabold text-white drop-shadow">{title}</h1>
+            <h1 className="mt-1.5 font-display text-2xl font-extrabold text-white drop-shadow">
+              {title}
+            </h1>
           </div>
         </div>
       </div>
@@ -245,7 +267,8 @@ function PetDetailContent() {
             {report.reporter?.name ?? 'A neighbour'}
           </p>
           <p className="text-xs text-ink-muted dark:text-stone-400">
-            {report.kind === 'found' ? 'Found this pet' : 'Reported this pet'} · {timeAgo(report.createdAt)}
+            {report.kind === 'found' ? 'Found this pet' : 'Reported this pet'} ·{' '}
+            {timeAgo(report.createdAt)}
           </p>
         </div>
         {!isOwner && (
@@ -268,7 +291,10 @@ function PetDetailContent() {
             value={prettyDate(report.lastSeenAt)}
           />
           {report.kind === 'found' && (
-            <DetailRow label="Still has pet" value={report.stillHasPet ? 'Yes, with finder' : 'No, ran off'} />
+            <DetailRow
+              label="Still has pet"
+              value={report.stillHasPet ? 'Yes, with finder' : 'No, ran off'}
+            />
           )}
         </div>
       </Card>
@@ -291,20 +317,16 @@ function PetDetailContent() {
           <MapView
             center={report.location}
             radiusKm={report.kind === 'missing' ? report.alertRadiusKm : null}
-            sightings={sightings.map((s) => s.location).filter(Boolean) as { lat: number; lng: number }[]}
+            sightings={
+              sightings.map((s) => s.location).filter(Boolean) as { lat: number; lng: number }[]
+            }
           />
           {report.location.label && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-muted">
               <MapPinIcon className="h-4 w-4" /> {report.location.label}
             </p>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            fullWidth
-            onClick={openInMaps}
-            className="mt-3"
-          >
+          <Button variant="outline" size="sm" fullWidth onClick={openInMaps} className="mt-3">
             <MapPinIcon className="h-4 w-4" /> Open in Maps
           </Button>
         </div>
@@ -334,7 +356,9 @@ function PetDetailContent() {
                     <MapPinIcon className="h-4 w-4" />
                   )}
                 </span>
-                {i < timeline.length - 1 && <span className="my-1 w-0.5 flex-1 bg-stone-200 dark:bg-stone-700" />}
+                {i < timeline.length - 1 && (
+                  <span className="my-1 w-0.5 flex-1 bg-stone-200 dark:bg-stone-700" />
+                )}
               </div>
               <div className="pb-5">
                 <p className="text-sm font-semibold text-ink dark:text-cream-50">{t.label}</p>
@@ -527,9 +551,8 @@ function PetDetailContent() {
           ) : (
             <>
               <p className="text-sm text-ink-soft dark:text-stone-300">
-                To protect privacy, Beacon only shares the details a neighbour chooses to. The best
-                way to help is to report a sighting - {report.reporter?.name ?? 'the owner'} is
-                notified right away.
+                No contact details are available. A sighting lets the person who posted this report
+                review your update in Beacon.
               </p>
               <Link href={`/pets/${report.id}/sighting`} onClick={() => setShowContact(false)}>
                 <Button fullWidth size="lg">
@@ -559,7 +582,7 @@ function PetDetailContent() {
               Is {title} home safe?
             </h2>
             <p className="mt-2 text-sm text-ink-muted dark:text-stone-400">
-              Marking as found lets everyone celebrate and stops the alerts.
+              This closes the active report and removes it from shared links.
             </p>
             <div className="mt-6 flex gap-3">
               <Button variant="outline" fullWidth onClick={() => setShowReunion(false)}>
@@ -571,7 +594,11 @@ function PetDetailContent() {
             </div>
           </div>
         ) : (
-          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center"
+          >
             <CelebrationBurst className="mx-auto h-44 w-44" />
             <h2 className="font-display text-2xl font-extrabold text-ink dark:text-cream-50">
               Welcome home, {title}! 🏡
@@ -597,20 +624,49 @@ function PetDetailContent() {
   );
 }
 
-function Guest(){
- const {id}=useParams<{id:string}>();
- const [message,setMessage]=useState('Checking report…');
- useEffect(()=>{let active=true;const client=getBrowserClient();
- if(client)void client.rpc('community_reports',{target:id}).then(({data,error})=>{
- const r=data?.[0];if(active)setMessage(error?'Report unavailable. Try again later.':r?(r.kind==='found'?'Found':'Missing')+' · '+speciesLabel(r.species):'This report is no longer available.')});
- return ()=>{active=false}
- },[id]);
- return <main className="mx-auto max-w-lg p-6"><h1 className="text-xl font-bold">Beacon · Community</h1><p role="status" className="my-6">{message}</p><Link className="underline" href={loginPath('/pets/'+id)}>Sign in to view details or report a sighting</Link></main>
+function Guest() {
+  const { id } = useParams<{ id: string }>();
+  const [message, setMessage] = useState('Checking report…');
+  useEffect(() => {
+    let active = true;
+    const client = getBrowserClient();
+    if (client)
+      void client.rpc('community_reports', { target: id }).then(({ data, error }) => {
+        const r = data?.[0];
+        if (active)
+          setMessage(
+            error
+              ? 'Report unavailable. Try again later.'
+              : r
+                ? (r.kind === 'found' ? 'Found' : 'Missing') + ' · ' + speciesLabel(r.species)
+                : 'This report is no longer available.',
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  return (
+    <main className="mx-auto max-w-lg p-6">
+      <h1 className="text-xl font-bold">Beacon · Community</h1>
+      <p role="status" className="my-6">
+        {message}
+      </p>
+      <Link className="underline" href={loginPath('/pets/' + id)}>
+        Sign in to view details or report a sighting
+      </Link>
+    </main>
+  );
 }
 export function PetDetailClient() {
- const {ready,signedIn,isLive,feedError,refreshFeed}=useBeacon();
- if(ready&&isLive&&!signedIn)return <Guest/>;
- if(ready&&signedIn&&feedError)return <button className="p-6" onClick={()=>refreshFeed()}>Retry loading report</button>;
+  const { ready, signedIn, isLive, feedError, refreshFeed } = useBeacon();
+  if (ready && isLive && !signedIn) return <Guest />;
+  if (ready && signedIn && feedError)
+    return (
+      <button className="p-6" onClick={() => refreshFeed()}>
+        Retry loading report
+      </button>
+    );
   return (
     <Guard>
       <PetDetailContent />

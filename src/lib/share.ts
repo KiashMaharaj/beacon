@@ -1,9 +1,6 @@
 // Beacon - share a pet report as a single clean link.
 //
-// We deliberately share ONLY the deep link (no title, no promo copy). Messaging
-// apps then unfurl it into one rich Open Graph card - the pet's photo, name and
-// details - and the whole card becomes the tappable link. That reads far cleaner
-// than a wall of text plus a raw URL, and it's what turns a share into a visitor.
+// Only share the link. The generic preview contains no report details.
 
 import type { PetReport } from './types';
 import { siteUrl } from './config';

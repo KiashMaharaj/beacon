@@ -1,14 +1,17 @@
-const {PGlite}=require('@electric-sql/pglite')
-const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto')
-const assert=require('node:assert/strict')
-const fs=require('node:fs')
-;(async()=>{
- const db=new PGlite({extensions:{pgcrypto}})
- const exec=s=>db.exec(s)
- const val=async(s,params=[])=>Object.values((await db.query(s,params)).rows[0])[0]
- const ids=[1,2,3,4,5].map(n=>'00000000-0000-4000-8000-00000000000'+n)
- const role=(n)=>exec(`reset role;set role ${typeof n==='string'?n:'authenticated'}; set test.sub='${ids[n]||''}';set test.email='user${n}@example.invalid'`)
- await exec(`create role anon;create role authenticated;create role service_role bypassrls;
+const { PGlite } = require('@electric-sql/pglite');
+const { pgcrypto } = require('@electric-sql/pglite/contrib/pgcrypto');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+async function fixture(pilot = false) {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  const exec = (s) => db.exec(s);
+  const val = async (s, params = []) => Object.values((await db.query(s, params)).rows[0])[0];
+  const ids = [1, 2, 3, 4, 5].map((n) => '00000000-0000-4000-8000-00000000000' + n);
+  const role = (n) =>
+    exec(
+      `reset role;set role ${typeof n === 'string' ? n : 'authenticated'}; set test.sub='${ids[n] || ''}';set test.email='user${n}@example.invalid'`,
+    );
+  await exec(`create role anon;create role authenticated;create role service_role bypassrls;
  create publication supabase_realtime;
  create schema auth; create schema storage;
  grant usage on schema auth,storage to anon,authenticated,service_role;
@@ -19,48 +22,163 @@ const fs=require('node:fs')
  create table storage.objects(bucket_id text,name text,owner_id text);
  alter table storage.objects enable row level security; grant all on storage.objects to authenticated,anon;
  create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;
- alter default privileges in schema public grant all on tables to anon,authenticated,service_role;`)
- const path='supabase/migrations/'
- for(const f of fs.readdirSync(path).filter(f=>f.endsWith('.sql')).sort()){
-  try{await exec(fs.readFileSync(path+f,'utf8'))}catch(e){console.error(f);throw e}
- }
- for(const [i,id] of ids.entries())await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,$3)',[id,'user'+i+'@example.invalid',i===4?null:new Date()])
- await exec(`update profiles set is_admin=true where id='${ids[3]}'`)
- for(const i of ['anon',0,1,2,3,4]){
-  await role(i)
-  for(const fn of ['nearby_push_targets','report_owner_targets','claim_delivery'])assert.equal(await val("select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",[fn]),false)
-  await assert.rejects(exec('update profiles set is_admin=true'))
- }
- await role('service_role')
- for(const fn of ['nearby_push_targets','report_owner_targets','claim_delivery'])assert.equal(await val("select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",[fn]),true)
- const claim=(id)=>val("select claim_delivery('profiles',$1)",[id])
- assert.equal((await claim(ids[0])).id,ids[0]);assert.equal(await claim(ids[0]),null)
- await role(0)
- const rid=ids[2]
- await exec(`insert into pet_reports(id,reporter_id,kind,species,last_seen_lat,location_label,contact_pref,contact_value,photo_url) values ('${rid}','${ids[0]}','missing','dog',-33.45678,'Private','phone','0123456789','https://example.invalid/private')`)
- const preview=()=>val('select * from community_reports($1)',[rid])
- await role('anon')
- await assert.rejects(exec('select * from pet_reports'))
- await assert.rejects(exec(`select report_contact('${rid}')`))
- assert.equal(await val('select count(*) from community_reports()'),0)
- assert.deepEqual(Object.keys(await preview()).sort(),['has_photo','id','kind','species','status','last_seen_lat','last_seen_lng','location_label','contact_pref'].sort())
- await role(1)
- for(const table of ['pet_reports','sightings','storage.objects'])assert.equal(await val('select count(*) from '+table),0)
- assert.equal(await val('select count(*) from profiles'),1)
- const row=await preview()
- assert.equal(row.last_seen_lat,-33.46)
- assert(!JSON.stringify(row).includes('Private')&&!row.contact_value&&!row.photo_url&&!row.reporter_id)
- assert.equal(await val('select report_contact($1)',[rid]),null)
- await exec(`insert into sightings(report_id,reporter_id,notes) values ('${rid}','${ids[1]}','Private')`)
- await role(2);assert.equal(await val('select count(*) from sightings'),0)
- for(const i of [3,0]){await role(i);assert.equal(await val('select count(*) from sightings'),1)}
- await exec('update pet_reports set contact_consent=true')
- await role(1);assert.equal((await val('select report_contact($1)',[rid])).value,'0123456789')
- await role(0);await exec("update pet_reports set status='reunited'")
- await role(1);assert.equal(await val('select count(*) from community_reports()'),0)
- await assert.rejects(exec(`insert into sightings(report_id,reporter_id) values ('${rid}','${ids[1]}')`))
- assert.equal(await val("select count(*) from pg_publication_tables where pubname='supabase_realtime' and tablename in ('pet_reports','sightings')"),0)
- console.log('PASS community privacy, sharing, contact consent, sightings, reunion, realtime')
- console.log('PASS full migration chain, role gates, delivery replay')
- await db.close()
-})().catch(e=>{console.error(e.message,e.where,e.position);process.exitCode=1})
+ alter default privileges in schema public grant all on tables to anon,authenticated,service_role;`);
+  const path = 'supabase/migrations/';
+  for (const f of fs
+    .readdirSync(path)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()) {
+    try {
+      await exec(fs.readFileSync(path + f, 'utf8'));
+    } catch (e) {
+      console.error(f);
+      throw e;
+    }
+  }
+  for (const [i, id] of ids.entries())
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,$3)', [
+      id,
+      'user' + i + '@example.invalid',
+      i === (pilot ? 3 : 4) ? null : new Date(),
+    ]);
+  return { db, exec, val, ids, role };
+}
+module.exports = fixture;
+if (require.main === module)
+  (async () => {
+    const { db, exec, val, ids, role } = await fixture();
+    assert.equal(await val("select public from storage.buckets where id='pet-photos'"), false);
+    await exec(`update profiles set is_admin=true where id='${ids[3]}'`);
+    for (const i of ['anon', 0, 1, 2, 3, 4]) {
+      await role(i);
+      for (const fn of ['nearby_push_targets', 'report_owner_targets', 'claim_delivery'])
+        assert.equal(
+          await val(
+            "select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",
+            [fn],
+          ),
+          false,
+        );
+      await assert.rejects(exec('update profiles set is_admin=true'));
+    }
+    await role('service_role');
+    for (const fn of ['nearby_push_targets', 'report_owner_targets', 'claim_delivery'])
+      assert.equal(
+        await val(
+          "select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",
+          [fn],
+        ),
+        true,
+      );
+    const claim = (id) => val("select claim_delivery('profiles',$1)", [id]);
+    assert.equal((await claim(ids[0])).id, ids[0]);
+    assert.equal(await claim(ids[0]), null);
+    await role(0);
+    const rid = ids[2];
+    await exec(
+      `insert into pet_reports(id,reporter_id,kind,species,last_seen_lat,location_label,contact_pref,contact_value,photo_url) values ('${rid}','${ids[0]}','missing','dog',-33.45678,'Private','phone','0123456789','https://example.invalid/private')`,
+    );
+    const photo = (uid, file) =>
+      exec(`insert into storage.objects(bucket_id,name) values ('pet-photos','${uid}/${file}')`);
+    await photo(ids[0], rid + '.jpg');
+    await assert.rejects(photo(ids[0], rid + '.svg'));
+    await assert.rejects(photo(ids[1], rid + '.jpg'));
+    assert.equal(await val('select count(*) from storage.objects'), 1);
+    const preview = () => val('select * from community_reports($1)', [rid]);
+    await role('anon');
+    await assert.rejects(exec('select * from pet_reports'));
+    await assert.rejects(exec(`select report_contact('${rid}')`));
+    assert.equal(await val('select count(*) from community_reports()'), 0);
+    assert.deepEqual(
+      Object.keys(await preview()).sort(),
+      [
+        'has_photo',
+        'id',
+        'kind',
+        'species',
+        'status',
+        'last_seen_lat',
+        'last_seen_lng',
+        'location_label',
+        'contact_pref',
+      ].sort(),
+    );
+    await role(1);
+    for (const table of ['pet_reports', 'sightings', 'storage.objects'])
+      assert.equal(await val('select count(*) from ' + table), 0);
+    assert.equal(await val('select count(*) from profiles'), 1);
+    const row = await preview();
+    assert.equal(row.last_seen_lat, -33.46);
+    assert(
+      !JSON.stringify(row).includes('Private') &&
+        !row.contact_value &&
+        !row.photo_url &&
+        !row.reporter_id,
+    );
+    assert.equal(await val('select report_contact($1)', [rid]), null);
+    await exec(
+      `insert into sightings(report_id,reporter_id,notes) values ('${rid}','${ids[1]}','Private')`,
+    );
+    await role(2);
+    assert.equal(await val('select count(*) from sightings'), 0);
+    for (const i of [3, 0]) {
+      await role(i);
+      assert.equal(await val('select count(*) from sightings'), 1);
+    }
+    await exec('update pet_reports set contact_consent=true');
+    await role(1);
+    assert.equal((await val('select report_contact($1)', [rid])).value, '0123456789');
+    await role(0);
+    await exec("update pet_reports set status='reunited'");
+    await role(1);
+    assert.equal(await val('select count(*) from community_reports()'), 0);
+    await assert.rejects(
+      exec(`insert into sightings(report_id,reporter_id) values ('${rid}','${ids[1]}')`),
+    );
+    assert.equal(
+      await val(
+        "select count(*) from pg_publication_tables where pubname='supabase_realtime' and tablename in ('pet_reports','sightings')",
+      ),
+      0,
+    );
+    await role(0);
+    const reports = await db.query(
+      "insert into pet_reports(reporter_id,kind,species,last_seen_lat,last_seen_lng) select auth.uid(),'missing','cat',1,2 from generate_series(1,26) returning id",
+    );
+    const first = (await db.query('select * from community_reports()')).rows.map(
+      (r) => r.community_reports,
+    );
+    assert.equal(first.length, 25);
+    const last = first.at(-1);
+    const next = await db.query('select * from community_reports(null,$1,$2)', [
+      last.created_at,
+      last.id,
+    ]);
+    assert.equal(next.rows.length, 2);
+    assert(!first.some((r) => next.rows.some((n) => n.community_reports.id === r.id)));
+    const found = await val(
+      "insert into pet_reports(reporter_id,kind,species) values(auth.uid(),'found','cat') returning id",
+    );
+    const match = (id) =>
+      db.query('insert into matches(found_report_id,missing_report_id,score) values($1,$2,75)', [
+        id,
+        reports.rows[0].id,
+      ]);
+    await assert.rejects(match(found));
+    await role(1);
+    await assert.rejects(match(found));
+    const other = await val(
+      "insert into pet_reports(reporter_id,kind,species) values(auth.uid(),'found','cat') returning id",
+    );
+    await match(other);
+    await role('service_role');
+    for (const [i, row] of reports.rows.slice(0, 6).entries())
+      assert.equal(Boolean(await val("select claim_delivery('pet_reports',$1)", [row.id])), i < 5);
+    console.log('PASS storage isolation, pagination, matching writes and notification throttle');
+    console.log('PASS community privacy, sharing, contact consent, sightings, reunion, realtime');
+    console.log('PASS full migration chain, role gates, delivery replay');
+    await db.close();
+  })().catch((e) => {
+    console.error(e.message, e.where, e.position);
+    process.exitCode = 1;
+  });

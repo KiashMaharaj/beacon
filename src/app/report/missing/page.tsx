@@ -133,7 +133,7 @@ function MissingForm() {
       <AppShell title="Preview" back>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <p className="text-sm text-ink-muted dark:text-stone-400">
-            Here&apos;s how neighbours will see your beacon. Looks right?
+            Review your report. Neighbours see an approximate area.
           </p>
 
           <Card className="mt-4 overflow-hidden">
@@ -154,13 +154,13 @@ function MissingForm() {
               )}
               <div className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
                 <MapPinIcon className="h-4 w-4" />
-                {values.location?.label || 'Last seen location set'} · {prettyDate(lastSeenAt)}
+                Approximate area · {prettyDate(lastSeenAt)}
               </div>
               {values.location && (
                 <div className="mt-4">
-                  <MapView center={values.location} radiusKm={values.alertRadiusKm} />
+                  <MapView center={{lat:Number(values.location.lat.toFixed(2)),lng:Number(values.location.lng.toFixed(2))}} radiusKm={values.alertRadiusKm} />
                   <p className="mt-2 text-xs text-ink-muted">
-                    Neighbours within {values.alertRadiusKm} km will be alerted.
+                    Requested alert radius · {values.alertRadiusKm} km. Delivery is not guaranteed.
                   </p>
                 </div>
               )}

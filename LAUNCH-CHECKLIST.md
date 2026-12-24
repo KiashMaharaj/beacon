@@ -4,8 +4,8 @@ Do not publish on the map approval alone. This work is staged on top of draft PR
 
 - [x] Map PR #6, head 5ecfda9. Vercel preview passed. Keep as a separate release decision.
 - [x] 0019 delivery gates. Local PostgreSQL replay with synthetic roles and full SQL chain. Trusted token lookup only. Both webhook functions require the shared secret, public INSERT envelope and a fresh, unclaimed row. Five attempts per actor per topic per hour. At-most-once means delivery failures need operator review.
-- [ ] 0020 community privacy, storage and sharing.
-- [ ] Isolated browser and responsive checks, Home and More.
+- [x] 0020 local community privacy, storage and sharing checks. Hosted checks remain below.
+- [x] Isolated browser and responsive checks, Home and More.
 - [ ] Hosted account, recovery, cross-device exchange, push and deletion tests with separately authorised test accounts.
 - [ ] Production review and approval.
 
@@ -22,3 +22,9 @@ For 0019 first verify the deployment has a nonblank WEBHOOK_SECRET configured in
 - [x] Compare 320, 360, 390, 1366 light and dark with fictional profiles. Check no horizontal overflow, keyboard focus, reduced motion, one pet, multiple pets, long name, overdue, provider tag, blank and error states. 56 captures saved privately.
 - [x] Fictional browser flows in both themes, including visitor report to sign-in, offline tile retry, denied location, household selection, collapsed later dates, Lost Mode, Discover, provider request and visit settings.
 - [ ] Physical phone, screen reader and real identity verification are outstanding. Browser transport and login were simulated locally. Do not infer hosted readiness.
+
+## QA handoff
+- [x] The same synthetic database factory now runs migrations 0001 through 0020 for the browser, provider exchange and privacy tests. Test roles include guest, unrelated member, report author, sighting author, provider, moderator and service. The browser only talks to localhost and intercepted fixtures.
+- [x] Check consent, revoked and expired requests, private storage listing, moderator boundaries, pagination, duplicate delivery, throttle, invalid matching writes and publication removal. Test authenticated photo processing with fake transport and genuine image decoding, including rejection of wrong-owner paths and EXIF removal.
+- [x] Browser guest link to sign-in, report sighting, author review, reunion and link closure. Offline and rate-limited map fallback, denied location and retry.
+- [ ] Staging signoff for hosted storage, auth and push, monitoring of provider limits, accessibility review with assistive technology, and separate approval for production remain required before calling this pilot-ready.
