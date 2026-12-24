@@ -79,8 +79,7 @@ export default function Partners() {
           Reminders stay in the app. No automatic bookings.
         </p>
         <p className="text-sm">
-          After an independent listing check, participating providers can offer visit points. Both
-          sides opt in and owners confirm each visit. No cash value or promised discounts.
+          Rewards coming soon. Business registration is separate from rewards.
         </p>
         <Link className="block py-3 font-bold underline" href="/">
           Looking after your own pet? Return to Beacon

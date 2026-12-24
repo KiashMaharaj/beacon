@@ -81,12 +81,11 @@ export function NetworkSettings({ business = false }: { business?: boolean }) {
   }, [search, places.length]);
   if (!state) return error ? warning : null;
   const key = business ? 'provider' : 'owner';
-  const points = state.points ?? 0;
   const selected = places.find((v) => v[0] === state.suggestion);
   return (
     <section className="my-2 space-y-3 rounded-2xl border border-harbor-100 p-4 text-sm dark:border-stone-700">
       <h2 className="font-bold">
-        {business ? 'Discover & visit points' : 'Visit points · ' + points + ' earned'}
+        {business ? 'Discover & visits' : 'Visit settings'}
       </h2>
       {business && (
         <>
@@ -166,14 +165,13 @@ export function NetworkSettings({ business = false }: { business?: boolean }) {
           checked={!!state[key]}
           onChange={(e) => void act(key, String(e.target.checked))}
         />
-        {business ? 'Participate in visit points' : 'Join visit points'}
+        Allow visit confirmations
       </label>
       <p>
         {business
-          ? 'Your participation is shown only on an independently linked listing. Mark attendance after review.'
-          : 'Confirm visits in My requests across participating verified businesses.'}{' '}
-        One point per reviewed visit request. Opting out stops new credits. Cancelling a visit or
-        deleting its request removes its point. No cash value or discounts.
+          ? 'Verified businesses can record attendance after reviewing a request. The owner confirms the visit.'
+          : 'Confirm attendance on reviewed requests from verified businesses.'}{' '}
+        This optional setting is separate from rewards.
       </p>
       {!business && (
         <Link className="inline-flex min-h-11 items-center font-bold underline" href="/requests">
@@ -206,12 +204,12 @@ export function Visit({ request, business }: { request: RequestRow; business: bo
       )}
       {pending && business && s.accepted && <p>Once per 24 hours, visible in My requests.</p>}
       {s.cancelled ? (
-        <p role="status">Visit cancelled · No point</p>
+        <p role="status">Visit cancelled</p>
       ) : s.offered ? (
         <div className="space-y-2">
           <p role="status">
             {s.confirmed
-              ? 'Confirmed visit · 1 point'
+              ? 'Confirmed visit'
               : 'Visit reported · Awaiting owner confirmation'}{' '}
             · {s.offered}
           </p>
@@ -220,7 +218,7 @@ export function Visit({ request, business }: { request: RequestRow; business: bo
               <p>
                 Only confirm if you attended.{' '}
                 <Link href="/profile" className="underline">
-                  Join visit points in More
+                  Allow visit confirmations in More
                 </Link>{' '}
                 first.
               </p>
@@ -233,7 +231,7 @@ export function Visit({ request, business }: { request: RequestRow; business: bo
             disabled={busy}
             className="block py-3 underline"
             onClick={() => {
-              if (confirm('Cancel this visit and remove any point permanently?'))
+              if (confirm('Permanently cancel this visit confirmation?'))
                 void act('cancel');
             }}
           >

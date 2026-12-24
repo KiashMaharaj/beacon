@@ -492,7 +492,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           )}
           {business && profile && !editing && (
             <details>
-              <summary className="font-bold">Manage listing &amp; loyalty</summary>
+              <summary className="font-bold">Manage listing &amp; visits</summary>
               <NetworkSettings business />
             </details>
           )}
