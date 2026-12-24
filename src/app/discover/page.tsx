@@ -1,4 +1,5 @@
 'use client';
+import { getBrowserClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
@@ -33,11 +34,13 @@ const muted = 'text-sm text-ink-soft dark:text-stone-300';
 const action =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-harbor-100 px-4 text-sm font-bold text-harbor-900 hover:bg-harbor-200';
 function Place({
+  verified,
   place,
   km,
   saved,
   toggle,
 }: {
+  verified: boolean;
   place: Venue;
   km: number | null;
   saved: boolean;
@@ -50,9 +53,11 @@ function Place({
       ? 'Clinic'
       : kind === 'Groomers'
         ? 'Grooming'
-        : kind === 'Boarding'
-          ? 'Boarding'
-          : '';
+        : kind === 'Shelters'
+          ? 'Clinic'
+          : kind === 'Boarding'
+            ? 'Boarding'
+            : '';
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
       <div className="flex items-center gap-3">
@@ -77,6 +82,12 @@ function Place({
       </div>
       <div className="flex-1 break-words">
         <h3 className="text-lg font-extrabold leading-tight">{name}</h3>
+        {purpose && (
+          <p className="mt-1 text-xs font-bold">
+            {verified ? 'Verified listing' : 'Unclaimed listing · Confirm directly'} · No automatic
+            sharing
+          </p>
+        )}
         <p className={'mt-1 ' + muted}>{address}</p>
         {hours === '24/7' && (
           <p className="mt-2 text-sm font-bold">24h emergency care listed · Call first</p>
@@ -126,7 +137,13 @@ function Place({
           className="flex min-h-11 items-center border-t border-stone-200 pt-2 text-sm font-bold text-harbor-800 dark:text-harbor-200"
           href={'/requests?create=1&purpose=' + purpose}
         >
-          Prepare {purpose === 'Clinic' ? 'vet visit' : purpose.toLowerCase()} records →
+          Prepare{' '}
+          {kind === 'Shelters'
+            ? 'care handover'
+            : purpose === 'Clinic'
+              ? 'vet visit'
+              : purpose.toLowerCase()}{' '}
+          records →
         </Link>
       )}
     </Card>
@@ -140,6 +157,19 @@ async function data<T>(file: string, signal: AbortSignal): Promise<T[]> {
   return rows;
 }
 function Directory({ owner }: { owner: string }) {
+  const [verified, setVerified] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    void getBrowserClient()
+      ?.from('verified_places')
+      .select('place_id')
+      .then(({ data }) => {
+        if (live && data) setVerified(data.map((v) => v.place_id));
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   const key = 'beacon:places:' + owner;
   const [areas, setAreas] = useState<Area[]>([]),
     [places, setPlaces] = useState<Venue[]>([]);
@@ -427,6 +457,7 @@ function Directory({ owner }: { owner: string }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {list.slice(0, limit).map(({ place, km }) => (
                 <Place
+                  verified={verified.includes(place[0])}
                   key={place[0]}
                   place={place}
                   km={km}

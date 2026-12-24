@@ -99,6 +99,7 @@ export default function LandingPage() {
           </Link>
         </div>
       </header>
+      <Link href="/for-business" className="block rounded-2xl bg-harbor-100 px-4 py-3 text-center text-sm font-extrabold text-harbor-900">For businesses · Request records before check-in →</Link>
       <main>
         <section className={styles.hero}>
           <div>
@@ -256,7 +257,7 @@ export default function LandingPage() {
         <section className={styles.updates}>
           <h2>Collect records before a visit</h2>
           <p>Run a clinic, grooming salon or daycare? Request the documents you need, flag missing items and review updates in one inbox.</p>
-          <Link href="/business" className={styles.primary}>Open the business pilot →</Link>
+          <Link href="/for-business" className={styles.primary}>Open the business pilot →</Link>
         </section>
         <section className={styles.updates}>
           <h2>Keep in touch</h2>
@@ -266,7 +267,7 @@ export default function LandingPage() {
       </main>
       <footer className={styles.footer}>
         <Wordmark />
-        <Link href="/business">For businesses</Link>
+        <Link href="/for-business">For businesses</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <a href="mailto:support@usebeacon.co.za">Contact</a>

@@ -21,6 +21,16 @@ export type MatchStatus = 'suggested' | 'confirmed' | 'dismissed';
 export interface Database {
   public: {
     Tables: {
+      provider_profiles: {
+        Row: {account:string;business:string;sector:string;town:string;role:string};
+        Insert: {business:string;sector:string;town:string;role:string};
+        Update: Partial<Database['public']['Tables']['provider_profiles']['Insert']>;
+        Relationships: [];
+      };
+      verified_places: {
+        Row: {place_id:string;valid_until:string};
+        Insert: never; Update: never; Relationships: [];
+      };
       care_requests: {
         Row: {id:string;provider_id:string;provider_email:string;owner_email:string;owner_id:string|null;business:string;service:'Clinic'|'Grooming'|'Boarding'|'Insurance';items:string[];created_at:string;expires_at:string;stage:'Requested'|'Submitted'|'Needs information'|'Reviewed';packet:Json|null;feedback:string;submitted_at:string|null;reviewed_at:string|null;revisions:number};
         Insert: {owner_email:string;business:string;service:string;items:string[]};
@@ -204,6 +214,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      accept_record_invite:{Args:{locator:string};Returns:boolean};
       distance_km: {
         Args: { lat1: number; lng1: number; lat2: number; lng2: number };
         Returns: number;

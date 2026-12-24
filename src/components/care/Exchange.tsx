@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from '@/components/ui/Field';
 import { firstReview } from '@/lib/intake';
 import { useBeacon } from '@/lib/store';
 import { getBrowserClient } from '@/lib/supabase/client';
-import { readBook, type Pet } from '@/lib/care';
+import { writeBook, readBook, type Pet } from '@/lib/care';
 import { templates, packetSchema, type Service, type RequestRow } from '@/lib/intake';
 import { Composer, Preview } from './Packet';
 
@@ -27,8 +27,87 @@ const title = 'text-xl font-extrabold tracking-tight';
 const muted = 'text-sm text-ink-muted dark:text-stone-300';
 const expiry = (r: Summary) => Date.parse(r.expires_at) <= Date.now();
 type Draft = { business: string; service: Service; owner_email: string; items: string[] };
-function NewRequest({ create, busy }: { create: (draft: Draft) => void; busy: boolean }) {
-  const [type, setType] = useState<Service>('Clinic');
+type Profile = { business: string; role: string; sector: string; town: string };
+function Setup({
+  save,
+  busy,
+  profile,
+}: {
+  save: (v: Profile) => void;
+  busy: boolean;
+  profile?: Profile;
+}) {
+  return (
+    <form
+      className="space-y-4 rounded-3xl bg-white p-5 shadow-card dark:bg-stone-900"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        const get = (k: string) => String(f.get(k)).trim();
+        save({
+          business: get('business'),
+          sector: get('sector'),
+          role: get('role'),
+          town: get('town'),
+        });
+      }}
+    >
+      <h2 className={title}>Set up your inbox</h2>
+      <p>1. Save your details · 2. Choose a checklist · 3. Send a private link</p>
+      <label className="block font-bold">
+        Business name
+        <Input required name="business" maxLength={90} defaultValue={profile?.business} />
+      </label>
+      <label className="block font-bold">
+        Town or suburb
+        <Input required name="town" maxLength={80} defaultValue={profile?.town} />
+      </label>
+      <label className="block font-bold">
+        Business type
+        <Select name="sector" defaultValue={profile?.sector}>
+          {[...Object.keys(templates), 'Daycare', 'Shelter'].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </Select>
+      </label>
+      <label className="block font-bold">
+        Your role
+        <Select name="role" defaultValue={profile?.role}>
+          <option>Owner</option>
+          <option>Manager</option>
+          <option>Authorised staff</option>
+        </Select>
+      </label>
+      <label className="flex gap-3">
+        <input required type="checkbox" />I am authorised to manage records for this business. Only
+        my account can access this inbox.
+      </label>
+      <p className={muted}>
+        Confirm your account email before requesting records. This does not verify a directory
+        listing or change past requests.
+      </p>
+      <Button fullWidth loading={busy} type="submit">
+        Save business profile
+      </Button>
+    </form>
+  );
+}
+function NewRequest({
+  create,
+  busy,
+  profile,
+}: {
+  profile: Profile;
+  create: (draft: Draft) => void;
+  busy: boolean;
+}) {
+  const [type, setType] = useState<Service>(
+    profile.sector === 'Daycare'
+      ? 'Boarding'
+      : profile.sector === 'Shelter'
+        ? 'Clinic'
+        : (profile.sector as Service),
+  );
   const [error, setError] = useState('');
   return (
     <form
@@ -56,10 +135,10 @@ function NewRequest({ create, busy }: { create: (draft: Draft) => void; busy: bo
       <h2 className={title}>Request a pet record</h2>
       <label className="block font-bold">
         Business name
-        <Input name="business" maxLength={90} required />
+        <Input readOnly value={profile.business} name="business" maxLength={90} required />
       </label>
       <label className="block font-bold">
-        Owner’s Beacon email
+        Owner’s email · No account needed yet
         <Input type="email" maxLength={254} name="email" required />
       </label>
       <label className="block font-bold">
@@ -76,7 +155,15 @@ function NewRequest({ create, busy }: { create: (draft: Draft) => void; busy: bo
           name="items"
           rows={5}
           key={type}
-          defaultValue={templates[type].join('\n')}
+          defaultValue={(profile.sector === 'Shelter' && type === 'Clinic'
+            ? [
+                'Handover date',
+                'Vaccination evidence',
+                'Handling preferences',
+                'Medication and care history',
+              ]
+            : templates[type]
+          ).join('\n')}
           required
         />
       </label>
@@ -90,13 +177,17 @@ function NewRequest({ create, busy }: { create: (draft: Draft) => void; busy: bo
       </label>
       {error && <p role="alert">{error}</p>}
       <Button fullWidth type="submit" loading={busy}>
-        Create in-app request
+        Create invitation link
       </Button>
     </form>
   );
 }
 
 function Inbox({ business, owner }: { business: boolean; owner: string }) {
+  const [profile, setProfile] = useState<Profile>();
+  const [editing, setEditing] = useState(false);
+  const [invite, setInvite] = useState('');
+  const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState<Summary[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [purpose, setPurpose] = useState<Service>();
@@ -122,6 +213,12 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
         setLoaded(true);
       }
       if (client) {
+        if (business) {
+          const result = await client.from('provider_profiles').select('*').maybeSingle();
+          if (result.error) throw result.error;
+          if (n !== seq.current) return;
+          setProfile(result.data ?? undefined);
+        }
         const query = client
           .from('care_requests')
           .select(meta)
@@ -184,7 +281,20 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
       window.removeEventListener('focus', close);
     };
   }, [active, business, load, client]);
+  useEffect(() => {
+    if (!loaded || business || !rows.length || mode !== 'list') return;
+    const id = location.hash.slice(1);
+    if (rows.some((r) => r.id === id)) {
+      history.replaceState(history.state, '', '/requests');
+      open(id);
+    }
+    // Only consume the link once, after the authorised list loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, business, rows, mode]);
   function reset() {
+    setAdding(false);
+    setEditing(false);
+    setInvite('');
     setActive(undefined);
     setMode('list');
     setFeedback('');
@@ -291,6 +401,40 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           {error}
         </p>
       )}
+      {business && client && loaded && mode === 'list' && (!profile || editing) && (
+        <Setup
+          profile={profile}
+          busy={busy}
+          save={(values) =>
+            void run(async () => {
+              const table = client.from('provider_profiles');
+              const { error } = await (
+                profile ? table.update(values).eq('account', owner) : table.insert(values)
+              )
+                .select()
+                .single();
+              if (error) throw error;
+            }, 'Profile saved. Choose New request to customise your first checklist.')
+          }
+        />
+      )}
+      {business && profile && mode === 'list' && !editing && (
+        <Card className="p-4">
+          <strong>
+            {profile.business} · {profile.town}
+          </strong>
+          <p>
+            {profile.sector} · {profile.role}
+          </p>
+          <button className="py-3 font-bold underline" onClick={() => setEditing(true)}>
+            Edit business profile
+          </button>
+          <p>
+            {rows.length} active requests ·{' '}
+            {new Set(rows.map((r) => r.owner_id).filter(Boolean)).size} owners who submitted
+          </p>
+        </Card>
+      )}
       {mode === 'list' && (
         <>
           <section className="pet-passport space-y-3 rounded-3xl bg-harbor-800 p-6 text-white">
@@ -307,7 +451,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             </p>
             <Button
               variant="secondary"
-              disabled={busy || (business && !client)}
+              disabled={busy || (business && (!client || !profile || editing))}
               onClick={() => {
                 setMode('new');
                 setMessage('');
@@ -365,7 +509,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           <p className={muted}>
             In-app only. No emails are sent. Provider access lasts seven days from creation.{' '}
             {business
-              ? 'Ask the owner to open Profile → My record requests.'
+              ? 'Open a pending request to copy its invitation. Send only to the agreed address.'
               : 'Ignore unexpected requests. Check the sender independently before sharing.'}
           </p>
           {rows.length > 0 && (
@@ -413,15 +557,27 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
       {mode === 'new' && (
         <div className={business ? 'rounded-3xl bg-white p-5 shadow-card dark:bg-stone-900' : ''}>
           {business ? (
-            <NewRequest
-              busy={busy}
-              create={(draft) =>
-                void run(async () => {
-                  const { error } = await client!.from('care_requests').insert(draft);
-                  if (error) throw error;
-                }, 'Request created. Ask the owner to sign in with the email you entered and open Profile → My record requests. No email was sent.')
-              }
-            />
+            profile && (
+              <NewRequest
+                profile={profile}
+                busy={busy}
+                create={(draft) =>
+                  void run(async () => {
+                    const { data, error } = await client!
+                      .from('care_requests')
+                      .insert(draft)
+                      .select('*')
+                      .single();
+                    if (data) {
+                      setActive(data);
+                      setMode('detail');
+                      window.scrollTo(0, 0);
+                    }
+                    if (error) throw error;
+                  })
+                }
+              />
+            )
           ) : loaded ? (
             <Composer pets={pets} initial={pet} initialService={purpose} busy={busy} />
           ) : (
@@ -437,6 +593,36 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             </p>
             <h2 className={title}>{active.business}</h2>
             <p>{business ? active.owner_email : active.provider_email}</p>
+            {business && active.stage === 'Requested' && (
+              <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
+                <h3 className="font-extrabold">Send the invitation</h3>
+                <p>
+                  Copy this link into a private message to the address above. They can register or
+                  log in using that email. No email has been sent. Once accepted, use My requests
+                  for updates.
+                </p>
+                <Input
+                  aria-label="Invitation link"
+                  readOnly
+                  value={location.origin + '/invite#' + active.id}
+                  onFocus={(e) => e.target.select()}
+                />
+                <Button
+                  fullWidth
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(location.origin + '/invite#' + active.id);
+                      setInvite('Copied. Send it privately.');
+                    } catch {
+                      setInvite('Select the link above and copy manually.');
+                    }
+                  }}
+                >
+                  Copy invitation link
+                </Button>
+                <p role="status">{invite}</p>
+              </div>
+            )}
             {!business && (
               <p className="rounded-2xl bg-orange-100 p-3 text-sm text-orange-950">
                 Businesses enter their own names. Beacon has not verified this sender. Confirm their
@@ -479,12 +665,77 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                 {active.stage === 'Needs information' && (
                   <p>Choose all items again. A new submission replaces the previous copy.</p>
                 )}
-                <Composer
-                  pets={pets}
-                  busy={busy}
-                  request={active}
-                  send={(packet) => change({ stage: 'Submitted', packet })}
-                />
+                {pets.length > 0 && !adding && (
+                  <button className="py-3 font-bold underline" onClick={() => setAdding(true)}>
+                    Add another pet
+                  </button>
+                )}
+                {!pets.length || adding ? (
+                  <form
+                    className="space-y-4 rounded-3xl border p-5"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      void run(async () => {
+                        const book = await readBook(owner);
+                        if (!book.cloud || book.pending) throw Error();
+                        const next: Pet = {
+                          id: crypto.randomUUID(),
+                          name: String(f.get('name')).trim(),
+                          species: f.get('species') as Pet['species'],
+                          birth: '',
+                          breed: '',
+                          colour: '',
+                          chip: '',
+                          clinic: '',
+                          events: [],
+                        };
+                        const saved = await writeBook(owner, book, [...book.pets, next]);
+                        setPets(saved.pets);
+                        setPet(next.id);
+                        setAdding(false);
+                      });
+                    }}
+                  >
+                    <h3 className={title}>Start with a pet ID</h3>
+                    <p>
+                      Saved privately to your account. Add photos and answers next. If you have
+                      browser-only records, finish importing them in{' '}
+                      <Link className="underline" href="/care">
+                        My pets
+                      </Link>{' '}
+                      first.
+                    </p>
+                    <label className="block">
+                      Pet name
+                      <Input name="name" maxLength={60} required />
+                    </label>
+                    <label className="block">
+                      Species
+                      <Select name="species">
+                        <option value="dog">Dog</option>
+                        <option value="cat">Cat</option>
+                        <option value="other">Other</option>
+                      </Select>
+                    </label>
+                    <Button type="submit" loading={busy}>
+                      Save pet and continue
+                    </Button>
+                    {adding && (
+                      <button type="button" onClick={() => setAdding(false)}>
+                        Cancel
+                      </button>
+                    )}
+                  </form>
+                ) : (
+                  <Composer
+                    initial={pet}
+                    pets={pets}
+                    busy={busy}
+                    request={active}
+                    send={(packet) => change({ stage: 'Submitted', packet })}
+                  />
+                )}
               </div>
             )}
           {business && active.stage === 'Submitted' && (

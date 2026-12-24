@@ -106,6 +106,9 @@ export default function WelcomePage() {
         // Record the marketing opt-in (only when they ticked the box).
         if (marketing) void subscribeNewsletter(email, 'signup');
         if (needsConfirmation) {
+          try {
+            sessionStorage.setItem('beacon.afterLogin', destination);
+          } catch {}
           setInfo('Almost there! Check your email to confirm your account, then log in.');
           setMode('login');
           return;
@@ -188,13 +191,15 @@ export default function WelcomePage() {
               {mode === 'signup' ? 'Create your account' : 'Welcome back'}
             </h1>
             <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
-              {destination === '/business'
-                ? 'Open the free business pilot to request records from pet owners and review submissions.'
-                : destination === '/requests'
-                  ? 'Review provider requests or prepare a private record pack.'
-                  : destination === '/community'
-                    ? 'Browse missing and found pets near you, then share a report or sighting.'
-                    : 'Keep pet IDs, upcoming visits and care history together.'}
+              {destination === '/invite'
+                ? 'Use your invited email. After confirmation return to the invitation to review the request.'
+                : destination === '/business'
+                  ? 'Open the free business pilot to request records from pet owners and review submissions.'
+                  : destination === '/requests'
+                    ? 'Review provider requests or prepare a private record pack.'
+                    : destination === '/community'
+                      ? 'Browse missing and found pets near you, then share a report or sighting.'
+                      : 'Keep pet IDs, upcoming visits and care history together.'}
             </p>
           </div>
 
