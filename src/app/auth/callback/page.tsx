@@ -30,7 +30,8 @@ export default function AuthCallbackPage() {
         if (ok) {
           let route='/care';
           try {
-            if(sessionStorage.getItem('beacon.afterLogin')==='/home') route='/home';
+            const next = sessionStorage.getItem('beacon.afterLogin');
+            if (next === '/home' || next === '/planner') route = next;
             sessionStorage.removeItem('beacon.afterLogin');
           } catch {}
           router.replace(route);

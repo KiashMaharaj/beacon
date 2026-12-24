@@ -119,8 +119,7 @@ export default function LandingPage() {
               </span>
             </h1>
             <p>
-              Give each pet a digital ID, turn vet notes into reminders and keep track of every
-              visit, from their first check-up onwards.
+              Keep each pet’s ID, vet visits and treatment dates together. See what’s due and share a care summary with your sitter.
             </p>
             <div className={styles.ctas}>
               <Link href={care} className={styles.primary}>
@@ -230,11 +229,11 @@ export default function LandingPage() {
               </li>
               <li>
                 <CheckIcon aria-hidden />
-                Mark it done to build a care history.
+                Log past visits and add the next one to your calendar.
               </li>
               <li>
                 <CheckIcon aria-hidden />
-                Switch pets without losing track of the next visit.
+                Choose the dates a sitter needs and share a summary.
               </li>
             </ul>
             <Link href={care} className={styles.inline}>

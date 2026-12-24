@@ -11,7 +11,14 @@ export function Guard({ children }: { children: ReactNode }) {
   const { ready, signedIn } = useBeacon();
 
   useEffect(() => {
-    if (ready && !signedIn) router.replace('/welcome');
+    if (ready && !signedIn)
+      router.replace(
+        location.pathname === '/planner'
+          ? '/welcome?next=planner&mode=login'
+          : ['/home', '/nearby'].includes(location.pathname)
+            ? '/welcome?next=finder&mode=login'
+            : '/welcome',
+      );
   }, [ready, signedIn, router]);
 
   if (!ready || !signedIn) {

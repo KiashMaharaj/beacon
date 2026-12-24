@@ -5,6 +5,10 @@ const event = z.object({
   id: z.string().uuid(),
   title: z.string().min(1).max(100),
   date: z.string().date(),
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
   source: z.string().max(180),
   done: z.string().date().optional(),
 });
@@ -85,15 +89,45 @@ export function calendar(name: string, task: Task) {
     'BEGIN:VEVENT',
     'UID:' + task.id + '@beacon.local',
     'DTSTAMP:' + stamp,
-    'DTSTART;VALUE=DATE:' + task.date.replaceAll('-', ''),
+    ...(task.time
+      ? [
+          'DTSTART:' + task.date.replaceAll('-', '') + 'T' + task.time.replace(':', '') + '00',
+          'DURATION:PT30M',
+        ]
+      : ['DTSTART;VALUE=DATE:' + task.date.replaceAll('-', '')]),
     'SUMMARY:' + summary,
     'BEGIN:VALARM',
-    'TRIGGER:-P1D',
+    task.time ? 'TRIGGER:-PT1H' : 'TRIGGER:-P1D',
     'ACTION:DISPLAY',
-    'DESCRIPTION:Pet care tomorrow',
+    'DESCRIPTION:Pet care reminder',
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',
   ].join('\r\n');
+}
+
+export function careSummary(pet: Pet, selected: string[]) {
+  const entries = pet.events
+    .filter((t) => selected.includes(t.id))
+    .sort((a, b) => (a.done ?? a.date).localeCompare(b.done ?? b.date));
+  return [
+    pet.name + ' · ' + pet.species,
+    ...entries.map((t) => {
+      const date = new Date((t.done ?? t.date) + 'T12:00:00').toLocaleDateString('en-ZA', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+      return (
+        (t.done ? 'Completed' : 'Due') +
+        ' · ' +
+        date +
+        (!t.done && t.time ? ' at ' + t.time : '') +
+        ' — ' +
+        t.title
+      );
+    }),
+    'Owner’s summary from Beacon. This is not a vet certificate.',
+  ].join('\n');
 }

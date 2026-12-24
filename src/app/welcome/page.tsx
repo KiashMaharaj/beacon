@@ -45,7 +45,7 @@ export default function WelcomePage() {
     completeOnboarding,
   } = useBeacon();
 
-  const [destination, setDestination] = useState<'/care' | '/home'>('/care');
+  const [destination, setDestination] = useState<'/care' | '/home' | '/planner'>('/care');
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -64,6 +64,7 @@ export default function WelcomePage() {
     // The landing page links here with ?mode=login or ?mode=signup.
     // Only internal destinations, never a user-supplied URL.
     if (params.get('next') === 'finder') setDestination('/home');
+    if (params.get('next') === 'planner') setDestination('/planner');
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);

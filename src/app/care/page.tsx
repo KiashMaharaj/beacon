@@ -19,6 +19,7 @@ import {
   BellIcon,
   ClockIcon,
 } from '@/components/ui/icons';
+import { Handoff } from '@/components/care/Handoff';
 import { VetScan } from '@/components/care/VetScan';
 import { useBeacon } from '@/lib/store';
 import { calendar, day, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
@@ -166,11 +167,14 @@ function Care({ owner }: { owner: string }) {
   const router = useRouter();
   const [book, setBook] = useState<Book>();
   const [selected, select] = useState('');
-  const [panel, setPanel] = useState<'new' | 'edit' | 'task' | 'scan' | ''>('');
+  const [panel, setPanel] = useState<'new' | 'edit' | 'task' | 'history' | 'share' | 'scan' | ''>(
+    '',
+  );
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState('');
+  const [repeat, setRepeat] = useState('');
   const [editing, setEditing] = useState<Task>();
   useEffect(() => {
     let cancelled = false;
@@ -179,13 +183,23 @@ function Care({ owner }: { owner: string }) {
         if (cancelled) return;
         setBook(value);
         try {
-          const target = new URLSearchParams(location.search).get('pet');
+          const params = new URLSearchParams(location.search);
+          const target = params.get('pet');
+          if (params.get('add') === '1' && value.pets.length) {
+            setPanel('task');
+            window.history.replaceState(window.history.state, '', '/care');
+          }
           if (target && value.pets.some((p) => p.id === target)) {
             select(target);
             sessionStorage.setItem('beacon.selected.' + owner, target);
             const anchor = location.hash.slice(1);
             window.history.replaceState(window.history.state, '', '/care');
-            if (['history', 'upcoming'].includes(anchor))
+            if (
+              ['history', 'upcoming'].includes(anchor) ||
+              value.pets
+                .find((p) => p.id === target)
+                ?.events.some((t) => 'entry-' + t.id === anchor)
+            )
               requestAnimationFrame(() =>
                 document.getElementById(anchor)?.scrollIntoView({ block: 'start' }),
               );
@@ -203,6 +217,7 @@ function Care({ owner }: { owner: string }) {
   function choose(id: string) {
     select(id);
     setPanel('');
+    setRepeat('');
     setMessage('');
     setEditing(undefined);
     try {
@@ -237,17 +252,33 @@ function Care({ owner }: { owner: string }) {
       stay,
     );
   }
-  function add(title: string, date: string, source: string, scan = false) {
+  function add(
+    title: string,
+    date: string,
+    source: string,
+    scan = false,
+    time?: string,
+    past = false,
+  ) {
     if (!pet) return;
-    const id = scan ? undefined : editing?.id;
-    if (pet.events.some((t) => t.id !== id && t.title === title && t.date === date)) {
+    const id = scan || past ? undefined : editing?.id;
+    if (
+      pet.events.some((t) => t.id !== id && t.title === title && t.date === date && t.time === time)
+    ) {
       setError('That reminder already exists.');
       return;
     }
-    const item = { title, date, source, id: id ?? crypto.randomUUID() };
+    const item = {
+      title,
+      date,
+      source,
+      time,
+      done: past ? date : undefined,
+      id: id ?? crypto.randomUUID(),
+    };
     void update(
       { ...pet, events: [...pet.events.filter((t) => t.id !== id), item] },
-      'Reminder saved. Export it for a calendar alert.',
+      past ? 'Added to care history.' : 'Reminder saved. Add it to your calendar for an alert.',
       scan,
     );
   }
@@ -275,8 +306,8 @@ function Care({ owner }: { owner: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, owner, reports]);
   useEffect(() => {
-    if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'nearest' });
-  }, [panel, editing]);
+    if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'start' });
+  }, [panel, editing, repeat, book]);
   const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
   const open = (pet?.events ?? [])
     .filter((x) => !x.done)
@@ -286,7 +317,11 @@ function Care({ owner }: { owner: string }) {
     .sort((a, b) => b.done!.localeCompare(a.done!));
   function task(t: Task) {
     return (
-      <div key={t.id} className="space-y-2 border-t border-stone-200 py-4 dark:border-stone-700">
+      <div
+        key={t.id}
+        id={'entry-' + t.id}
+        className="scroll-mt-24 space-y-2 border-t border-stone-200 py-4 dark:border-stone-700"
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 break-words">
             <strong>{t.title}</strong>
@@ -294,7 +329,8 @@ function Care({ owner }: { owner: string }) {
               {t.done
                 ? 'Completed ' + pretty(t.done)
                 : (t.date < day() ? 'Overdue · ' : t.date === day() ? 'Today · ' : '') +
-                  pretty(t.date)}
+                  pretty(t.date) +
+                  (t.time ? ' at ' + t.time : '')}
             </p>
           </div>
           <Button
@@ -312,7 +348,7 @@ function Care({ owner }: { owner: string }) {
               )
             }
           >
-            {t.done ? 'Undo' : 'Done'}
+            {t.done ? 'Reopen' : 'Done'}
           </Button>
         </div>
         {t.source && (
@@ -342,6 +378,18 @@ function Care({ owner }: { owner: string }) {
                 Edit
               </button>
             </>
+          )}
+          {t.done && (
+            <button
+              className={link}
+              onClick={() => {
+                setEditing(undefined);
+                setRepeat(t.title);
+                setPanel('task');
+              }}
+            >
+              Schedule next
+            </button>
           )}
           <button
             className={subtle}
@@ -490,6 +538,7 @@ function Care({ owner }: { owner: string }) {
                   <Button
                     onClick={() => {
                       setEditing(undefined);
+                      setRepeat('');
                       setPanel(panel === 'task' ? '' : 'task');
                     }}
                   >
@@ -504,15 +553,38 @@ function Care({ owner }: { owner: string }) {
                     Scan note
                   </Button>
                 </div>
-                {(panel === 'scan' || panel === 'task') && (
+                <div className="flex justify-around gap-2">
+                  <button
+                    className={link + ' py-2'}
+                    onClick={() => {
+                      setEditing(undefined);
+                      setRepeat('');
+                      setPanel(panel === 'history' ? '' : 'history');
+                    }}
+                  >
+                    Log past care
+                  </button>
+                  <button
+                    className={link + ' py-2'}
+                    aria-expanded={panel === 'share'}
+                    onClick={() => setPanel(panel === 'share' ? '' : 'share')}
+                  >
+                    {panel === 'share' ? 'Close summary' : 'Share summary'}
+                  </button>
+                </div>
+                {(panel === 'scan' ||
+                  panel === 'task' ||
+                  panel === 'history' ||
+                  panel === 'share') && (
                   <div id="care-editor" className="scroll-mt-24 scroll-mb-32">
+                    {panel === 'share' && <Handoff key={pet.id} pet={pet} />}
                     {panel === 'scan' && (
                       <VetScan key={pet.id} onAdd={(t, d, s) => add(t, d, s, true)} />
                     )}
-                    {panel === 'task' && (
+                    {(panel === 'task' || panel === 'history') && (
                       <Card className="p-4">
                         <form
-                          key={editing?.id ?? 'new'}
+                          key={editing?.id ?? panel + repeat}
                           className="space-y-3"
                           onSubmit={(e) => {
                             e.preventDefault();
@@ -521,12 +593,21 @@ function Care({ owner }: { owner: string }) {
                               String(fields.get('title')),
                               String(fields.get('date')),
                               String(fields.get('notes')).trim(),
+                              false,
+                              String(fields.get('time') ?? '') || undefined,
+                              panel === 'history',
                             );
                           }}
                         >
                           <label className="block">
-                            Care reminder
-                            <Select name="title" defaultValue={editing?.title}>
+                            {panel === 'history' ? 'Care received' : 'Care reminder'}
+                            <Select
+                              name="title"
+                              defaultValue={
+                                editing?.title ??
+                                ((panel === 'task' && repeat) || 'Vet appointment')
+                              }
+                            >
                               {Array.from(
                                 new Set(
                                   [
@@ -537,6 +618,7 @@ function Care({ owner }: { owner: string }) {
                                     'Grooming',
                                     'Other',
                                     editing?.title,
+                                    repeat,
                                   ].filter(Boolean),
                                 ),
                               ).map((x) => (
@@ -545,24 +627,42 @@ function Care({ owner }: { owner: string }) {
                             </Select>
                           </label>
                           <label className="block">
-                            Due date
-                            <Input name="date" type="date" required defaultValue={editing?.date} />
+                            {panel === 'history' ? 'Date completed' : 'Due date'}
+                            <Input
+                              name="date"
+                              type="date"
+                              required
+                              max={panel === 'history' ? day() : undefined}
+                              defaultValue={panel === 'history' ? day() : editing?.date}
+                            />
                           </label>
+                          {panel === 'task' && (
+                            <label className="block">
+                              Time (optional)
+                              <Input type="time" name="time" defaultValue={editing?.time} />
+                              <span className={subtle}>
+                                Timed calendar exports reserve 30 minutes in local time and request
+                                an alert one hour before.
+                              </span>
+                            </label>
+                          )}
                           <label className="block">
                             Notes
                             <Input
                               name="notes"
                               maxLength={180}
                               defaultValue={editing?.source}
-                              placeholder="Clinic, time or instructions"
+                              placeholder="Clinic or instructions"
                             />
                           </label>
-                          <label className="flex gap-2 text-sm">
-                            <input type="checkbox" required />I checked the date against the
-                            appointment or care instructions.
-                          </label>
+                          {panel === 'task' && (
+                            <label className="flex gap-2 text-sm">
+                              <input type="checkbox" required />I checked the date against the
+                              appointment or care instructions.
+                            </label>
+                          )}
                           <Button fullWidth type="submit">
-                            Save reminder
+                            {panel === 'history' ? 'Save record' : 'Save reminder'}
                           </Button>
                           <Button
                             fullWidth
