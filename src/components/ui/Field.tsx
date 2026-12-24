@@ -2,9 +2,9 @@ import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type T
 import { cn } from '@/lib/cn';
 
 const baseField =
-  'w-full rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-[15px] text-ink placeholder:text-ink-muted/70 ' +
+  'w-full rounded-2xl border border-stone-500 bg-white/80 px-4 py-3 text-base text-ink placeholder:text-ink-muted/70 ' +
   'shadow-sm transition focus:border-beacon-400 focus:outline-none focus:ring-2 focus:ring-beacon-200 ' +
-  'dark:border-stone-700 dark:bg-stone-900/70 dark:text-cream-50 dark:placeholder:text-stone-500 dark:focus:ring-beacon-500/30';
+  'dark:border-stone-500 dark:bg-stone-900/70 dark:text-cream-50 dark:placeholder:text-stone-500 dark:focus:ring-beacon-500/30';
 
 export function FieldLabel({
   htmlFor,

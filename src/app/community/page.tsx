@@ -63,7 +63,7 @@ function HomeContent() {
     <AppShell
       title="Community"
       action={
-        <Link href="/alerts" className="text-sm font-bold">
+        <Link href="/alerts" className="inline-flex min-h-11 items-center text-sm font-bold">
           Alerts
         </Link>
       }
@@ -86,27 +86,27 @@ function HomeContent() {
       <section className="mt-6 grid grid-cols-2 gap-3">
         <Link href="/report/missing">
           <Card className="flex h-full flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-float">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-beacon-100 text-beacon-600 dark:bg-beacon-500/15">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-beacon-100 text-beacon-700 dark:text-beacon-300 dark:bg-beacon-500/15">
               <PlusIcon className="h-5 w-5" />
             </span>
             <div className="mt-3">
-              <p className="font-display text-[15px] font-bold text-ink dark:text-cream-50">
+              <p className="font-display text-base font-bold text-ink dark:text-cream-50">
                 Report missing
               </p>
-              <p className="text-xs text-ink-muted dark:text-stone-400">Start the search</p>
+              <p className="text-sm text-ink-muted dark:text-stone-400">Start the search</p>
             </div>
           </Card>
         </Link>
         <Link href="/report/found">
           <Card className="flex h-full flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-float">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-harbor-100 text-harbor-600 dark:bg-harbor-500/15">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-harbor-100 text-harbor-700 dark:text-harbor-300 dark:bg-harbor-500/15">
               <EyeIcon className="h-5 w-5" />
             </span>
             <div className="mt-3">
-              <p className="font-display text-[15px] font-bold text-ink dark:text-cream-50">
+              <p className="font-display text-base font-bold text-ink dark:text-cream-50">
                 Found a pet
               </p>
-              <p className="text-xs text-ink-muted dark:text-stone-400">Help them home</p>
+              <p className="text-sm text-ink-muted dark:text-stone-400">Help them home</p>
             </div>
           </Card>
         </Link>
@@ -120,13 +120,11 @@ function HomeContent() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-ink dark:text-cream-50">Turn on nearby alerts</p>
-            <p className="text-xs text-ink-muted dark:text-stone-400">
+            <p className="text-sm text-ink-muted dark:text-stone-400">
               Be the first to know if a pet goes missing near you.
             </p>
           </div>
-          <Link href="/alerts">
-            <Button size="sm">Enable</Button>
-          </Link>
+          <Link href="/alerts" className="inline-flex min-h-11 items-center rounded-full bg-harbor-800 px-4 font-bold text-white">Enable</Link>
         </Card>
       )}
 
@@ -138,7 +136,7 @@ function HomeContent() {
           </h2>
           <Link
             href="/nearby"
-            className="inline-flex items-center gap-0.5 text-sm font-semibold text-beacon-600 dark:text-beacon-400"
+            className="inline-flex items-center gap-0.5 text-sm font-semibold min-h-11 text-beacon-700 dark:text-beacon-300"
           >
             See all <ChevronRightIcon className="h-4 w-4" />
           </Link>
@@ -215,7 +213,7 @@ function HomeContent() {
         </div>
       </section>
 
-      <p className="mt-10 text-center text-xs text-ink-muted/70">Beacon · Everyday pet care</p>
+      <p className="mt-10 text-center text-sm text-ink-muted dark:text-stone-300">Beacon · Everyday pet care</p>
     </AppShell>
   );
 }

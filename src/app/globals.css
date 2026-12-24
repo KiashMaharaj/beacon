@@ -58,3 +58,24 @@ html.dark { color-scheme: dark; }
 .pet-passport {
   background-image: radial-gradient(circle at 92% 8%, transparent 0 64px, #ffffff0c 65px 66px, transparent 67px 94px, #ffffff10 95px 96px, transparent 97px), linear-gradient(125deg,#103f35,#216854);
 }
+
+/* Keep keyboard focus clear of the sticky heading and phone navigation. */
+.beacon-app :is(a,button,input,select,summary) {
+  scroll-margin-block: 5.5rem 7rem;
+}
+.beacon-app summary {
+  min-height: 44px;
+  padding-block: 11px;
+}
+.beacon-app .touch-link, .pet-workspace :is(button, a) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.beacon-app a.touch-link, .pet-workspace a {
+  display: inline-flex;
+  align-items: center;
+}
+.beacon-app a.touch-link.block { display:flex; }
+.beacon-app :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+.beacon-app :focus-visible { outline: 3px solid #a33c0b; outline-offset: 2px; }
+.dark .beacon-app :focus-visible, .beacon-app .pet-passport :focus-visible { outline-color:#fdba74; }

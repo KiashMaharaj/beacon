@@ -19,7 +19,7 @@ import { useBeacon } from '@/lib/store';
 import { day, readBook, type Book } from '@/lib/care';
 import { schedule, maps } from '@/lib/dashboard';
 
-const link = 'text-sm font-bold text-harbor-700 dark:text-harbor-300';
+const link = 'touch-link text-sm font-bold text-harbor-700 dark:text-harbor-300';
 const heading = 'text-xl font-extrabold tracking-tight';
 function Dashboard({ owner }: { owner: string }) {
   const { user, reports, withDistance } = useBeacon();
@@ -27,6 +27,11 @@ function Dashboard({ owner }: { owner: string }) {
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selected, setSelected] = useState('');
+  useEffect(() => {
+    try {
+      setSelected(sessionStorage.getItem('beacon.selected.' + owner) ?? '');
+    } catch {}
+  }, [owner]);
   useEffect(() => {
     let seq = 0;
     function refresh() {
@@ -79,17 +84,17 @@ function Dashboard({ owner }: { owner: string }) {
         <span
           className={
             'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl ' +
-            (task.date < today ? 'bg-orange-100 text-orange-900' : 'bg-harbor-100 text-harbor-900')
+            (task.date < today ? 'bg-red-100 text-red-900' : 'bg-harbor-100 text-harbor-900')
           }
         >
-          <span className="text-[10px] font-extrabold uppercase">
+          <span className="text-xs font-extrabold uppercase">
             {date.toLocaleDateString('en-ZA', { month: 'short' })}
           </span>
           <strong className="text-lg leading-5">{date.getDate()}</strong>
         </span>
         <div className="min-w-0 flex-1 break-words">
           <strong>{task.title}</strong>
-          <div className="text-sm opacity-75">
+          <div className="text-sm text-ink-muted dark:text-stone-300">
             {pet.name}
             {task.date < today ? ' · Overdue' : task.date === today ? ' · Today' : ''}
             {date.getFullYear() !== now.getFullYear() ? ' · ' + date.getFullYear() : ''}
@@ -102,16 +107,47 @@ function Dashboard({ owner }: { owner: string }) {
   }
   return (
     <AppShell title="Beacon" wide>
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[1.55fr_1fr] lg:gap-7">
-        <div className="min-w-0 space-y-5">
-          <section className="pet-passport relative overflow-hidden rounded-[2rem] bg-harbor-800 p-6 text-white sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
-              {now.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </p>
-            <h2 className="mt-2 break-words text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl">
-              {greeting}
-              {first && first !== 'Neighbour' && !first.includes('@') ? ', ' + first : ''}
-            </h2>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[1.3fr_1fr] lg:gap-x-8 lg:gap-y-5">
+        <div className="min-w-0 space-y-3">
+          <section className="pet-passport relative overflow-hidden rounded-[1.75rem] bg-harbor-800 p-4 text-white sm:p-6">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-harbor-100">
+                  {now.toLocaleDateString('en-ZA', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
+                </p>
+                <h2 className="mt-1 break-words text-2xl font-extrabold leading-tight sm:text-3xl">
+                  {greeting}
+                  {first && first !== 'Neighbour' && !first.includes('@') ? ', ' + first : ''}
+                </h2>
+                {current && (
+                  <Link
+                    href={'/care?pet=' + current.id}
+                    className="mt-2 inline-flex min-h-11 max-w-full items-center gap-1 rounded-full bg-white px-3 text-sm font-bold text-harbor-900"
+                  >
+                    <span className="truncate">{current.name}</span>
+                    <span className="shrink-0">· View ID →</span>
+                  </Link>
+                )}
+              </div>
+              {current && (
+                <Link
+                  href={'/care?pet=' + current.id}
+                  aria-label={'Open ' + current.name + ' profile'}
+                  className="block aspect-square w-[39%] max-w-48 shrink-0 overflow-hidden rounded-3xl ring-1 ring-white/30"
+                >
+                  <PetPhoto
+                    photoUrl={current.photo}
+                    species={current.species}
+                    alt=""
+                    illoClassName="h-4/5 w-4/5"
+                  />
+                </Link>
+              )}
+            </div>
             {error ? (
               <p role="alert">
                 Couldn’t refresh your pets.{' '}
@@ -140,87 +176,18 @@ function Dashboard({ owner }: { owner: string }) {
                 />
               </div>
             ) : (
-              <>
-                <p className="mt-2 text-sm text-harbor-100">
-                  {due.length
-                    ? due.length +
-                      (due.length === 1 ? ' item needs attention' : ' items need attention')
-                    : upcoming.length
-                      ? 'You’re all caught up for today.'
-                      : 'Add your first upcoming reminder.'}
-                </p>
-                <div className="mt-6 flex items-center justify-between">
-                  <strong>Your pets</strong>
-                  <Link
-                    href="/care?action=new"
-                    className="flex items-center gap-1 text-sm font-bold"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Add pet
-                  </Link>
-                </div>
-                <div className="mt-2 flex gap-3 overflow-x-auto pb-2">
-                  {pets.map((p) => (
-                    <Link
-                      key={p.id}
-                      href={'/care?pet=' + p.id}
-                      className="flex w-36 shrink-0 flex-col gap-2 rounded-2xl bg-white/10 p-2 hover:bg-white/20 sm:w-44"
-                    >
-                      <div className="h-24 sm:h-32">
-                        <PetPhoto
-                          photoUrl={p.photo}
-                          species={p.species}
-                          alt=""
-                          rounded="rounded-xl"
-                        />
-                      </div>
-                      <strong className="truncate px-1">{p.name}</strong>
-                    </Link>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-          {book?.pending && (
-            <Link href="/care" className={link + ' block'}>
-              Review profiles saved on this device →
-            </Link>
-          )}
-          {book && current && (
-            <Card className="space-y-4 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className={heading}>{due.length ? 'Needs attention' : 'Upcoming care'}</h2>
-                <Link className={link} href="/planner">
-                  Full planner →
-                </Link>
-              </div>
-              {due.slice(0, 3).map(row)}
-              {due.length > 3 && (
-                <Link className={link + ' block'} href="/planner">
-                  See {due.length - 3} more due
-                </Link>
-              )}
-              {!!due.length && !!upcoming.length && <h3 className={heading}>Upcoming care</h3>}
-              {upcoming.slice(0, 3).map(row)}
-              {!due.length && !upcoming.length && (
-                <p className="text-sm opacity-75">
-                  No upcoming visits or treatments. Use the quick actions to add one.
-                </p>
-              )}
-            </Card>
-          )}
-        </div>
-        <div className="min-w-0 space-y-5">
-          {current && (
-            <Card className="p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className={heading}>Quick actions</h2>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/25 pt-2">
                 {pets.length > 1 ? (
                   <select
-                    aria-label="Pet for quick actions"
-                    className="max-w-[50%] truncate rounded-xl border border-harbor-200 bg-transparent p-2 text-sm font-bold dark:bg-stone-900"
+                    aria-label="Selected pet"
                     value={current.id}
-                    onChange={(e) => setSelected(e.target.value)}
+                    onChange={(e) => {
+                      setSelected(e.target.value);
+                      try {
+                        sessionStorage.setItem('beacon.selected.' + owner, e.target.value);
+                      } catch {}
+                    }}
+                    className="min-h-11 min-w-0 max-w-[60%] rounded-xl bg-white px-2 text-base font-bold text-harbor-900"
                   >
                     {pets.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -229,8 +196,55 @@ function Dashboard({ owner }: { owner: string }) {
                     ))}
                   </select>
                 ) : (
-                  <span className="max-w-full truncate text-sm">{current.name}</span>
+                  <span className="text-sm font-semibold">
+                    {due.length
+                      ? due.length + ' due or overdue'
+                      : upcoming.length
+                        ? 'Up to date today'
+                        : 'No reminders yet'}
+                  </span>
                 )}
+                <Link
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold"
+                  href="/care?action=new"
+                >
+                  <PlusIcon className="h-5 w-5" />
+                  Add pet
+                </Link>
+              </div>
+            )}
+          </section>
+          {book?.pending && (
+            <Link href="/care" className={link + ' block'}>
+              Review profiles saved on this device →
+            </Link>
+          )}
+
+          {book && current && due.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className={heading}>Needs attention</h2>
+                <Link href="/planner" className={link}>
+                  Planner →
+                </Link>
+              </div>
+              {row(due[0])}
+              {due.length > 1 && (
+                <Link href="/planner" className={link}>
+                  See {due.length - 1} more due →
+                </Link>
+              )}
+            </section>
+          )}
+        </div>
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          {current && (
+            <section className="lg:rounded-3xl lg:bg-white lg:p-5 lg:shadow-card lg:dark:bg-stone-900">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className={heading}>Quick actions</h2>
+                <span className="max-w-[45%] truncate text-sm font-semibold">
+                  {current.name}
+                </span>{' '}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -248,15 +262,15 @@ function Dashboard({ owner }: { owner: string }) {
                     }
                     target={action === 'vet' ? '_blank' : undefined}
                     rel="noreferrer"
-                    className="flex flex-col items-start gap-3 rounded-2xl bg-harbor-50 p-3 text-sm font-bold text-harbor-900 hover:bg-harbor-100 dark:bg-harbor-900 dark:text-white"
+                    className="flex min-h-14 items-center gap-2 rounded-2xl bg-harbor-100/70 px-3 py-2 text-sm font-bold text-harbor-900 hover:bg-harbor-100 dark:bg-harbor-900 dark:text-white"
                   >
-                    <Icon aria-hidden />
+                    <Icon className="h-6 w-6 shrink-0" aria-hidden />
                     {title}
                     {action === 'vet' ? ' ↗' : ''}
                   </Link>
                 ))}
               </div>
-              <details className="mt-4 text-sm">
+              <details className="mt-2 text-base">
                 <summary className={link + ' cursor-pointer'}>
                   <SparkleIcon className="mr-1 inline h-4 w-4" />
                   Care assistant
@@ -297,8 +311,28 @@ function Dashboard({ owner }: { owner: string }) {
                   </Link>
                 </div>
               </details>
-            </Card>
+            </section>
           )}
+        </div>
+        <div className="min-w-0 space-y-4">
+          {current && (
+            <section>
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <h2 className={heading}>Upcoming care</h2>
+                <Link href="/planner" className={link}>
+                  Full planner →
+                </Link>
+              </div>
+              {upcoming.slice(0, 3).map(row)}
+              {!upcoming.length && (
+                <p className="text-base text-ink-muted dark:text-stone-300">
+                  No future visits or treatments scheduled.
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+        <div className="min-w-0 space-y-4">
           <Link
             href="/discover"
             className="flex items-center gap-3 rounded-3xl bg-orange-100 p-5 text-orange-950"

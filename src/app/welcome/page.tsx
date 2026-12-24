@@ -187,7 +187,7 @@ export default function WelcomePage() {
             <h1 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
               {mode === 'signup' ? 'Create your account' : 'Welcome back'}
             </h1>
-            <p className="mt-2 text-[15px] text-ink-muted dark:text-stone-400">
+            <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
               {destination === '/community'
                 ? 'Browse missing and found pets near you, then share a report or sighting.'
                 : 'Keep pet IDs, upcoming visits and care history together.'}
@@ -209,7 +209,7 @@ export default function WelcomePage() {
               </Button>
               <div className="my-5 flex items-center gap-3">
                 <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
-                <span className="text-xs font-medium text-ink-muted">or</span>
+                <span className="text-xs font-medium text-ink-muted dark:text-stone-300">or</span>
                 <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
               </div>
             </>
@@ -290,7 +290,7 @@ export default function WelcomePage() {
             <button
               type="button"
               onClick={handleForgotPassword}
-              className="mt-3 w-full text-center text-sm font-semibold text-beacon-600 hover:text-beacon-700 dark:text-beacon-400"
+              className="mt-3 w-full text-center text-sm font-semibold min-h-11 text-beacon-700 hover:text-beacon-800 dark:text-beacon-400"
             >
               Forgot password?
             </button>
@@ -303,14 +303,14 @@ export default function WelcomePage() {
                 setError(null);
                 setInfo(null);
               }}
-              className="mt-4 w-full text-sm font-semibold text-ink-muted hover:text-ink-soft dark:text-stone-500"
+              className="mt-4 w-full text-sm font-semibold text-ink-muted hover:text-ink-soft min-h-11 dark:text-stone-300"
             >
               {mode === 'signup'
                 ? 'Already have an account? Log in'
                 : 'New to Beacon? Create an account'}
             </button>
           ) : (
-            <p className="mt-3 text-center text-xs text-ink-muted">
+            <p className="mt-3 text-center text-xs text-ink-muted dark:text-stone-300">
               Demo mode · Records stay in this browser.
             </p>
           )}

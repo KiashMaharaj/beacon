@@ -18,7 +18,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex-1 text-center">
       <p className="font-display text-2xl font-extrabold text-ink dark:text-cream-50">{value}</p>
-      <p className="text-xs text-ink-muted dark:text-stone-400">{label}</p>
+      <p className="text-sm text-ink-muted dark:text-stone-400">{label}</p>
     </div>
   );
 }
@@ -74,7 +74,7 @@ function ProfileContent() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-bold text-ink dark:text-cream-50">Admin dashboard</p>
-              <p className="text-xs text-ink-muted dark:text-stone-400">
+              <p className="text-sm text-ink-muted dark:text-stone-400">
                 Moderate and remove any report or sighting.
               </p>
             </div>
@@ -123,7 +123,7 @@ function ProfileContent() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-bold text-ink dark:text-cream-50">Account settings</p>
-              <p className="text-xs text-ink-muted dark:text-stone-400">
+              <p className="text-sm text-ink-muted dark:text-stone-400">
                 Your account, privacy and account deletion.
               </p>
             </div>
@@ -133,15 +133,15 @@ function ProfileContent() {
         <Button variant="outline" fullWidth onClick={handleSignOut}>
           Sign out
         </Button>
-        <p className="mt-6 text-center text-xs text-ink-muted/70">
+        <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-300">
           Beacon v1.0 · Everyday pet care
         </p>
-        <p className="mt-2 text-center text-xs text-ink-muted/70">
-          <Link href="/privacy" className="underline hover:text-ink-soft">
+        <p className="mt-2 text-center text-sm text-ink-muted dark:text-stone-300">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white">
             Privacy Policy
           </Link>{' '}
           ·{' '}
-          <Link href="/terms" className="underline hover:text-ink-soft">
+          <Link href="/terms" className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white">
             Terms of Service
           </Link>
         </p>

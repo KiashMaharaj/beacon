@@ -182,6 +182,7 @@ function Care({ owner }: { owner: string }) {
   const lock = useRef(false);
   const [error, setError] = useState('');
   const [repeat, setRepeat] = useState('');
+  const [section, setSection] = useState('Overview');
   const [editing, setEditing] = useState<Task>();
   useEffect(() => {
     let cancelled = false;
@@ -194,6 +195,9 @@ function Care({ owner }: { owner: string }) {
           const target = params.get('pet');
           const action = params.get('action');
           if (params.get('add') === '1' || action) {
+            setSection(
+              action === 'history' ? 'Health' : action === 'new' ? 'Overview' : 'Care plan',
+            );
             if (value.pets.length)
               setPanel(
                 action === 'scan' || action === 'history' || action === 'new' ? action : 'task',
@@ -204,6 +208,11 @@ function Care({ owner }: { owner: string }) {
             select(target);
             sessionStorage.setItem('beacon.selected.' + owner, target);
             const anchor = location.hash.slice(1);
+            const entry = value.pets
+              .find((p) => p.id === target)
+              ?.events.find((t) => 'entry-' + t.id === anchor);
+            if (entry || ['history', 'upcoming'].includes(anchor))
+              setSection(entry?.done || anchor === 'history' ? 'Health' : 'Care plan');
             window.history.replaceState(window.history.state, '', '/care');
             if (
               ['history', 'upcoming'].includes(anchor) ||
@@ -227,6 +236,7 @@ function Care({ owner }: { owner: string }) {
   const pet = book?.pets.find((p) => p.id === selected) ?? book?.pets[0];
   function choose(id: string) {
     select(id);
+    if (id !== pet?.id) setSection('Overview');
     setPanel('');
     setRepeat('');
     setMessage('');
@@ -350,12 +360,14 @@ function Care({ owner }: { owner: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, owner, reports]);
   useEffect(() => {
+    if (panel === 'task' || panel === 'scan') setSection('Care plan');
+    if (panel === 'history') setSection('Health');
     if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'start' });
   }, [panel, editing, repeat, book]);
   const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
   const open = (pet?.events ?? [])
     .filter((x) => !x.done)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
   const done = (pet?.events ?? [])
     .filter((x) => x.done)
     .sort((a, b) => b.done!.localeCompare(a.done!));
@@ -396,11 +408,11 @@ function Care({ owner }: { owner: string }) {
           </Button>
         </div>
         {t.source && (
-          <p className="break-words text-xs text-ink-muted dark:text-stone-300">
+          <p className="break-words text-sm text-ink-muted dark:text-stone-300">
             Note · {t.source}
           </p>
         )}
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-x-3">
           {!t.done && (
             <>
               <a
@@ -458,7 +470,7 @@ function Care({ owner }: { owner: string }) {
         <Link
           href="/alerts"
           aria-label="Neighbourhood alerts"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-soft dark:bg-stone-800"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft dark:bg-stone-800"
         >
           <BellIcon aria-hidden />
         </Link>
@@ -475,8 +487,8 @@ function Care({ owner }: { owner: string }) {
         )}
         {!book && !error && <p role="status">Loading your pets…</p>}
         {book && (
-          <fieldset className="min-w-0 space-y-4" disabled={busy}>
-            <details className="text-xs text-ink-muted dark:text-stone-400">
+          <fieldset className="pet-workspace min-w-0 space-y-3" disabled={busy}>
+            <details className="text-sm text-ink-muted dark:text-stone-400">
               <summary className="font-semibold">
                 {book.cloud ? 'Private · Saved to your account' : 'Saved on this browser only'}
               </summary>
@@ -559,84 +571,144 @@ function Care({ owner }: { owner: string }) {
               />
             ) : (
               <>
-                <div className="pet-passport overflow-hidden rounded-4xl bg-harbor-800 p-5 text-white shadow-card">
-                  <div className="flex items-center gap-4">
-                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-3xl ring-2 ring-white/25">
-                      <PetPhoto photoUrl={pet.photo} species={pet.species} alt={pet.name} />
+                <div
+                  role="group"
+                  aria-label="Pet sections"
+                  className="grid grid-cols-2 gap-1 rounded-3xl bg-harbor-100/70 p-1 min-[435px]:grid-cols-[1fr_0.8fr_1.1fr_1fr] dark:bg-stone-800"
+                >
+                  {['Overview', 'Health', 'Documents', 'Care plan'].map((label) => (
+                    <button
+                      key={label}
+                      aria-pressed={section === label}
+                      onClick={() => {
+                        setSection(label);
+                        setPanel('');
+                        setEditing(undefined);
+                        setRepeat('');
+                        setMessage('');
+                      }}
+                      className={
+                        'rounded-3xl px-1 text-sm font-bold ' +
+                        (section === label
+                          ? 'bg-harbor-800 text-white dark:bg-harbor-100 dark:text-harbor-900'
+                          : 'hover:underline')
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {section === 'Overview' && (
+                  <>
+                    <div className="pet-passport overflow-hidden rounded-4xl bg-harbor-800 p-5 text-white shadow-card">
+                      <div className="flex items-center gap-4">
+                        <div className="h-24 w-24 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-3xl ring-2 ring-white/25">
+                          <PetPhoto
+                            photoUrl={pet.photo}
+                            species={pet.species}
+                            alt={pet.name}
+                            illoClassName="h-4/5 w-4/5"
+                          />
+                        </div>
+                        <div className="min-w-0 break-words">
+                          <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
+                            Beacon ID
+                          </p>
+                          <h2 className="font-display text-3xl font-bold">{pet.name}</h2>
+                          <p className="text-sm capitalize">
+                            {[pet.species, pet.breed, pet.colour].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-4 space-y-1 break-words text-sm">
+                        {pet.birth && <p>Born {pretty(pet.birth)}</p>}
+                        {pet.clinic && <p>Vet · {pet.clinic}</p>}
+                        {pet.insurance && (
+                          <details>
+                            <summary>Insurance</summary>
+                            {pet.insurance}
+                          </details>
+                        )}
+                        {pet.chip && (
+                          <details>
+                            <summary>Microchip number</summary>
+                            {pet.chip}
+                          </details>
+                        )}
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-white/20 pt-1 text-sm">
+                        <span className="font-mono tracking-wider">
+                          BC–{pet.id.slice(0, 8).toUpperCase()}
+                        </span>
+                        <button onClick={() => setPanel('edit')} className="font-bold">
+                          Edit ID
+                        </button>
+                      </div>
                     </div>
-                    <div className="min-w-0 break-words">
-                      <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
-                        Beacon ID
-                      </p>
-                      <h2 className="font-display text-3xl font-bold">{pet.name}</h2>
-                      <p className="text-sm capitalize">
-                        {[pet.species, pet.breed, pet.colour].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
+
+                    <button
+                      onClick={() => setSection('Care plan')}
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-harbor-100 p-4 text-left text-harbor-900 dark:bg-harbor-900 dark:text-white"
+                    >
+                      <span className="min-w-0 break-words">
+                        <strong>
+                          {open[0] ? (open[0].date < day() ? 'Overdue' : 'Next up') : 'Plan care'}
+                        </strong>
+                        <span className="block text-sm">
+                          {open[0]
+                            ? open[0].title +
+                              ' · ' +
+                              pretty(open[0].date) +
+                              (open[0].time ? ' at ' + open[0].time : '')
+                            : 'Set a reminder or scan a vet note'}
+                        </span>
+                      </span>
+                      →
+                    </button>
+                  </>
+                )}
+                {section === 'Care plan' && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      onClick={() => {
+                        setEditing(undefined);
+                        setRepeat('');
+                        setPanel(panel === 'task' ? '' : 'task');
+                      }}
+                    >
+                      <PlusIcon className="h-4 w-4" />
+                      Reminder
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setPanel(panel === 'scan' ? '' : 'scan')}
+                    >
+                      <CameraIcon className="h-4 w-4" />
+                      Scan note
+                    </Button>
                   </div>
-                  <div className="mt-4 space-y-1 break-words text-sm">
-                    {pet.birth && <p>Born {pretty(pet.birth)}</p>}
-                    {pet.clinic && <p>Vet · {pet.clinic}</p>}
-                    {pet.insurance && (
-                      <details>
-                        <summary>Insurance</summary>
-                        {pet.insurance}
-                      </details>
-                    )}
-                    {pet.chip && (
-                      <details>
-                        <summary>Microchip number</summary>
-                        {pet.chip}
-                      </details>
-                    )}
-                  </div>
-                  <div className="mt-3 flex justify-between border-t border-white/20 pt-3 text-sm">
-                    <span className="font-mono tracking-wider">
-                      BC–{pet.id.slice(0, 8).toUpperCase()}
-                    </span>
-                    <button onClick={() => setPanel('edit')} className="font-bold">
-                      Edit ID
+                )}
+                {(section === 'Health' || section === 'Overview') && (
+                  <div className="flex justify-around gap-2">
+                    <button
+                      className={link + ' py-2'}
+                      onClick={() => {
+                        setEditing(undefined);
+                        setRepeat('');
+                        setPanel(panel === 'history' ? '' : 'history');
+                      }}
+                    >
+                      Log past care
+                    </button>
+                    <button
+                      className={link + ' py-2'}
+                      aria-expanded={panel === 'share'}
+                      onClick={() => setPanel(panel === 'share' ? '' : 'share')}
+                    >
+                      {panel === 'share' ? 'Close summary' : 'Share summary'}
                     </button>
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    onClick={() => {
-                      setEditing(undefined);
-                      setRepeat('');
-                      setPanel(panel === 'task' ? '' : 'task');
-                    }}
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Reminder
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setPanel(panel === 'scan' ? '' : 'scan')}
-                  >
-                    <CameraIcon className="h-4 w-4" />
-                    Scan note
-                  </Button>
-                </div>
-                <div className="flex justify-around gap-2">
-                  <button
-                    className={link + ' py-2'}
-                    onClick={() => {
-                      setEditing(undefined);
-                      setRepeat('');
-                      setPanel(panel === 'history' ? '' : 'history');
-                    }}
-                  >
-                    Log past care
-                  </button>
-                  <button
-                    className={link + ' py-2'}
-                    aria-expanded={panel === 'share'}
-                    onClick={() => setPanel(panel === 'share' ? '' : 'share')}
-                  >
-                    {panel === 'share' ? 'Close summary' : 'Share summary'}
-                  </button>
-                </div>
+                )}
                 {(panel === 'scan' ||
                   panel === 'task' ||
                   panel === 'history' ||
@@ -742,52 +814,72 @@ function Care({ owner }: { owner: string }) {
                     )}
                   </div>
                 )}
-                <Card id="upcoming" className="scroll-mt-24 space-y-2 p-5">
-                  <div className="flex items-center justify-between">
-                    <h2 className={heading + ' flex items-center gap-2'}>
-                      <CalendarIcon aria-hidden /> Coming up · {open.length}
+                {section === 'Care plan' && (
+                  <Card id="upcoming" className="scroll-mt-24 space-y-2 p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className={heading + ' flex items-center gap-2'}>
+                        <CalendarIcon aria-hidden /> Coming up · {open.length}
+                      </h2>
+                      <Link href="/planner" className={link}>
+                        All pets →
+                      </Link>
+                    </div>
+                    <p className={subtle}>
+                      {open.length
+                        ? 'Import an event into your calendar for an alert. Calendar copies do not sync.'
+                        : 'Add a reminder or scan a printed vet note to get started.'}
+                    </p>
+                    {open.map(task)}
+                  </Card>
+                )}
+                {section === 'Health' && (
+                  <Card id="history" className="scroll-mt-24 p-5">
+                    <h2 className={heading + ' mb-2 flex items-center gap-2'}>
+                      <ClockIcon aria-hidden />
+                      Care history
                     </h2>
-                    <Link href="/planner" className={link}>
-                      All pets →
-                    </Link>
-                  </div>
-                  <p className={subtle}>
-                    {open.length
-                      ? 'Import an event into your calendar for an alert. Calendar copies do not sync.'
-                      : 'Add a reminder or scan a printed vet note to get started.'}
-                  </p>
-                  {open.map(task)}
-                </Card>
-                <Card id="history" className="scroll-mt-24 p-5">
-                  <h2 className={heading + ' mb-2 flex items-center gap-2'}>
-                    <ClockIcon aria-hidden />
-                    Care history
-                  </h2>
-                  {done.length ? (
-                    done.map(task)
-                  ) : (
-                    <p className={subtle}>Completed reminders will appear here.</p>
-                  )}
-                </Card>
-                <Records key={pet.id + book.revision} pet={pet} save={update} />
-                <Card className="space-y-2 p-5">
-                  <h2 className={heading}>Lost &amp; found</h2>
-                  {report ? (
-                    <Link href={'/pets/' + report.id} className={link}>
-                      View missing report or mark reunited →
-                    </Link>
-                  ) : (
-                    <>
-                      <p className={subtle}>
-                        Missing your pet? Start with their ID and review the details before sharing.
-                        Care notes stay private.
+                    {done.length ? (
+                      done.map(task)
+                    ) : (
+                      <p className={subtle}>Completed reminders will appear here.</p>
+                    )}
+                  </Card>
+                )}
+                {section === 'Documents' && (
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 break-words">
+                        <strong>Insurance</strong>
+                        <br />
+                        {pet.insurance || 'No policy added'}
                       </p>
-                      <Button variant="outline" fullWidth onClick={() => lost(pet)}>
-                        Start missing report
-                      </Button>
-                    </>
-                  )}
-                </Card>
+                      <button className={link} onClick={() => setPanel('edit')}>
+                        Edit ID
+                      </button>
+                    </div>
+                    <Records key={pet.id + book.revision} pet={pet} save={update} />
+                  </>
+                )}
+                {section === 'Overview' && (
+                  <Card className="space-y-2 p-5">
+                    <h2 className={heading}>Lost &amp; found</h2>
+                    {report ? (
+                      <Link href={'/pets/' + report.id} className={link}>
+                        View missing report or mark reunited →
+                      </Link>
+                    ) : (
+                      <>
+                        <p className={subtle}>
+                          Missing your pet? Start with their ID and review the details before
+                          sharing. Care notes stay private.
+                        </p>
+                        <Button variant="outline" fullWidth onClick={() => lost(pet)}>
+                          Start missing report
+                        </Button>
+                      </>
+                    )}
+                  </Card>
+                )}
               </>
             )}
           </fieldset>

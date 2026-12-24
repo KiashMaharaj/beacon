@@ -27,7 +27,7 @@ export function ShareButton({ report, className }: { report: PetReport; classNam
       aria-label={`Share ${report.name ?? 'this pet'}`}
       title="Share"
       className={cn(
-        'inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+        'inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur transition hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
         className,
       )}
     >

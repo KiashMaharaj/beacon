@@ -39,9 +39,9 @@ export function Records({ pet, save }: { pet: Pet; save: (pet: Pet, message: str
     }
   }
   return (
-    <details className="rounded-3xl border border-harbor-100 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-      <summary className="cursor-pointer text-lg font-bold">Documents · {docs.length}</summary>
-      <p className="mt-3 text-sm opacity-75">
+    <section className="rounded-3xl border border-harbor-100 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+      <h2 className="text-lg font-bold">Document photos · {docs.length}</h2>
+      <p className="mt-3 text-base text-ink-muted dark:text-stone-300">
         Save a photo of a vaccination card or policy. These compressed copies stay out of sitter
         summaries. Keep your originals.
       </p>
@@ -101,6 +101,6 @@ export function Records({ pet, save }: { pet: Pet; save: (pet: Pet, message: str
           Save document
         </Button>
       </form>
-    </details>
+    </section>
   );
 }

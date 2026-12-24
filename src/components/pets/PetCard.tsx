@@ -32,7 +32,7 @@ export function PetCard({ report, className }: { report: PetReport; className?: 
             <StatusBadge report={report} overlay />
           </div>
           {report.distanceKm != null && (
-            <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-xs font-semibold text-white backdrop-blur">
               <MapPinIcon className="h-3 w-3" />
               {formatDistance(report.distanceKm)}
             </div>
@@ -52,7 +52,7 @@ export function PetCard({ report, className }: { report: PetReport; className?: 
             {[report.breed, report.colour].filter(Boolean).join(' · ') || 'Details inside'}
           </p>
 
-          <div className="mt-auto flex min-h-[1.25rem] items-center gap-3 pt-3 text-xs text-ink-muted dark:text-stone-500">
+          <div className="mt-auto flex min-h-[1.25rem] flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-[13px] text-ink-muted dark:text-stone-300">
             {report.location?.label && (
               <span className="inline-flex min-w-0 items-center gap-1">
                 <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
