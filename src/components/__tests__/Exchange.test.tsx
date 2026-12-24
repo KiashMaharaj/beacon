@@ -50,7 +50,7 @@ function mockClient(row: object) {
 it('requires consent again after changes and resets all selections when changing pet', async () => {
   const db = mockClient(initial);
   render(<Exchange />);
-  fireEvent.click(await screen.findByText(/Sample/));
+  fireEvent.click(await screen.findByRole("button",{name:/Sample/}));
   window.confirm = jest.fn(() => true);
   fireEvent.click(await screen.findByLabelText(/Allergies/));
   const review = () => fireEvent.click(screen.getByText(/Review pack/));
@@ -92,7 +92,7 @@ it('requires feedback for incomplete records and saves only the review', async (
     packet: { pet: 'Milo · dog', details: [], dates: [], photos: [], note: '' },
   });
   render(<Exchange business />);
-  fireEvent.click(await screen.findByText(/Sample/));
+  fireEvent.click(await screen.findByRole("button",{name:/Sample/}));
   const more = await screen.findByText('Request more information');
   expect(more).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Feedback to owner'), {
