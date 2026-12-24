@@ -152,11 +152,11 @@ function HomeContent() {
                   alt="A happy dog and cat resting safely together"
                   width={240}
                   height={200}
-                  className="w-[220px] max-w-full"
+                  className="w-28 max-w-full"
                 />
               }
-              title="No pets missing nearby"
-              description="That's wonderful news. If you spot a lost pet, you can report a found pet to help them home."
+              title="No nearby reports to show"
+              description="If you find a lost pet, let your neighbours know."
               action={
                 <Link href="/report/found">
                   <Button variant="secondary">Report a found pet</Button>

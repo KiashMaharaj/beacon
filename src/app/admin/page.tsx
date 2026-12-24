@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Field';
 import { EmptyState } from '@/components/ui/Feedback';
 import { PetPhoto } from '@/components/pets/PetPhoto';
-import { LogoMark } from '@/components/brand/Logo';
+import Loading from '@/app/loading';
 import { PawPrint } from '@/components/illustrations/Pets';
 import { SearchIcon, UserIcon } from '@/components/ui/icons';
 import { speciesLabel, timeAgo, prettyDate } from '@/lib/format';
@@ -419,12 +419,7 @@ export default function AdminPage() {
   }, [ready, signedIn, isAdmin, router]);
 
   if (!ready || !signedIn || !isAdmin) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
-        <LogoMark className="h-14 w-14 animate-float" />
-        <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-beacon-200 border-t-beacon-500" />
-      </div>
-    );
+    return <Loading />;
   }
 
   return <AdminContent />;

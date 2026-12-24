@@ -237,7 +237,7 @@ function Care({ owner }: { owner: string }) {
               setSection(entry?.done || anchor === 'history' ? 'Health' : 'Care plan');
             window.history.replaceState(window.history.state, '', '/care');
             if (
-              ['history', 'upcoming'].includes(anchor) ||
+              ['history', 'upcoming','lost'].includes(anchor) ||
               value.pets
                 .find((p) => p.id === target)
                 ?.events.some((t) => 'entry-' + t.id === anchor)
@@ -759,7 +759,7 @@ function Care({ owner }: { owner: string }) {
                           }}
                         >
                           <label className="block">
-                            {panel === 'history' ? 'Care received' : 'Care reminder'}
+                            {panel === 'history' ? 'Care or milestone' : 'Care reminder'}
                             <Select
                               name="title"
                               defaultValue={
@@ -775,6 +775,7 @@ function Care({ owner }: { owner: string }) {
                                     'Vaccination',
                                     'Deworming',
                                     'Grooming',
+                                    ...(panel==='history'?['Adoption day','Milestone','Favourite memory']:[]),
                                     'Other',
                                     editing?.title,
                                     repeat,
@@ -912,7 +913,7 @@ function Care({ owner }: { owner: string }) {
                   </Link>
                 )}
                 {section === 'Overview' && (
-                  <Card className="space-y-2 p-5">
+                  <Card id="lost" className="scroll-mt-20 space-y-2 p-5">
                     <h2 className={heading}>Lost &amp; found</h2>
                     {report ? (
                       <Link href={'/pets/' + report.id} className={link}>

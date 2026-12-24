@@ -1,4 +1,5 @@
 'use client';
+import { NetworkSettings, Visit } from './Network';
 import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Guard } from '@/components/layout/Guard';
@@ -199,6 +200,9 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [flags, setFlags] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(0);
+  const [more, setMore] = useState(false);
   const [filter, setFilter] = useState('All');
   const seq = useRef(0);
   const [client] = useState(() => getBrowserClient());
@@ -222,20 +226,34 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
         const query = client
           .from('care_requests')
           .select(meta)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(page * 25, page * 25 + 25);
         const { data, error } = await (business
           ? query.eq('provider_id', owner)
           : query.neq('provider_id', owner));
         if (n !== seq.current) return;
         if (error) throw error;
-        setRows(data ?? []);
+        if (!business && client.rpc && data?.length) {
+          const res = await client.rpc('care_network', {
+            op: 'inbox',
+            choice: data
+              .slice(0, 25)
+              .map((x) => x.id)
+              .join(','),
+          });
+          if (n !== seq.current) return;
+          setFlags((res.data ?? {}) as Record<string, string>);
+        }
+        setMore((data?.length ?? 0) > 25);
+        setRows(data?.slice(0, 25) ?? []);
       }
       setLoaded(true);
     } catch {
       if (n === seq.current)
         setError('Could not refresh the inbox. Check your connection and try again.');
     }
-  }, [business, owner, client]);
+  }, [business, owner, client, page]);
   useEffect(() => {
     const target = new URLSearchParams(location.search).get('pet');
     if (!business && (target || new URLSearchParams(location.search).has('create'))) {
@@ -429,57 +447,56 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           <button className="py-3 font-bold underline" onClick={() => setEditing(true)}>
             Edit business profile
           </button>
+
           <p>
-            {rows.length} active requests ·{' '}
-            {new Set(rows.map((r) => r.owner_id).filter(Boolean)).size} owners who submitted
+            {rows.length} active on this page ·{' '}
+            {new Set(rows.map((r) => r.owner_id).filter(Boolean)).size} submitting owners
           </p>
         </Card>
       )}
       {mode === 'list' && (
         <>
-          <section className="pet-passport space-y-3 rounded-3xl bg-harbor-800 p-6 text-white">
-            <p className="text-xs font-bold uppercase tracking-widest">
-              {business ? 'Beacon for business · Free pilot' : 'Private sharing'}
-            </p>
-            <h2 className="text-3xl font-extrabold tracking-tight">
-              {business ? 'Records before arrival' : 'From vet notes to one PDF'}
-            </h2>
-            <p>
-              {business
-                ? 'Ask for the documents you need, review them together and flag what’s missing.'
-                : 'Pick a visit or claim. Reuse your pet’s details, add photos and check for gaps before sharing. Your recipient doesn’t need Beacon.'}
-            </p>
-            <Button
-              variant="secondary"
-              disabled={busy || (business && (!client || !profile || editing))}
-              onClick={() => {
-                setMode('new');
-                setMessage('');
-                setError('');
-                setPurpose(undefined);
-                setPet('');
-              }}
-            >
-              {business ? 'New request' : 'Create a record pack →'}
-            </Button>
-          </section>
+          {(!business || (profile && !editing)) && (
+            <section className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 dark:border-stone-700">
+              <h2 className={title}>{business ? 'Visit preparation' : 'Personal records'}</h2>
+              <Button
+                variant="secondary"
+                disabled={busy || (business && (!client || !profile || editing))}
+                onClick={() => {
+                  setMode('new');
+                  setMessage('');
+                  setError('');
+                  setPurpose(undefined);
+                  setPet('');
+                }}
+              >
+                {business ? 'New request' : 'Create a record pack →'}
+              </Button>
+            </section>
+          )}
           {!client && <p>Demo mode · Sign in on the live site to exchange records.</p>}
-          {business && (
-            <div className="grid grid-cols-3 gap-2 text-center">
+          {business && profile && !editing && (
+            <div className="grid grid-cols-3 divide-x rounded-xl border py-3 text-center dark:divide-stone-700 dark:border-stone-700">
               {[
                 ['To review', review.length],
                 ['Reviewed', rows.filter((r) => r.stage === 'Reviewed').length],
                 ['Resubmitted', rows.filter((r) => r.revisions > 1).length],
               ].map(([label, n]) => (
-                <Card className="px-1 py-4" key={label}>
+                <div className="px-1" key={label}>
                   <strong className="block text-2xl">{n}</strong>
                   <span className="text-[13px]">{label}</span>
-                </Card>
+                </div>
               ))}
             </div>
           )}
-          {business && (
-            <details className="rounded-2xl bg-harbor-50 px-4 text-harbor-900">
+          {business && profile && !editing && (
+            <details>
+              <summary className="font-bold">Manage listing &amp; loyalty</summary>
+              <NetworkSettings business />
+            </details>
+          )}
+          {business && profile && stats.total > 0 && !editing && (
+            <details className="border-t dark:border-stone-700">
               <summary className="font-bold">
                 First review{' '}
                 {stats.total > 0
@@ -487,8 +504,8 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                   : '· Awaiting reviews'}
               </summary>
               <p className="pb-4 text-sm">
-                {stats.followUps} required a follow-up. Counts only active requests that reached a
-                review. Expired and revoked requests drop out.
+                {stats.followUps} required a follow-up. Counts only displayed active requests that
+                reached a review. Expired and revoked requests drop out.
               </p>
             </details>
           )}
@@ -512,9 +529,38 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               ? 'Open a pending request to copy its invitation. Send only to the agreed address.'
               : 'Ignore unexpected requests. Check the sender independently before sharing.'}
           </p>
+          {(page > 0 || more) && (
+            <div className="flex items-center justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || !loaded || page === 0}
+                onClick={() => {
+                  setFilter('All');
+                  setRows([]);
+                  setPage(page - 1);
+                }}
+              >
+                Previous
+              </Button>
+              <span className="text-sm">Page {page + 1}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || !loaded || !more}
+                onClick={() => {
+                  setFilter('All');
+                  setRows([]);
+                  setPage(page + 1);
+                }}
+              >
+                Next
+              </Button>
+            </div>
+          )}
           {rows.length > 0 && (
             <Select
-              aria-label="Filter by status"
+              aria-label="Filter this page by status"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
@@ -538,6 +584,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             >
               <span className="inline-block rounded-full bg-harbor-100 px-3 py-1 text-sm font-bold text-harbor-900">
                 {expiry(r) ? 'Expired' : r.stage}
+                {!expiry(r) && flags[r.id] && ' · ' + flags[r.id]}
               </span>
               <strong className="mt-2 block">
                 {r.business} · {r.service}
@@ -593,6 +640,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             </p>
             <h2 className={title}>{active.business}</h2>
             <p>{business ? active.owner_email : active.provider_email}</p>
+            <Visit key={active.id} business={business} request={active} />
             {business && active.stage === 'Requested' && (
               <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
                 <h3 className="font-extrabold">Send the invitation</h3>

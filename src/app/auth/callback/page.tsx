@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { safeDestination } from '@/lib/destinations';
 import { useRouter } from 'next/navigation';
 import { useBeacon } from '@/lib/store';
-import { LogoMark } from '@/components/brand/Logo';
+import Loading from '@/app/loading';
 
 /**
  * OAuth / magic-link callback (client-side).
@@ -52,15 +52,5 @@ export default function AuthCallbackPage() {
     };
   }, [ready, completeOAuth, router]);
 
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-      <LogoMark className="h-16 w-16 animate-float" />
-      <span className="font-display text-lg font-bold text-ink dark:text-cream-50">
-        {failed ? 'That sign-in did not complete' : 'Signing you in…'}
-      </span>
-      {!failed && (
-        <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-beacon-200 border-t-beacon-500" />
-      )}
-    </div>
-  );
+  return failed ? <p role="alert">That sign-in did not complete.</p> : <Loading />;
 }

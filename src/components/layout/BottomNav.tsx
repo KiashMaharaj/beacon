@@ -1,11 +1,12 @@
 'use client';
+import { useState, useEffect } from 'react';
+import { useBeacon } from '@/lib/store';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { HeartIcon, HomeIcon, MapPinIcon, SearchIcon, UserIcon } from '@/components/ui/icons';
+import { HomeIcon, MapPinIcon, SearchIcon, UserIcon } from '@/components/ui/icons';
 
 const items = [
-  { href: '/home', label: 'Home', icon: HomeIcon, paths: ['/home', '/planner'] },
-  { href: '/care', label: 'My pets', icon: HeartIcon, paths: ['/care'] },
+  { href: '/home', label: 'Home', icon: HomeIcon, paths: ['/home', '/planner', '/care'] },
   { href: '/discover', label: 'Discover', icon: MapPinIcon, paths: ['/discover'] },
   {
     href: '/community',
@@ -13,17 +14,34 @@ const items = [
     icon: SearchIcon,
     paths: ['/community', '/nearby', '/pets', '/report', '/alerts'],
   },
-  { href: '/profile', label: 'Profile', icon: UserIcon, paths: ['/profile','/business','/requests'] },
+  { href: '/profile', label: 'More', icon: UserIcon, paths: ['/profile', '/requests'] },
 ];
 export function BottomNav() {
   const pathname = usePathname();
+  const { user } = useBeacon();
+  const [business, setBusiness] = useState(pathname === '/business');
+  // A per-account navigation preference only. Routes and data still enforce access.
+  useEffect(() => {
+    const key = 'beacon.workspace.' + user.id;
+    try {
+      if (pathname === '/business') sessionStorage.setItem(key, 'business');
+      if (['/home', '/care', '/planner', '/requests'].includes(pathname))
+        sessionStorage.removeItem(key);
+      setBusiness(sessionStorage.getItem(key) === 'business');
+    } catch {
+      setBusiness(pathname === '/business');
+    }
+  }, [pathname, user.id]);
+  const tabs = business
+    ? [{ ...items[0], href: '/business', label: 'Inbox', paths: ['/business'] }, ...items.slice(1)]
+    : items;
   return (
     <nav
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg bg-gradient-to-t from-cream-50 px-1 sm:px-3 pb-[max(0.7rem,env(safe-area-inset-bottom))] pt-3 dark:from-stone-950 lg:static lg:mx-0 lg:max-w-none lg:bg-none lg:p-0"
     >
-      <div className="grid grid-cols-[1fr_1fr_1.17fr_1.53fr_1fr] lg:flex lg:gap-2 lg:border-none lg:bg-transparent lg:shadow-none lg:dark:bg-transparent rounded-[1.6rem] border border-harbor-100 bg-white/95 p-1.5 shadow-float backdrop-blur-lg dark:border-stone-700 dark:bg-stone-900/95">
-        {items.map(({ href, label, icon: Icon, paths }) => {
+      <div className="grid grid-cols-[1fr_1fr_1.35fr_1fr] lg:flex lg:gap-2 lg:border-none lg:bg-transparent lg:shadow-none lg:dark:bg-transparent rounded-2xl border border-harbor-100 bg-white/95 p-1.5 shadow-float backdrop-blur-lg dark:border-stone-700 dark:bg-stone-900/95">
+        {tabs.map(({ href, label, icon: Icon, paths }) => {
           const active = paths.some((p) => pathname === p || pathname.startsWith(p + '/'));
           return (
             <Link
@@ -37,7 +55,7 @@ export function BottomNav() {
                   : 'text-ink-muted hover:bg-harbor-50 dark:text-stone-300 dark:hover:bg-stone-800')
               }
             >
-              <Icon className="h-6 w-6" aria-hidden />
+              <Icon className="h-5 w-5" aria-hidden />
               {label}
             </Link>
           );
