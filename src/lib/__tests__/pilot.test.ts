@@ -17,3 +17,10 @@ it('does not inflate first-pass success after a resubmission', () => {
     { stage: 'Reviewed', revisions: 2 },
   ])).toEqual({complete:1, followUps:2, total:3});
 });
+
+it('returns to Rewards only for its exact internal destination', () => {
+  expect(loginPath('/rewards')).toBe('/welcome?mode=login&next=rewards');
+  expect(destination('rewards')).toBe('/rewards');
+  expect(safeDestination('/rewards')).toBe('/rewards');
+  expect(safeDestination('/rewards?next=//other.example')).toBe('/home');
+});

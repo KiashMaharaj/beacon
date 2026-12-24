@@ -109,7 +109,7 @@ export default function Landing() {
         </section>
         <p className={styles.note}>
           Sharing inside Beacon lasts up to seven days from the request. Saved copies can’t be
-          recalled. Visit points are optional, have no cash value and offer no guaranteed discounts.
+          recalled. Rewards coming soon.
         </p>
       </main>
       <footer>

@@ -3,6 +3,7 @@ const destinations = {
   business: '/business',
   requests: '/requests',
   home: '/home',
+  rewards: '/rewards',
   care: '/care',
   planner: '/planner',
   discover: '/discover',

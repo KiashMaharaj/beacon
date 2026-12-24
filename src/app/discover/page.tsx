@@ -90,9 +90,7 @@ function Place({
         {purpose && (
           <p className="mt-1 text-xs font-bold">
             {member !== undefined
-              ? member
-                ? 'Verified Beacon · Visit points'
-                : 'Verified Beacon'
+              ? 'Verified Beacon'
               : verified
                 ? 'Verified listing'
                 : connected
