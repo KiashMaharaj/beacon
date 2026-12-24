@@ -303,6 +303,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await click('Save reminder');
     await page.getByText('NexGard', { exact: true }).first().waitFor();
     await page.goto(root + '/home');
+    await page.getByText(/more scheduled/).click();
     await page.getByText('NexGard').first().waitFor();
     await page
       .getByText(/Fictional Vet/)
@@ -406,14 +407,16 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .first()
       .waitFor();
     await page.goto(root + '/home');
+    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
-    await click('Add pet');
+    await page.getByRole('link',{name:'Add pet',exact:true}).click();
     await page.fill('input[name=name]', 'Pip');
     await click('Save pet');
     await page.getByText('Pip', { exact: true }).first().waitFor();
     await page.goto(root + '/home');
     const selector = page.getByLabel('Selected pet');
     await selector.selectOption({ label: 'Juniper' });
+    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
     await shot('household');
     await selector.selectOption({ label: 'Pip' });
