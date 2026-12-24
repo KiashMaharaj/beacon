@@ -41,8 +41,12 @@ function EditContent() {
   const [location, setLocation] = useState<GeoPoint | null>(report?.location ?? null);
   const [radius, setRadius] = useState(report?.alertRadiusKm ?? 3);
   const [stillHasPet, setStillHasPet] = useState(report?.stillHasPet ?? true);
-  const [contactPref, setContactPref] = useState<ContactPref>(report?.contactPref ?? 'in_app');
+  const [contactPref, setContactPref] = useState<ContactPref>(
+    report?.contactConsent ? report.contactPref : 'in_app',
+  );
   const [contactValue, setContactValue] = useState(report?.contactValue ?? '');
+  const [contactEdited, setContactEdited] = useState(false);
+  const [approved, setApproved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -84,10 +88,16 @@ function EditContent() {
       return;
     }
     if (!location) {
-      setError(isMissing ? 'Please set where they were last seen.' : 'Please set where you found them.');
+      setError(
+        isMissing ? 'Please set where they were last seen.' : 'Please set where you found them.',
+      );
       return;
     }
-    if (contactPref !== 'in_app' && !contactValue.trim()) {
+    if (contactEdited && contactPref !== 'in_app' && !approved) {
+      setError('Confirm sharing or choose Sightings only.');
+      return;
+    }
+    if (contactEdited && contactPref !== 'in_app' && !contactValue.trim()) {
       setError(
         contactPref === 'phone'
           ? 'Add a phone number, or choose “Sightings only”.'
@@ -104,8 +114,13 @@ function EditContent() {
         size,
         photoUrl,
         location,
-        contactPref,
-        contactValue: contactPref !== 'in_app' ? contactValue.trim() : null,
+        ...(contactEdited && report.reporterId === user.id
+          ? {
+              contactPref,
+              contactConsent: contactPref !== 'in_app' && approved,
+              contactValue: contactPref !== 'in_app' ? contactValue.trim() : null,
+            }
+          : {}),
         ...(isMissing
           ? {
               name: name.trim(),
@@ -146,7 +161,12 @@ function EditContent() {
             <FieldLabel htmlFor="name" required>
               Pet name
             </FieldLabel>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Biscuit" />
+            <Input
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Biscuit"
+            />
           </div>
         )}
 
@@ -158,13 +178,23 @@ function EditContent() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <FieldLabel htmlFor="breed">Breed</FieldLabel>
-            <Input id="breed" value={breed} onChange={(e) => setBreed(e.target.value)} placeholder="e.g. Retriever" />
+            <Input
+              id="breed"
+              value={breed}
+              onChange={(e) => setBreed(e.target.value)}
+              placeholder="e.g. Retriever"
+            />
           </div>
           <div>
             <FieldLabel htmlFor="colour" required>
               Colour
             </FieldLabel>
-            <Input id="colour" value={colour} onChange={(e) => setColour(e.target.value)} placeholder="e.g. Golden" />
+            <Input
+              id="colour"
+              value={colour}
+              onChange={(e) => setColour(e.target.value)}
+              placeholder="e.g. Golden"
+            />
           </div>
         </div>
 
@@ -172,7 +202,12 @@ function EditContent() {
           {isMissing && (
             <div>
               <FieldLabel htmlFor="age">Age</FieldLabel>
-              <Input id="age" value={age} onChange={(e) => setAge(e.target.value)} placeholder="e.g. 3 years" />
+              <Input
+                id="age"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                placeholder="e.g. 3 years"
+              />
             </div>
           )}
           <div>
@@ -217,7 +252,9 @@ function EditContent() {
         )}
 
         <div>
-          <FieldLabel required>{isMissing ? 'Last seen location' : 'Where you found them'}</FieldLabel>
+          <FieldLabel required>
+            {isMissing ? 'Last seen location' : 'Where you found them'}
+          </FieldLabel>
           <LocationPicker value={location} onChange={setLocation} />
         </div>
 
@@ -228,29 +265,77 @@ function EditContent() {
           </div>
         )}
 
-        <div>
-          <FieldLabel>How should neighbours reach you?</FieldLabel>
-          <ContactPrefPicker value={contactPref} onChange={setContactPref} />
-        </div>
+        {report.reporterId === user.id && (
+          <>
+            <div>
+              <FieldLabel>How should neighbours reach you?</FieldLabel>
+              <ContactPrefPicker
+                value={contactPref}
+                onChange={(pref) => {
+                  if (pref === contactPref) return;
+                  setContactPref(pref);
+                  setContactEdited(true);
+                  setApproved(false);
+                  setContactValue('');
+                  setError(null);
+                }}
+              />
+            </div>
 
-        {contactPref !== 'in_app' && (
-          <div>
-            <FieldLabel htmlFor="contactValue" required>
-              {contactPref === 'phone' ? 'Phone number to share' : 'Email to share'}
-            </FieldLabel>
-            <Input
-              id="contactValue"
-              type={contactPref === 'phone' ? 'tel' : 'email'}
-              inputMode={contactPref === 'phone' ? 'tel' : 'email'}
-              value={contactValue}
-              onChange={(e) => setContactValue(e.target.value)}
-              placeholder={contactPref === 'phone' ? 'e.g. 072 123 4567' : 'e.g. you@example.com'}
-            />
-          </div>
+            {contactPref !== 'in_app' && (
+              <div>
+                <FieldLabel htmlFor="contactValue" required>
+                  {contactPref === 'phone' ? 'Phone number to share' : 'Email to share'}
+                </FieldLabel>
+                <Input
+                  id="contactValue"
+                  type={contactPref === 'phone' ? 'tel' : 'email'}
+                  inputMode={contactPref === 'phone' ? 'tel' : 'email'}
+                  value={contactValue}
+                  maxLength={120}
+                  onChange={(e) => {
+                    setContactValue(e.target.value);
+                    setContactEdited(true);
+                    setApproved(false);
+                    setError(null);
+                  }}
+                  placeholder={
+                    contactPref === 'phone' ? 'e.g. 072 123 4567' : 'e.g. you@example.com'
+                  }
+                />
+              </div>
+            )}
+
+            {contactPref === 'in_app' ? (
+              <p className="text-sm">
+                Saving removes any shared phone number or email from this report.
+              </p>
+            ) : contactEdited ? (
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0"
+                  checked={approved}
+                  onChange={(e) => {
+                    setApproved(e.target.checked);
+                    setError(null);
+                  }}
+                />
+                I agree to share this {contactPref === 'phone' ? 'phone number' : 'email address'}{' '}
+                with confirmed Beacon members while this report is active.
+              </label>
+            ) : (
+              <p className="text-sm">
+                Sharing is enabled. Choose Sightings only and save to stop sharing.
+              </p>
+            )}
+          </>
         )}
-
         {error && (
-          <p className="rounded-2xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-600 dark:bg-rose-500/10">
+          <p
+            role="alert"
+            className="rounded-2xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-600 dark:bg-rose-500/10"
+          >
             {error}
           </p>
         )}

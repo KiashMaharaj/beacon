@@ -399,8 +399,8 @@ function PetDetailContent() {
         <EyeIcon className="h-5 w-5 text-harbor-600" />
         <p className="flex-1 text-sm text-ink-soft dark:text-stone-300">
           {sightings.length > 0
-            ? `${sightings.length} sighting${sightings.length > 1 ? 's' : ''} reported by neighbours`
-            : 'No sightings yet. Seen this pet? Let the owner know.'}
+            ? `${sightings.length} sighting${sightings.length > 1 ? 's' : ''} visible to you`
+            : 'No sightings are visible to you.'}
         </p>
       </Card>
 

@@ -487,7 +487,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await q;
     await as(0);
     await db.query(
-      "insert into pet_reports(id,reporter_id,kind,species,name,last_seen_lat,last_seen_lng,location_label) values($1,$2,'missing','dog','Sprout',-34.0811,18.4503,'Private location')",
+      "insert into pet_reports(id,reporter_id,kind,species,name,colour,last_seen_lat,last_seen_lng,location_label) values($1,$2,'missing','dog','Sprout','black',-34.0811,18.4503,'Private location')",
       [sample.id, ids[0]],
     );
     const guest = await actor(2, 360);
@@ -575,6 +575,31 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .getByText(/Fictional sighting/)
       .first()
       .waitFor();
+    await provider.getByText('Edit report', { exact: true }).click();
+    await provider.getByText('Phone', { exact: true }).click();
+    await provider.fill('#contactValue', '0123456789');
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText(/Confirm sharing or choose/).waitFor();
+    const consent = provider.getByRole('checkbox', { name: /I agree to share/ });
+    await consent.check();
+    await provider.fill('#contactValue', '0123456788');
+    assert.equal(await consent.isChecked(), false);
+    await consent.check();
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText('Edit report', { exact: true }).waitFor();
+    await q;
+    await as(1);
+    const lookup = async () =>
+      (await db.query('select report_contact($1) as result', [sample.id])).rows[0].result;
+    assert.equal((await lookup()).value, '0123456788');
+    await provider.getByText('Edit report', { exact: true }).click();
+    await provider.getByText('Sightings only', { exact: true }).click();
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText('Edit report', { exact: true }).waitFor();
+    await q;
+    await as(1);
+    assert.equal(await lookup(), null);
+    console.log('PASS browser contact consent reset, opt-in and withdrawal');
     await provider.getByText('Mark found', { exact: true }).click();
     await provider.getByText(/Yes, reunited/).click();
     await provider

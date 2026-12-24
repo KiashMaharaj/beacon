@@ -109,6 +109,7 @@ export interface Database {
           contact_pref: ContactPref;
           contact_value: string | null;
           contact_consent: boolean;
+          confirm_contact_change?: boolean;
           created_at: string;
           updated_at: string;
           reunited_at: string | null;
