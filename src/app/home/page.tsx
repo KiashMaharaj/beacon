@@ -174,10 +174,19 @@ function Dashboard({ owner }: { owner: string }) {
         ) : current && facts ? (
           <>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold tracking-tight">{greeting}</h2>
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-harbor-700 dark:text-harbor-100">
+                  {now.toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
+                </p>
+                <h2 className="text-xl font-bold tracking-tight">{greeting}</h2>
+              </div>
               <Link
                 href={care + '#lost'}
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-orange-900 dark:text-orange-200"
+                className="inline-flex shrink-0 min-h-11 items-center gap-1.5 text-sm font-bold text-orange-900 dark:text-orange-200"
               >
                 <SearchIcon className="h-4 w-4" aria-hidden />
                 Lost Mode
@@ -185,15 +194,15 @@ function Dashboard({ owner }: { owner: string }) {
             </div>
             <section
               aria-label="Pet overview"
-              className="pet-passport rounded-3xl p-4 text-cream-50 sm:flex sm:items-center sm:justify-between sm:gap-5 sm:p-6"
+              className="rounded-3xl bg-harbor-900 text-cream-50 dark:bg-harbor-900"
             >
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="h-20 w-20 shrink-0 rounded-full ring-2 ring-white/40 sm:h-24 sm:w-24">
+              <div className="flex items-center gap-3 min-w-0 p-3 sm:p-5 sm:gap-5">
+                <div className="h-[76px] w-[76px] shrink-0 rounded-2xl ring-1 ring-white/30 sm:h-24 sm:w-24">
                   <PetPhoto
                     species={current.species}
                     photoUrl={current.photo}
                     alt={current.name}
-                    rounded="rounded-full"
+                    rounded="rounded-2xl"
                     className="bg-cream-50"
                   />
                 </div>
@@ -217,7 +226,7 @@ function Dashboard({ owner }: { owner: string }) {
                       ))}
                     </select>
                   ) : (
-                    <h2 className="text-2xl font-bold tracking-tight">{current.name}</h2>
+                    <h2 className="text-[1.45rem] font-bold tracking-tight">{current.name}</h2>
                   )}
                   <p className="text-sm text-harbor-100">
                     <span className="capitalize">{current.breed || current.species}</span>
@@ -232,25 +241,32 @@ function Dashboard({ owner }: { owner: string }) {
                     <ChevronRightIcon className="h-4 w-4" aria-hidden />
                   </Link>
                 </div>
+                <Link
+                  href="/care?action=new"
+                  className="hidden min-h-11 items-center gap-1 rounded-full border border-white/30 px-4 text-sm font-semibold sm:inline-flex"
+                >
+                  <PlusIcon className="h-4 w-4" aria-hidden />
+                  Add pet
+                </Link>
               </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t border-white/20 pt-2 text-sm sm:mt-0 sm:max-w-[44%] sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-b-2xl bg-harbor-100 px-3 py-2 text-sm text-harbor-900 sm:justify-start sm:gap-x-14 sm:px-5 dark:bg-stone-800 dark:text-cream-50">
                 <Link
                   className="flex min-h-11 flex-col justify-center break-words min-w-0 max-w-full"
                   href={care + (visit ? '#entry-' + visit.id : '&action=history')}
                 >
-                  <span className="text-xs text-harbor-100">Last visit</span>
+                  <span className="text-xs opacity-80">Last visit</span>
                   <strong>{visit?.done ? displayDay(visit.done) : 'Log a visit →'}</strong>
                   {visit && <span>{visit.provider?.name || visit.title}</span>}
                 </Link>
                 {current.birth && (
                   <div>
-                    <p className="text-xs text-harbor-100">Birthday</p>
+                    <p className="text-xs opacity-80">Birthday</p>
                     <strong>{facts.birthday}</strong>
                   </div>
                 )}
                 <Link
                   href="/care?action=new"
-                  className="inline-flex min-h-11 items-center gap-1 font-bold"
+                  className="inline-flex min-h-11 items-center gap-1 font-bold sm:hidden"
                 >
                   <PlusIcon className="h-4 w-4" aria-hidden />
                   Add pet
@@ -281,16 +297,26 @@ function Dashboard({ owner }: { owner: string }) {
         <div className="grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12">
           <div className="min-w-0">
             {current && (
-              <section>
-                <div className="flex items-center justify-between">
-                  <h2 className={heading}>{due.length ? 'Due now' : 'Up next'}</h2>
+              <section className="rounded-2xl border border-harbor-100 bg-white px-3 pb-3 dark:border-stone-700 dark:bg-stone-900 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
+                  <h2 className={heading}>
+                    {next?.date === today ? 'Today' : due.length ? 'Due now' : 'Up next'}
+                  </h2>
                   <Link className={link} href="/planner">
                     All pets · Planner <ChevronRightIcon className="h-4 w-4" aria-hidden />
                   </Link>
                 </div>
-                {entries.slice(0, 4).map(row)}
+                {entries.slice(0, 1).map(row)}
+                {entries.length > 1 && (
+                  <details>
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      {entries.length - 1} more scheduled
+                    </summary>
+                    {entries.slice(1, 4).map(row)}
+                  </details>
+                )}
                 {!next && (
-                  <p className="py-3 text-sm text-ink-muted dark:text-stone-300">
+                  <p className="break-words py-3 text-sm text-ink-muted dark:text-stone-300">
                     Nothing scheduled for {current.name}. Add a date when you have one.
                   </p>
                 )}
@@ -299,10 +325,10 @@ function Dashboard({ owner }: { owner: string }) {
                     View all {entries.length} dates →
                   </Link>
                 )}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 pt-3">
                   <Link
                     href={care + '&action=task'}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-harbor-800 px-4 text-sm font-bold text-white dark:bg-harbor-100 dark:text-harbor-900"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-harbor-800 px-3 text-sm font-bold text-white dark:bg-harbor-100 dark:text-harbor-900"
                   >
                     <CalendarIcon aria-hidden className="h-4 w-4" />
                     Add reminder
@@ -315,7 +341,7 @@ function Dashboard({ owner }: { owner: string }) {
               </section>
             )}
             {current && (
-              <section className="mt-4 border-t pt-2 dark:border-stone-700">
+              <section className="mt-2">
                 <div className="flex flex-wrap gap-x-6">
                   <Link className={link} href={care + '&action=scan'}>
                     <CameraIcon aria-hidden className="mr-2 h-4 w-4" />
@@ -326,7 +352,7 @@ function Dashboard({ owner }: { owner: string }) {
                     Find a vet
                   </Link>
                 </div>
-                <details className="mt-2 text-base">
+                <details className="text-base">
                   <summary className={link + ' cursor-pointer'}>
                     <SparkleIcon className="mr-1 inline h-4 w-4" />
                     Care assistant
@@ -369,7 +395,9 @@ function Dashboard({ owner }: { owner: string }) {
                   current ? '/care?pet=' + current.id + '#history' : '/care',
                   'Health & milestones',
                   latest
-                    ? [latest.title, latest.done, latest.provider?.name].filter(Boolean).join(' · ')
+                    ? [latest.title, latest.done && displayDay(latest.done), latest.provider?.name]
+                        .filter(Boolean)
+                        .join(' · ')
                     : 'Visits, treatments and family memories',
                   ClockIcon,
                 ],
@@ -393,9 +421,11 @@ function Dashboard({ owner }: { owner: string }) {
               <Link
                 href={String(url)}
                 key={String(title)}
-                className="flex items-center gap-3 border-b py-3 text-sm dark:border-stone-700"
+                className="flex items-center gap-3 border-b border-harbor-100 py-3 text-sm dark:border-stone-700"
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <span className="rounded-xl bg-harbor-100 p-2 text-harbor-900 dark:bg-stone-800 dark:text-harbor-100">
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                </span>
                 <div className="min-w-0 flex-1 break-words">
                   <strong>{String(title)}</strong>
                   <p className="opacity-75">{String(copy)}</p>
