@@ -198,7 +198,7 @@ function EditContent() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {isMissing && (
             <div>
               <FieldLabel htmlFor="age">Age</FieldLabel>

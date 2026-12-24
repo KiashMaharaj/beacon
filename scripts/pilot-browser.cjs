@@ -578,6 +578,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await provider.getByText('Edit report', { exact: true }).click();
     await provider.getByText('Phone', { exact: true }).click();
     await provider.fill('#contactValue', '0123456789');
+    assert.equal(await provider.evaluate(()=>document.documentElement.scrollWidth),provider.viewportSize().width);
     await provider.getByText('Save changes', { exact: true }).click();
     await provider.getByText(/Confirm sharing or choose/).waitFor();
     const consent = provider.getByRole('checkbox', { name: /I agree to share/ });
