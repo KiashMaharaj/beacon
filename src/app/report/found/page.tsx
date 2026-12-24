@@ -243,7 +243,7 @@ function FoundForm() {
             Your found report is live.{' '}
             {matches.length > 0
               ? 'We found some pets that could be a match.'
-              : 'We’ll keep watching for a matching missing pet and notify you.'}
+              : 'No likely matches appeared in the reports checked.'}
           </p>
         </motion.div>
 
@@ -261,8 +261,7 @@ function FoundForm() {
           <Card className="mt-8 flex items-center gap-3 p-4">
             <CheckCircleIcon className="h-6 w-6 shrink-0 text-emerald-500" />
             <p className="text-sm text-ink-soft dark:text-stone-300">
-              No matches right now. If a matching pet is reported missing nearby, we&apos;ll alert you
-              straight away.
+              Check Community for newer missing pet reports. Beacon does not automatically repeat this search.
             </p>
           </Card>
         )}

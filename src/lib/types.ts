@@ -51,6 +51,7 @@ export interface PetReport {
   notes?: string | null;
   contactPref: ContactPref;
   contactValue?: string | null;
+  contactConsent?: boolean;
   createdAt: string;
   updatedAt: string;
   reunitedAt?: string | null;

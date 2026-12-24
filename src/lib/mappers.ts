@@ -39,6 +39,7 @@ export function mapReport(
     notes: row.notes,
     contactPref: row.contact_pref,
     contactValue: row.contact_value,
+    contactConsent: row.contact_consent === true,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     reunitedAt: row.reunited_at,

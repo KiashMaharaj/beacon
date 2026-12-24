@@ -137,7 +137,28 @@ if (require.main === module)
       await role(i);
       assert.equal(await val('select count(*) from sightings'), 1);
     }
-    await exec('update pet_reports set contact_consent=true');
+    const optIn =
+      "update pet_reports set contact_pref='phone',contact_value='0123456789',contact_consent=true";
+    await assert.rejects(exec(optIn), /Fresh owner consent/);
+    await exec(optIn + ',confirm_contact_change=true');
+    assert.equal(await val('select confirm_contact_change from pet_reports'), false);
+    await assert.rejects(
+      exec("update pet_reports set contact_value='0987654321'"),
+      /Fresh owner consent/,
+    );
+    await assert.rejects(
+      exec(
+        "update pet_reports set contact_pref='email',contact_value='new@example.invalid',contact_consent=true",
+      ),
+      /Fresh owner consent/,
+    );
+    await role(3);
+    await assert.rejects(
+      exec(optIn.replace('0123456789', '0987654321') + ',confirm_contact_change=true'),
+      /Fresh owner consent/,
+    );
+    await role(0);
+    await exec("update pet_reports set colour='black'");
     await role(1);
     assert.equal((await val('select report_contact($1)', [rid])).value, '0123456789');
     for (let i = 0; i < 10; i++) await val('select report_contact($1)', [rid]);
@@ -148,6 +169,16 @@ if (require.main === module)
     await role(1);
     assert.equal((await val('select report_contact($1)', [rid])).pref, 'phone');
     await role(0);
+    await exec("update pet_reports set contact_pref='in_app'");
+    assert.equal(await val('select contact_value from pet_reports'), null);
+    assert.equal(await val('select contact_consent from pet_reports'), false);
+    await role(1);
+    assert.equal(await val('select report_contact($1)', [rid]), null);
+    await role(0);
+    await exec(optIn + ',confirm_contact_change=true');
+    await exec('update pet_reports set contact_consent=false');
+    assert.equal(await val('select contact_value from pet_reports'), null);
+    console.log('PASS fresh consent, no carryover, moderator restriction and revocation');
     await exec("update pet_reports set status='reunited'");
     await role(1);
     assert.equal(await val('select count(*) from community_reports()'), 0);

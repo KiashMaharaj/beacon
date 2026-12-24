@@ -221,8 +221,15 @@ export async function updateReport(
   if (input.description !== undefined) patch.description = input.description ?? null;
   if (input.notes !== undefined) patch.notes = input.notes ?? null;
   if (input.stillHasPet !== undefined) patch.still_has_pet = input.stillHasPet ?? null;
-  if (input.contactPref !== undefined) patch.contact_pref = input.contactPref;
-  if (input.contactValue !== undefined) patch.contact_value = input.contactValue ?? null;
+  if (input.contactPref !== undefined || input.contactValue !== undefined || input.contactConsent !== undefined) {
+    const revoke = input.contactPref === 'in_app' || input.contactConsent === false;
+    if (!revoke && (!input.contactPref || !input.contactValue?.trim() || input.contactConsent !== true))
+      throw Error('Confirm contact sharing before saving.');
+    patch.contact_pref = revoke ? 'in_app' : input.contactPref;
+    patch.contact_value = revoke ? null : input.contactValue!.trim();
+    patch.contact_consent = !revoke;
+    patch.confirm_contact_change = !revoke;
+  }
   if (input.alertRadiusKm !== undefined) patch.alert_radius_km = input.alertRadiusKm ?? null;
   if (input.lastSeenAt !== undefined) patch.last_seen_at = input.lastSeenAt ?? null;
   if (input.location !== undefined) {

@@ -72,7 +72,7 @@ async function getAccessToken(sa: any): Promise<string> {
     }),
   });
   const json = await res.json();
-  if (!json.access_token) throw new Error(`token exchange failed: ${JSON.stringify(json)}`);
+  if (!json.access_token) throw new Error("Notification sign-in failed");
   return json.access_token as string;
 }
 
@@ -151,8 +151,8 @@ Deno.serve(async (req: Request) => {
 
     const data = {
       title: `Possible match for your missing pet`,
-      body: `Someone reported finding a pet that could be ${name}. Tap to see if it's a match.`,
-      url: `${appUrl}/pets/${missingId}`,
+      body: 'Open Beacon to review a found pet report.',
+      url: `${appUrl}/pets/${record.found_report_id}`,
       tag: `match-${record.id}`,
     };
     const sent = await sendToTokens(tokens, data);
