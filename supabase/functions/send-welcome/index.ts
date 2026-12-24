@@ -1,3 +1,4 @@
+import {claim} from '../_shared/claim.ts';
 // Beacon - send-welcome Edge Function (Deno).
 //
 // Triggered by a Supabase Database Webhook on INSERT into public.profiles
@@ -8,7 +9,7 @@
 //   RESEND_API_KEY   a Resend API key (Resend dashboard -> API Keys)
 //   MAIL_FROM        optional, e.g. "Beacon <no-reply@usebeacon.co.za>"
 //   APP_URL          optional, e.g. https://www.usebeacon.co.za
-//   WEBHOOK_SECRET   optional shared secret; if set, the webhook must send it as
+//   WEBHOOK_SECRET   required shared secret; the webhook must send it as
 //                    the x-webhook-secret header
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 //
@@ -66,22 +67,10 @@ function welcomeHtml(firstName: string): string {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') return new Response('ok');
-
-  const secret = Deno.env.get('WEBHOOK_SECRET');
-  if (secret && req.headers.get('x-webhook-secret') !== secret) {
-    console.warn('[send-welcome] rejected: x-webhook-secret did not match WEBHOOK_SECRET');
-    return new Response('unauthorized', { status: 401 });
-  }
-
-  const json = (body: unknown, status = 200) => {
-    console.log('[send-welcome] result', JSON.stringify(body));
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-  };
-
-  const payload = await req.json().catch(() => null);
-  const record = payload?.record;
-  if (!record?.id) return json({ skipped: 'no profile record' });
+  const record = await claim(req, ['profiles']);
+  if (record instanceof Response) return record;
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -94,10 +83,10 @@ Deno.serve(async (req: Request) => {
   });
   const user = await userRes.json().catch(() => null);
   const email = user?.email as string | undefined;
-  if (!email) return json({ skipped: 'no email for user', id: record.id });
+  if (!email) return json({ skipped: 'no email for user' });
 
   const fullName = (record.full_name as string | null) ?? (user?.user_metadata?.full_name as string | undefined) ?? '';
-  const firstName = fullName.trim().split(/\s+/)[0] ?? '';
+  const firstName = fullName.trim().split(/\s+/)[0]?.replace(/[&<>]/g, '') ?? '';
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -112,9 +101,9 @@ Deno.serve(async (req: Request) => {
   });
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.warn(`[send-welcome] Resend failed status=${res.status} body=${errText.slice(0, 300)}`);
-    return json({ sent: false, status: res.status }, 200);
+
+    console.warn(`[send-welcome] Resend failed status=${res.status}`);
+    return json({ sent: false, status: res.status }, 502);
   }
-  return json({ sent: true, to: email });
+  return json({ sent: true });
 });

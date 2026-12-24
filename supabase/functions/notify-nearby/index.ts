@@ -1,3 +1,4 @@
+import {claim} from '../_shared/claim.ts';
 // Beacon - notify-nearby Edge Function (Deno).
 //
 // Triggered by a Supabase Database Webhook on INSERT into public.pet_reports.
@@ -8,7 +9,7 @@
 // Secrets to set (supabase secrets set ...):
 //   FCM_SERVICE_ACCOUNT   full service-account JSON (single line)
 //   APP_URL               e.g. https://beacon-six-chi.vercel.app
-//   WEBHOOK_SECRET        optional shared secret; if set, the webhook must send
+//   WEBHOOK_SECRET        required shared secret; the webhook must send
 //                         it as the x-webhook-secret header
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 //
@@ -76,30 +77,10 @@ async function getAccessToken(sa: any): Promise<string> {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST') return new Response('ok');
-
-  const secret = Deno.env.get('WEBHOOK_SECRET');
-  if (secret && req.headers.get('x-webhook-secret') !== secret) {
-    console.warn('[notify-nearby] rejected: x-webhook-secret did not match WEBHOOK_SECRET');
-    return new Response('unauthorized', { status: 401 });
-  }
-
-  const payload = await req.json().catch(() => null);
-  const record = payload?.record;
-  const json = (body: unknown, status = 200) => {
-    console.log('[notify-nearby] result', JSON.stringify(body));
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-  };
-
-  console.log('[notify-nearby] invoked', {
-    hasRecord: !!record,
-    kind: record?.kind,
-    status: record?.status,
-    hasLocation: record?.last_seen_lat != null,
-    isMatch: !!(record?.missing_report_id && record?.found_report_id),
-  });
-
-  if (!record) return json({ skipped: 'no record' });
+  const record = await claim(req, ['pet_reports', 'matches']);
+  if (record instanceof Response) return record;
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -124,7 +105,8 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify(args),
     });
     const rows = await res.json();
-    return Array.isArray(rows) ? rows : [];
+    if (!res.ok || !Array.isArray(rows)) throw new Error('Delivery lookup unavailable');
+    return rows;
   };
 
   const sendToTokens = async (
@@ -133,8 +115,8 @@ Deno.serve(async (req: Request) => {
   ): Promise<number> => {
     const accessToken = await getAccessToken(sa);
     let sent = 0;
-    await Promise.all(
-      tokens.map(async (token) => {
+    for(let i=0;i<tokens.length;i+=12) await Promise.all(
+      tokens.slice(i,i+12).map(async (token) => {
         const res = await fetch(
           `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
           {
@@ -152,14 +134,7 @@ Deno.serve(async (req: Request) => {
         if (res.ok) {
           sent += 1;
         } else {
-          const errText = await res.text().catch(() => '');
-          console.warn(`[notify-nearby] FCM send failed status=${res.status} body=${errText.slice(0, 300)}`);
-          if (res.status === 404 || res.status === 400) {
-            await fetch(
-              `${supabaseUrl}/rest/v1/notification_prefs?push_token=eq.${encodeURIComponent(token)}`,
-              { method: 'PATCH', headers: { ...restHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ push_token: null }) },
-            );
-          }
+          console.warn('FCM delivery failed',res.status);
         }
       }),
     );
@@ -174,14 +149,8 @@ Deno.serve(async (req: Request) => {
     console.log(`[notify-nearby] match branch: owner targets=${targets.length} tokens=${tokens.length}`);
     if (tokens.length === 0) return json({ sent: 0, targeted: 0, kind: 'match' });
 
-    const repRes = await fetch(
-      `${supabaseUrl}/rest/v1/pet_reports?id=eq.${missingId}&select=name`,
-      { headers: restHeaders },
-    );
-    const rep = (await repRes.json())?.[0];
-    const name = rep?.name || 'your pet';
     const data = {
-      title: `A found pet might be ${name}!`,
+      title: `Possible match for your missing pet`,
       body: `Someone reported finding a pet that could be ${name}. Tap to see if it's a match.`,
       url: `${appUrl}/pets/${missingId}`,
       tag: `match-${record.id}`,
@@ -210,11 +179,9 @@ Deno.serve(async (req: Request) => {
   console.log(`[notify-nearby] nearby branch: targets=${targets.length} tokens=${tokens.length}`);
   if (tokens.length === 0) return json({ sent: 0, targeted: 0 });
 
-  const name = record.name || 'A pet';
-  const detail = [record.breed, record.colour].filter(Boolean).join(' · ') || record.species;
   const data = {
-    title: `${name} is missing nearby`,
-    body: `${detail} last seen ${record.location_label || 'near you'}. Tap to help bring them home.`,
+    title: 'Missing pet nearby',
+    body: 'Open Beacon to see the report.',
     url: `${appUrl}/pets/${record.id}`,
     tag: `report-${record.id}`,
   };
