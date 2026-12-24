@@ -5,7 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
+  useMemo,useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -54,30 +54,6 @@ function defaultPrefs(userId: string): NotificationPrefs {
   return { userId, alertsEnabled: false, defaultRadiusKm: 3, speciesFilter: 'all' };
 }
 
-// Merge a freshly fetched report list into the existing one, reusing the
-// previous object for any report that hasn't materially changed. That keeps
-// object identity (and React keys) stable so unchanged cards don't re-render or
-// flash - whether the refresh comes from realtime or a re-load on boot.
-function reconcileReports(prev: PetReport[], next: PetReport[]): PetReport[] {
-  const prevById = new Map(prev.map((r) => [r.id, r]));
-  let changed = prev.length !== next.length;
-  const merged = next.map((n) => {
-    const old = prevById.get(n.id);
-    if (
-      old &&
-      old.updatedAt === n.updatedAt &&
-      old.status === n.status &&
-      old.photoUrl === n.photoUrl &&
-      (old.sightings?.length ?? 0) === (n.sightings?.length ?? 0)
-    ) {
-      return old;
-    }
-    changed = true;
-    return n;
-  });
-  return changed ? merged : prev;
-}
-
 export interface SignUpInput {
   name: string;
   email: string;
@@ -87,6 +63,7 @@ export interface SignUpInput {
 interface BeaconContextValue {
   ready: boolean;
   isLive: boolean;
+  feedError:boolean; moreReports:boolean; refreshFeed:(more?:boolean)=>Promise<void>; pushError:string;
   user: Viewer;
   signedIn: boolean;
   isAdmin: boolean;
@@ -146,6 +123,25 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   const client = useMemo(() => getBrowserClient(), []);
   const isLive = client !== null;
 
+  const epoch=useRef(0);
+ const cursor=useRef<PetReport>();
+ const [feedError,setFeedError]=useState(false);
+ const [moreReports,setMoreReports]=useState(false);
+ const [pushError,setPushError]=useState('');
+ const refreshFeed=useCallback(async(more=false)=>{
+ if(!client)return;
+ const generation=++epoch.current;
+ try {
+ const page=await repo.fetchReports(client,more?cursor.current:undefined);
+ const id=location.pathname.match(/^\/pets\/([a-f0-9-]{36})(?:\/|$)/i)?.[1];
+ const extra=!more&&id&&!page.some(r=>r.id===id)?await repo.fetchReports(client,undefined,id):[];
+ if(generation!==epoch.current)return;
+ cursor.current=page.at(-1);
+ setMoreReports(page.length===25);
+ setFeedError(false);
+ setReports(prev=>more?[...prev,...page.filter(r=>!prev.some(x=>x.id===r.id))]:[...extra,...page]);
+ } catch {if(generation===epoch.current)setFeedError(true)}
+ },[client]);
   const [reports, setReports] = useState<PetReport[]>(isLive ? [] : demoReports);
   const [areas, setAreas] = useState<AlertArea[]>(isLive ? [] : demoAreas);
   const [prefs, setPrefs] = useState<NotificationPrefs>(isLive ? defaultPrefs('') : demoPrefs);
@@ -166,7 +162,11 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       if (!client) return;
       const userId = s.user.id;
       const meta = s.user.user_metadata ?? {};
+      const generation=++epoch.current;
+      setReports([]);setMoreReports(false);setFeedError(false);setPushError('');
+      setAreas([]);setPrefs(defaultPrefs(userId));setViewer({...DEMO_USER,id:userId,isAdmin:false});
       const profile = await repo.fetchProfile(client, userId);
+      if(generation!==epoch.current)return;
       setViewer({
         id: userId,
         name:
@@ -179,16 +179,16 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
         email: s.user.email,
         isAdmin: profile?.is_admin ?? false,
       });
-      const [rep, ar, pr] = await Promise.all([
-        repo.fetchReports(client),
+      const [, ar, pr] = await Promise.all([
+        refreshFeed(),
         repo.fetchAreas(client, userId),
         repo.fetchPrefs(client, userId),
       ]);
-      setReports((prev) => reconcileReports(prev, rep));
+      if(epoch.current!==generation+1)return;
       setAreas(ar);
       setPrefs(pr ?? defaultPrefs(userId));
     },
-    [client],
+    [client,refreshFeed],
   );
 
   // Boot: read onboarding flag, then either hydrate the demo store or resolve
@@ -248,7 +248,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       if (s) {
         await loadOnce(s);
       } else {
-        loadedFor = null;
+        loadedFor = null; epoch.current++;setPrefs(defaultPrefs(""));
         setReports([]);
         setAreas([]);
         setViewer(DEMO_USER);
@@ -270,38 +270,6 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       /* private mode: non-fatal */
     }
   }, [isLive, ready, reports, areas, prefs, demoSignedIn]);
-
-  // Realtime: keep the community feed fresh while signed in.
-  //
-  // We refetch on any change but *reconcile* the result into the existing list,
-  // reusing the previous object for reports that haven't changed. That keeps
-  // React keys and object identity stable, so only the card that actually
-  // changed re-renders - the rest (and the map markers) stay put instead of
-  // flashing on every update. Keyed on the user id (not the whole session
-  // object) so a routine token refresh doesn't tear down the subscription.
-  const userId = session?.user?.id ?? null;
-  useEffect(() => {
-    if (!client || !userId) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const refetch = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        repo
-          .fetchReports(client)
-          .then((fresh) => setReports((prev) => reconcileReports(prev, fresh)))
-          .catch(() => {});
-      }, 600);
-    };
-    const channel = client
-      .channel('beacon-feed')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pet_reports' }, refetch)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sightings' }, refetch)
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      client.removeChannel(channel);
-    };
-  }, [client, userId]);
 
   const setViewerLocation = useCallback((loc: { lat: number; lng: number } | null) => {
     setViewerLocationState(loc);
@@ -700,12 +668,8 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   const notifyOwnerOfMatch = useCallback(
     async (foundId: string, missingId: string, score: number) => {
       if (client && session) {
-        try {
-          await repo.insertMatch(client, foundId, missingId, Math.round(score));
-        } catch {
-          /* best-effort: the finder still sees the confirmation */
-        }
-      }
+        await repo.insertMatch(client, foundId, missingId, Math.round(score));
+      } else throw Error('Sign in to suggest a match.');
     },
     [client, session],
   );
@@ -713,29 +677,16 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   // ----- Alerts ----------------------------------------------------------
   const updatePrefs = useCallback(
     async (patch: Partial<NotificationPrefs>) => {
-      setPrefs((p) => ({ ...p, ...patch }));
-      if (client && session) {
-        try {
-          await repo.upsertPrefs(client, viewer.id, patch);
-        } catch {
-          /* non-fatal */
-        }
-      }
-    },
-    [client, session, viewer.id],
-  );
-
-  const enableAlerts = useCallback(async () => {
-    await updatePrefs({ alertsEnabled: true });
-    // Register this device for push and store its token (no-op if push isn't
-    // configured or the user declines the permission prompt).
-    try {
-      const token = await registerForPush();
-      if (token) await updatePrefs({ pushToken: token });
-    } catch {
-      /* non-fatal */
-    }
-  }, [updatePrefs]);
+      try{
+        if(client && session)await repo.upsertPrefs(client,viewer.id,patch);
+        setPrefs(p=>({...p,...patch}));setPushError('');
+      }catch{setPushError('Preferences could not be saved. Please retry.')}
+    },[client,session,viewer.id]);
+ const enableAlerts=useCallback(async()=>{
+    const token=await registerForPush().catch(()=>null);
+    if(!token){setPushError('Push is unavailable. Check device permissions or browse Community for updates.');return}
+    await updatePrefs({alertsEnabled:true,pushToken:token});
+ },[updatePrefs]);
 
   const addArea = useCallback(
     async (area: Omit<AlertArea, 'id' | 'userId' | 'createdAt'>) => {
@@ -791,7 +742,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       signedIn,
       isAdmin: viewer.isAdmin === true,
       onboarded,
-      reports,
+      reports,feedError,moreReports,refreshFeed,pushError,
       areas,
       prefs,
       viewerLocation,
@@ -832,7 +783,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       viewer,
       signedIn,
       onboarded,
-      reports,
+      reports,feedError,moreReports,refreshFeed,pushError,
       areas,
       prefs,
       viewerLocation,

@@ -21,7 +21,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       reducedMotion: process.env.DARK ? 'reduce' : 'no-preference',
     });
     p.setDefaultTimeout(8000);
-    p.on('pageerror', (e) => console.log(e.message.slice(0, 100)));
+    p.on('pageerror', (e) => { throw e; });
     const email = 'user' + i + '@example.invalid',
       user = {
         id: ids[i],
@@ -450,9 +450,17 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       last_seen_lat: -34.08, last_seen_lng: 18.45, location_label: 'Example area',
       created_at: new Date().toISOString(), last_seen_at: new Date().toISOString(),
     };
-    await page.route('https://pilot.invalid/rest/v1/pet_reports**', (r) =>
+    await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
       r.fulfill({ json: [sample], headers: { 'access-control-allow-origin': '*' } }),
     );
+    const guest=await actor(2,360);
+    await guest.route('https://pilot.invalid/rest/v1/rpc/community_reports**',r=>r.fulfill({json:[{id:sample.id,kind:'missing',species:'dog'}],headers:{'access-control-allow-origin':'*'}}));
+    await guest.goto(root+'/pets/'+sample.id);
+    await guest.getByText(/Missing · /).first().waitFor();
+    await guest.getByText(/Sign in to view details/).click();
+    await guest.waitForURL('**/welcome**');
+    assert.equal(new URL(guest.url()).searchParams.get('next'),'/pets/'+sample.id);
+    await guest.close();
     let offline = true;
     await page.route('https://tile.openstreetmap.org/**', (r) =>
       offline ? r.abort() : r.fulfill({
@@ -476,6 +484,10 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.locator('.leaflet-tile-loaded').first().waitFor();
     await page.locator('.leaflet-container').click();
     await page.locator('.beacon-pin').first().waitFor();
+    await page.context().clearPermissions();
+    await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail()}}));
+    await click('Use my location');
+    await page.getByText(/Location unavailable/).first().waitFor();
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(

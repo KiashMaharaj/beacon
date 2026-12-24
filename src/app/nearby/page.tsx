@@ -46,7 +46,7 @@ function matchesQuery(r: PetReport, q: string): boolean {
 }
 
 function NearbyContent() {
-  const { reports, withDistance } = useBeacon();
+  const { feedError,refreshFeed,moreReports,reports, withDistance } = useBeacon();
   useViewerLocation();
 
   const [species, setSpecies] = useState<SpeciesTab>('all');
@@ -136,6 +136,8 @@ function NearbyContent() {
           ))}
         </div>
       )}
+    {feedError&&<p role="alert">Reports could not refresh. The list may be incomplete.</p>}
+    {(moreReports||feedError)&&<button className="min-h-11 underline" onClick={()=>refreshFeed(!feedError)}>{feedError?'Retry reports':'Load more reports'}</button>}
     </AppShell>
   );
 }

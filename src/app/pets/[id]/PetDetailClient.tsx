@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import {getBrowserClient} from '@/lib/supabase/client';
+import {loginPath} from '@/lib/destinations';
+import {useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -65,7 +67,18 @@ function PetDetailContent() {
   const [flagging, setFlagging] = useState(false);
   const [flagDone, setFlagDone] = useState(false);
 
-  const base = getReport(params.id);
+ const [contact,setContact]=useState<{id:string;pref:string;value:string}|null>(null);
+ const base=getReport(params.id);
+ const {refreshFeed:reload,isLive:live}=useBeacon();
+ const missing=!base;
+ useEffect(()=>{if(live&&missing)void reload()},[live,missing,reload,params.id]);
+ async function openContact(){
+ const client=getBrowserClient();
+ if(client){const {data}=await client.rpc('report_contact',{target:params.id});setContact(data?{...data,id:params.id}:null)}
+ setShowContact(true);
+ }
+ const pref=contact?.id===params.id?contact.pref:base?.contactPref;
+ const value=contact?.id===params.id?contact.value:base?.contactValue;
   const report = useMemo(() => (base ? withDistance([base])[0] : undefined), [base, withDistance]);
 
   if (!report) {
@@ -236,7 +249,7 @@ function PetDetailContent() {
           </p>
         </div>
         {!isOwner && (
-          <Button size="sm" variant="outline" onClick={() => setShowContact(true)}>
+          <Button size="sm" variant="outline" onClick={openContact}>
             Contact
           </Button>
         )}
@@ -358,7 +371,7 @@ function PetDetailContent() {
               <HeartIcon className="h-5 w-5" /> Mark found
             </Button>
           ) : (
-            <Button size="lg" onClick={() => setShowContact(true)}>
+            <Button size="lg" onClick={openContact}>
               Contact
             </Button>
           )}
@@ -490,23 +503,23 @@ function PetDetailContent() {
             <div>
               <p className="font-bold text-ink dark:text-cream-50">{report.reporter?.name}</p>
               <p className="text-xs text-ink-muted dark:text-stone-400">
-                {report.contactPref === 'phone'
+                {pref === 'phone'
                   ? 'Prefers a phone call or text'
-                  : report.contactPref === 'email'
+                  : pref === 'email'
                     ? 'Prefers email'
                     : 'Prefers to be reached through sightings'}
               </p>
             </div>
           </div>
 
-          {report.contactPref === 'phone' && report.contactValue ? (
-            <a href={`tel:${report.contactValue.replace(/\s+/g, '')}`} className="block">
+          {pref === 'phone' && value ? (
+            <a href={`tel:${value.replace(/\s+/g, '')}`} className="block">
               <Button fullWidth size="lg">
-                <PhoneIcon className="h-5 w-5" /> Call {report.contactValue}
+                <PhoneIcon className="h-5 w-5" /> Call {value}
               </Button>
             </a>
-          ) : report.contactPref === 'email' && report.contactValue ? (
-            <a href={`mailto:${report.contactValue}`} className="block">
+          ) : pref === 'email' && value ? (
+            <a href={`mailto:${value}`} className="block">
               <Button fullWidth size="lg">
                 Email {report.reporter?.name ?? 'the owner'}
               </Button>
@@ -584,7 +597,20 @@ function PetDetailContent() {
   );
 }
 
+function Guest(){
+ const {id}=useParams<{id:string}>();
+ const [message,setMessage]=useState('Checking report…');
+ useEffect(()=>{let active=true;const client=getBrowserClient();
+ if(client)void client.rpc('community_reports',{target:id}).then(({data,error})=>{
+ const r=data?.[0];if(active)setMessage(error?'Report unavailable. Try again later.':r?(r.kind==='found'?'Found':'Missing')+' · '+speciesLabel(r.species):'This report is no longer available.')});
+ return ()=>{active=false}
+ },[id]);
+ return <main className="mx-auto max-w-lg p-6"><h1 className="text-xl font-bold">Beacon · Community</h1><p role="status" className="my-6">{message}</p><Link className="underline" href={loginPath('/pets/'+id)}>Sign in to view details or report a sighting</Link></main>
+}
 export function PetDetailClient() {
+ const {ready,signedIn,isLive,feedError,refreshFeed}=useBeacon();
+ if(ready&&isLive&&!signedIn)return <Guest/>;
+ if(ready&&signedIn&&feedError)return <button className="p-6" onClick={()=>refreshFeed()}>Retry loading report</button>;
   return (
     <Guard>
       <PetDetailContent />

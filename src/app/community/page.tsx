@@ -45,7 +45,7 @@ const tips = [
   ],
 ] as const;
 function HomeContent() {
-  const { reports, withDistance, prefs } = useBeacon();
+  const { feedError,refreshFeed,moreReports,reports, withDistance, prefs } = useBeacon();
   useViewerLocation();
   const [tab, select] = useState('Lost & found');
 
@@ -197,6 +197,8 @@ function HomeContent() {
           ))}
         </section>
       )}
+    {feedError&&<p role="alert">Reports could not refresh. The list may be incomplete.</p>}
+    {(moreReports||feedError)&&<button className="min-h-11 underline" onClick={()=>refreshFeed(!feedError)}>{feedError?'Retry reports':'Load more reports'}</button>}
     </AppShell>
   );
 }

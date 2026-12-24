@@ -1,10 +1,5 @@
 // Beacon - Supabase data access for live mode.
 //
-// Every function here assumes a configured, authenticated client. RLS lets any
-// visitor read reports/sightings/profiles (that's the point of a community
-// board) while restricting writes to the owning user. The store calls these and
-// falls back to the in-memory demo store when Supabase is not configured.
-
 import type { Database } from '@/lib/database.types';
 import { mapArea, mapReport } from '@/lib/mappers';
 import type { AlertArea, NotificationPrefs, PetReport, Sighting } from '@/lib/types';
@@ -16,26 +11,14 @@ import type { getBrowserClient } from '@/lib/supabase/client';
 type Client = NonNullable<ReturnType<typeof getBrowserClient>>;
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
-/** Load the full community feed (all reports, their reporters and sightings). */
-export async function fetchReports(client: Client): Promise<PetReport[]> {
-  const [{ data: reports }, { data: sightings }, { data: profiles }] = await Promise.all([
-    client.from('pet_reports').select('*').order('created_at', { ascending: false }),
-    client.from('sightings').select('*').order('seen_at', { ascending: false }),
-    client.from('profiles').select('*'),
-  ]);
-  if (!reports) return [];
-
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
-  const sightingsByReport = new Map<string, typeof sightings>();
-  for (const s of sightings ?? []) {
-    const list = sightingsByReport.get(s.report_id) ?? [];
-    list.push(s);
-    sightingsByReport.set(s.report_id, list);
-  }
-
-  return reports.map((r) =>
-    mapReport(r, profileById.get(r.reporter_id) ?? null, sightingsByReport.get(r.id) ?? []),
-  );
+export async function fetchReports(client: Client, cursor?:PetReport, target?:string): Promise<PetReport[]> {
+ const {data, error}=await client.rpc('community_reports',target?{target}:cursor?{before_time:cursor.createdAt,before_id:cursor.id}:{});
+ if(error || !data) throw Error('Reports unavailable');
+ if(!data.length)return [];
+ const result=await client.from('sightings').select('id,report_id,seen_at,lat,lng,location_label,photo_url,notes,created_at').in('report_id',data.map(r=>r.id)).order('seen_at',{ascending:false}).limit(250);
+ if(result.error)throw Error('Sightings unavailable');
+ return data.map(r=>mapReport({...r,photo_url:r.has_photo?'/api/report-photo/'+r.id:null},null,
+ (result.data??[]).filter(s=>s.report_id===r.id).map(s=>({...s,reporter_id:null,photo_url:s.photo_url?'/api/report-photo/'+s.id+'?sighting=1':null}))));
 }
 
 export async function fetchAreas(client: Client, userId: string): Promise<AlertArea[]> {
@@ -104,7 +87,7 @@ async function resolvePhoto(
 ): Promise<string | null> {
   if (!photoUrl) return null;
   if (photoUrl.startsWith('data:')) return uploadPhoto(client, userId, photoUrl);
-  return photoUrl;
+  throw Error('Choose a new photo from this device.');
 }
 
 export async function insertReport(
@@ -140,7 +123,7 @@ export async function insertReport(
     .select('*')
     .single();
   if (error || !data) throw error ?? new Error('Could not create report');
-  return mapReport(data, reporter, []);
+  return mapReport({...data,photo_url:data.photo_url?'/api/report-photo/'+data.id:null}, reporter, []);
 }
 
 export async function insertSighting(
@@ -172,7 +155,7 @@ export async function insertSighting(
     location: data.lat != null && data.lng != null
       ? { lat: data.lat, lng: data.lng, label: data.location_label ?? undefined }
       : null,
-    photoUrl: data.photo_url,
+    photoUrl: data.photo_url ? '/api/report-photo/'+data.id+'?sighting=1' : null,
     notes: data.notes,
     createdAt: data.created_at,
   };
@@ -203,7 +186,7 @@ export async function updateReport(
     patch.last_seen_lng = input.location?.lng ?? null;
     patch.location_label = input.location?.label ?? null;
   }
-  if (input.photoUrl !== undefined) {
+  if (input.photoUrl !== undefined && !input.photoUrl?.startsWith('/api/report-photo/')) {
     patch.photo_url = await resolvePhoto(client, userId, input.photoUrl);
   }
 
@@ -214,7 +197,7 @@ export async function updateReport(
     .select('*')
     .single();
   if (error || !data) throw error ?? new Error('Could not update report');
-  return mapReport(data, null, []);
+  return mapReport({...data,photo_url:data.photo_url?"/api/report-photo/"+data.id:null}, null, []);
 }
 
 export async function setReportStatus(
@@ -344,12 +327,13 @@ export async function insertMatch(
   missingReportId: string,
   score: number,
 ): Promise<void> {
-  await client
+  const {error}=await client
     .from('matches')
     .upsert(
       { found_report_id: foundReportId, missing_report_id: missingReportId, score },
       { onConflict: 'found_report_id,missing_report_id', ignoreDuplicates: true },
     );
+  if(error) throw error;
 }
 
 export type AdminUser = {
