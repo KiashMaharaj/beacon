@@ -31,7 +31,7 @@ export function ShareButton({ report, className }: { report: PetReport; classNam
         className,
       )}
     >
-      {copied ? <CheckIcon className="h-4 w-4" /> : <ShareIcon className="h-4 w-4" />}
+      {copied ? <CheckIcon className="h-5 w-5" /> : <ShareIcon className="h-5 w-5" />}
     </button>
   );
 }

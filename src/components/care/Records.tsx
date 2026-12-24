@@ -85,7 +85,7 @@ export function Records({ pet, save }: { pet: Pet; save: (pet: Pet, message: str
         <label className="block">
           Photo
           <input
-            className="mt-2 block w-full"
+            className="mt-2 block min-h-11 w-full file:mr-2 file:min-h-11 file:rounded-full file:border-0 file:bg-harbor-100 file:px-4 file:font-bold file:text-harbor-900"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             disabled={reading}
