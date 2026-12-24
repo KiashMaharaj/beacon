@@ -33,6 +33,11 @@ export const labels = {
   chip: 'Microchip',
 };
 export const packetSchema = z.object({
+  purpose: z.enum(['Clinic', 'Grooming', 'Boarding', 'Insurance']).optional(),
+  answers: z
+    .array(z.object({ item: z.string().max(900), answer: z.string().max(350) }))
+    .max(8)
+    .optional(),
   pet: z.string().min(1).max(80),
   details: z.array(z.string().max(360)).max(12),
   dates: z.array(z.string().max(180)).max(40),

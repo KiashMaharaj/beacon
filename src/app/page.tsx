@@ -119,7 +119,7 @@ export default function LandingPage() {
               </span>
             </h1>
             <p>
-              Keep each pet’s ID, vet visits and treatment dates together. See what’s due and share a care summary with your sitter.
+              Keep care dates and documents together. Turn them into a PDF for your next vet visit, boarding stay or insurance claim.
             </p>
             <div className={styles.ctas}>
               <Link href={care} className={styles.primary}>
@@ -233,7 +233,7 @@ export default function LandingPage() {
               </li>
               <li>
                 <CheckIcon aria-hidden />
-                Choose the dates a sitter needs and share a summary.
+                Send selected records in one PDF, even if your provider doesn’t use Beacon.
               </li>
             </ul>
             <Link href={care} className={styles.inline}>

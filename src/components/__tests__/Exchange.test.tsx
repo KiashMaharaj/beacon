@@ -51,20 +51,38 @@ it('requires consent again after changes and resets all selections when changing
   const db = mockClient(initial);
   render(<Exchange />);
   fireEvent.click(await screen.findByText(/Sample/));
-  const share = await screen.findByText('Share selected records');
-  expect(share).toBeDisabled();
+  window.confirm = jest.fn(() => true);
+  fireEvent.click(await screen.findByLabelText(/Allergies/));
+  const review = () => fireEvent.click(screen.getByText(/Review pack/));
+  const share = () => screen.getByText('Share selected records');
+  review();
+  expect(share()).toBeDisabled();
   fireEvent.click(screen.getByLabelText(/I verified/));
-  expect(share).toBeEnabled();
+  expect(share()).toBeEnabled();
+  fireEvent.click(screen.getByText('Edit pack'));
   fireEvent.click(screen.getByLabelText(/Allergies/));
-  expect(share).toBeDisabled();
+  review();
+  expect(share()).toBeDisabled();
+  fireEvent.click(screen.getByText('Edit pack'));
+  fireEvent.click(screen.getByLabelText(/Allergies/));
   fireEvent.change(screen.getByLabelText(/^Pet/), { target: { value: '2' } });
+  review();
+  expect(share()).toBeDisabled();
   expect(screen.queryByText(/Grass/)).toBeNull();
   fireEvent.click(screen.getByLabelText(/I verified/));
-  fireEvent.click(share);
+  fireEvent.click(share());
   await screen.findByText(/Selected records shared/);
   expect(db.update).toHaveBeenCalledWith({
     stage: 'Submitted',
-    packet: { pet: 'Luna · cat', details: [], dates: [], photos: [], note: '' },
+    packet: {
+      purpose: 'Grooming',
+      answers: [],
+      pet: 'Luna · cat',
+      details: [],
+      dates: [],
+      photos: [],
+      note: '',
+    },
   });
 });
 it('requires feedback for incomplete records and saves only the review', async () => {

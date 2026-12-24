@@ -18,7 +18,7 @@ import {
 import { getBrowserClient } from '@/lib/supabase/client';
 import { useBeacon } from '@/lib/store';
 import { day, readBook, type Book } from '@/lib/care';
-import { schedule, maps } from '@/lib/dashboard';
+import { schedule } from '@/lib/dashboard';
 
 const link = 'touch-link text-sm font-bold text-harbor-700 dark:text-harbor-300';
 const heading = 'text-xl font-extrabold tracking-tight';
@@ -313,16 +313,16 @@ function Dashboard({ owner }: { owner: string }) {
                       key={action}
                       href={
                         action === 'vet'
-                          ? maps('Vets')
+                          ? '/discover?category=Vets'
                           : '/care?pet=' + current.id + '&action=' + action
                       }
-                      target={action === 'vet' ? '_blank' : undefined}
+
                       rel="noreferrer"
                       className="flex min-h-14 items-center gap-2 rounded-2xl bg-harbor-100/70 px-3 py-2 text-sm font-bold text-harbor-900 hover:bg-harbor-100 dark:bg-harbor-900 dark:text-white"
                     >
                       <Icon className="h-6 w-6 shrink-0" aria-hidden />
                       {title}
-                      {action === 'vet' ? ' ↗' : ''}
+
                     </Link>
                   ))}
                 </div>
@@ -383,12 +383,12 @@ function Dashboard({ owner }: { owner: string }) {
               <ChevronRightIcon />
             </Link>
             <Link
-              href="/requests"
+              href="/requests?create=1"
               className="flex min-h-12 items-center justify-between gap-2 rounded-3xl bg-harbor-100 p-5 text-harbor-900"
             >
               <div>
-                <strong className={heading}>Share records</strong>
-                <p className="mt-1 text-sm">Prepare a visit, boarding or insurance pack</p>
+                <strong className={heading}>Create a record pack</strong>
+                <p className="mt-1 text-sm">Combine dates and photos into one PDF for your vet, groomer or insurer.</p>
               </div>
               <ChevronRightIcon />
             </Link>

@@ -99,6 +99,7 @@ function NewRequest({ create, busy }: { create: (draft: Draft) => void; busy: bo
 function Inbox({ business, owner }: { business: boolean; owner: string }) {
   const [rows, setRows] = useState<Summary[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [purpose, setPurpose] = useState<Service>();
   const [pet, setPet] = useState('');
   const [active, setActive] = useState<RequestRow>();
   const [mode, setMode] = useState<'list' | 'new' | 'detail'>('list');
@@ -118,6 +119,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
         const book = await readBook(owner);
         if (n !== seq.current) return;
         setPets(book.pets);
+        setLoaded(true);
       }
       if (client) {
         const query = client
@@ -139,8 +141,10 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
   }, [business, owner, client]);
   useEffect(() => {
     const target = new URLSearchParams(location.search).get('pet');
-    if (!business && target) {
-      setPet(target);
+    if (!business && (target || new URLSearchParams(location.search).has('create'))) {
+      const selected = new URLSearchParams(location.search).get('purpose');
+      setPurpose((Object.keys(templates) as Service[]).find((key) => key === selected));
+      setPet(target ?? '');
       setMode('new');
     }
     void load();
@@ -294,12 +298,12 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               {business ? 'Beacon for business · Free pilot' : 'Private sharing'}
             </p>
             <h2 className="text-3xl font-extrabold tracking-tight">
-              {business ? 'Records before arrival' : 'One pet, one record pack'}
+              {business ? 'Records before arrival' : 'From vet notes to one PDF'}
             </h2>
             <p>
               {business
                 ? 'Ask for the documents you need, review them together and flag what’s missing.'
-                : 'Choose what a clinic, groomer, boarding facility or insurer sees. You can also prepare a PDF without a request.'}
+                : 'Pick a visit or claim. Reuse your pet’s details, add photos and check for gaps before sharing. Your recipient doesn’t need Beacon.'}
             </p>
             <Button
               variant="secondary"
@@ -308,10 +312,11 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                 setMode('new');
                 setMessage('');
                 setError('');
+                setPurpose(undefined);
                 setPet('');
               }}
             >
-              {business ? 'New request' : 'Prepare a PDF'}
+              {business ? 'New request' : 'Create a record pack →'}
             </Button>
           </section>
           {!client && <p>Demo mode · Sign in on the live site to exchange records.</p>}
@@ -406,7 +411,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
         </>
       )}
       {mode === 'new' && (
-        <Card className="p-5">
+        <div className={business ? 'rounded-3xl bg-white p-5 shadow-card dark:bg-stone-900' : ''}>
           {business ? (
             <NewRequest
               busy={busy}
@@ -418,11 +423,11 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               }
             />
           ) : loaded ? (
-            <Composer pets={pets} initial={pet} busy={busy} />
+            <Composer pets={pets} initial={pet} initialService={purpose} busy={busy} />
           ) : (
             <p>Loading profiles…</p>
           )}
-        </Card>
+        </div>
       )}
       {mode === 'detail' && active && (
         <>
@@ -470,7 +475,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           {!expiry(active) &&
             !business &&
             ['Requested', 'Needs information'].includes(active.stage) && (
-              <Card className="space-y-4 p-4">
+              <div className="space-y-4">
                 {active.stage === 'Needs information' && (
                   <p>Choose all items again. A new submission replaces the previous copy.</p>
                 )}
@@ -480,7 +485,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                   request={active}
                   send={(packet) => change({ stage: 'Submitted', packet })}
                 />
-              </Card>
+              </div>
             )}
           {business && active.stage === 'Submitted' && (
             <Card className="space-y-3 p-4">

@@ -908,7 +908,7 @@ function Care({ owner }: { owner: string }) {
                     className="flex w-full justify-between rounded-2xl bg-harbor-100 p-4 font-bold text-harbor-900"
                     href={'/requests?pet=' + pet.id}
                   >
-                    Prepare records for a provider →
+                    Create a PDF for {pet.name} →
                   </Link>
                 )}
                 {section === 'Overview' && (

@@ -1,0 +1,17 @@
+Beacon South Africa directory, December 2026
+Map data © OpenStreetMap contributors. Extract via Geofabrik.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/africa/south-africa.html
+
+The adapted databases are available under the Open Database Licence (ODbL) 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Download the full machine-readable databases at
+https://www.usebeacon.co.za/places.json
+https://www.usebeacon.co.za/areas.json
+
+places.json rows contain OSM node/way ID, name, latitude, longitude, category,
+address or nearby locality, phone, listed hours, dog tag.
+areas.json rows contain name, latitude, longitude, nearby town.
+Named public listings selected by pet, animal service, dog access and park tags.
+Way coordinates are approximate vertex averages. Some entries may be outdated.
+Panorama Veterinary Clinic contact details from https://panoramavet.co.za/
