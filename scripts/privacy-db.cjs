@@ -51,7 +51,13 @@ if (require.main === module)
     await exec(`update profiles set is_admin=true where id='${ids[3]}'`);
     for (const i of ['anon', 0, 1, 2, 3, 4]) {
       await role(i);
-      for (const fn of ['nearby_push_targets', 'report_owner_targets', 'claim_delivery'])
+      for (const fn of [
+        'nearby_push_targets',
+        'report_owner_targets',
+        'claim_delivery',
+        'retired_photos',
+        'finish_retired_photo',
+      ])
         assert.equal(
           await val(
             "select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",
@@ -62,7 +68,13 @@ if (require.main === module)
       await assert.rejects(exec('update profiles set is_admin=true'));
     }
     await role('service_role');
-    for (const fn of ['nearby_push_targets', 'report_owner_targets', 'claim_delivery'])
+    for (const fn of [
+      'nearby_push_targets',
+      'report_owner_targets',
+      'claim_delivery',
+      'retired_photos',
+      'finish_retired_photo',
+    ])
       assert.equal(
         await val(
           "select has_function_privilege(current_user,oid,'execute') from pg_proc where proname=$1",
@@ -128,6 +140,13 @@ if (require.main === module)
     await exec('update pet_reports set contact_consent=true');
     await role(1);
     assert.equal((await val('select report_contact($1)', [rid])).value, '0123456789');
+    for (let i = 0; i < 10; i++) await val('select report_contact($1)', [rid]);
+    await assert.rejects(val('select report_contact($1)', [rid]), /contact_limit/);
+    await role(4);
+    await assert.rejects(val('select report_contact($1)', [rid]), /confirmation_required/);
+    await exec("reset role;update beacon_pilot.contact_windows set since=now()-interval '2 hours'");
+    await role(1);
+    assert.equal((await val('select report_contact($1)', [rid])).pref, 'phone');
     await role(0);
     await exec("update pet_reports set status='reunited'");
     await role(1);
@@ -175,6 +194,34 @@ if (require.main === module)
     for (const [i, row] of reports.rows.slice(0, 6).entries())
       assert.equal(Boolean(await val("select claim_delivery('pet_reports',$1)", [row.id])), i < 5);
     console.log('PASS storage isolation, pagination, matching writes and notification throttle');
+    await role(0);
+    const key = ids[0] + '/' + rid + '.jpg';
+    const photoUrl = 'https://pilot.invalid/storage/v1/object/public/pet-photos/' + key;
+    const create = () =>
+      val(
+        "insert into pet_reports(reporter_id,kind,species,photo_url) values(auth.uid(),'found','dog',$1) returning id",
+        [photoUrl],
+      );
+    const a = await create(),
+      b = await create();
+    await db.query('delete from pet_reports where id=$1', [a]);
+    await role('service_role');
+    assert.equal(await val('select count(*) from retired_photos()'), 0);
+    await exec(
+      "reset role;update beacon_pilot.retired_images set eligible_at=now()-interval '1 hour'",
+    );
+    await role('service_role');
+    assert.equal(await val('select count(*) from retired_photos()'), 0);
+    await role(0);
+    await db.query('delete from pet_reports where id=$1', [b]);
+    await assert.rejects(create(), /fresh photo/);
+    await role('service_role');
+    assert.equal(await val('select * from retired_photos()'), key);
+    await val('select finish_retired_photo($1)', [key]);
+    assert.equal(await val('select count(*) from retired_photos()'), 0);
+    console.log(
+      'PASS confirmation, contact limits, expiry, delayed photo removal and reference protection',
+    );
     console.log('PASS community privacy, sharing, contact consent, sightings, reunion, realtime');
     console.log('PASS full migration chain, role gates, delivery replay');
     await db.close();

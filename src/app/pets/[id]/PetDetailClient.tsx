@@ -67,6 +67,8 @@ function PetDetailContent() {
   const [flagging, setFlagging] = useState(false);
   const [flagDone, setFlagDone] = useState(false);
 
+  const [contactError, setContactError] = useState('');
+  const [lookingUp, setLookingUp] = useState(false);
   const [contact, setContact] = useState<{ id: string; pref: string; value: string } | null>(null);
   const base = getReport(params.id);
   const { refreshFeed: reload, isLive: live } = useBeacon();
@@ -75,15 +77,35 @@ function PetDetailContent() {
     if (live && missing) void reload();
   }, [live, missing, reload, params.id]);
   async function openContact() {
+    if (lookingUp) return;
     const client = getBrowserClient();
-    if (client) {
-      const { data } = await client.rpc('report_contact', { target: params.id });
-      setContact(data ? { ...data, id: params.id } : null);
+    if (!client) {
+      setShowContact(true);
+      return;
     }
-    setShowContact(true);
+    setLookingUp(true);
+    setContact(null);
+    setContactError('');
+    try {
+      const { data, error } = await client.rpc('report_contact', { target: params.id });
+      if (error) {
+        setContactError(
+          error.message.includes('contact_limit')
+            ? 'Contact lookup limit reached. Try again in an hour or report a sighting now.'
+            : error.message.includes('confirmation_required')
+              ? 'Confirm your account email before viewing shared contact details.'
+              : 'Contact details could not load. Please try again.',
+        );
+      } else if (data) setContact({ ...data, id: params.id });
+    } catch {
+      setContactError('Contact details could not load. Please try again.');
+    } finally {
+      setLookingUp(false);
+      setShowContact(true);
+    }
   }
-  const pref = contact?.id === params.id ? contact.pref : base?.contactPref;
-  const value = contact?.id === params.id ? contact.value : base?.contactValue;
+  const pref = live ? (contact?.id === params.id ? contact.pref : null) : base?.contactPref;
+  const value = live ? (contact?.id === params.id ? contact.value : null) : base?.contactValue;
   const report = useMemo(() => (base ? withDistance([base])[0] : undefined), [base, withDistance]);
 
   if (!report) {
@@ -272,7 +294,7 @@ function PetDetailContent() {
           </p>
         </div>
         {!isOwner && (
-          <Button size="sm" variant="outline" onClick={openContact}>
+          <Button size="sm" variant="outline" loading={lookingUp} onClick={openContact}>
             Contact
           </Button>
         )}
@@ -395,7 +417,7 @@ function PetDetailContent() {
               <HeartIcon className="h-5 w-5" /> Mark found
             </Button>
           ) : (
-            <Button size="lg" onClick={openContact}>
+            <Button size="lg" loading={lookingUp} onClick={openContact}>
               Contact
             </Button>
           )}
@@ -518,7 +540,10 @@ function PetDetailContent() {
       {/* Contact modal */}
       <Modal
         open={showContact}
-        onClose={() => setShowContact(false)}
+        onClose={() => {
+          setShowContact(false);
+          setContact(null);
+        }}
         title={`Reach ${report.reporter?.name ?? 'the owner'}`}
       >
         <div className="space-y-4">
@@ -531,7 +556,7 @@ function PetDetailContent() {
                   ? 'Prefers a phone call or text'
                   : pref === 'email'
                     ? 'Prefers email'
-                    : 'Prefers to be reached through sightings'}
+                    : 'Report a sighting through Beacon'}
               </p>
             </div>
           </div>
@@ -551,8 +576,8 @@ function PetDetailContent() {
           ) : (
             <>
               <p className="text-sm text-ink-soft dark:text-stone-300">
-                No contact details are available. A sighting lets the person who posted this report
-                review your update in Beacon.
+                {contactError ||
+                  'No contact details are available. The person who posted this report can review your sighting in Beacon.'}
               </p>
               <Link href={`/pets/${report.id}/sighting`} onClick={() => setShowContact(false)}>
                 <Button fullWidth size="lg">

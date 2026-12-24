@@ -58,6 +58,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
+          'report_contact',
           'community_reports',
           'sightings',
           'pet_reports',
@@ -74,6 +75,10 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'report_contact') {
+            const { rows } = await db.query('select report_contact($1) as value', [body.target]);
+            return reply(rows[0].value);
+          }
           if (table === 'community_reports') {
             const { rows } = await db.query('select * from community_reports($1,$2,$3)', [
               body.target ?? null,
@@ -507,6 +512,19 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await guest.waitForURL('**/pets/' + sample.id);
     await guest.getByText('Last seen here').waitFor();
     assert.doesNotMatch(await guest.locator('body').innerText(), /Private location/);
+    await guest.getByRole('button', { name: 'Contact', exact: true }).first().click();
+    await guest.getByText(/No contact details are available/).waitFor();
+    await guest.keyboard.press('Escape');
+    await guest.route('https://pilot.invalid/rest/v1/rpc/report_contact**', (r) =>
+      r.fulfill({
+        status: 400,
+        json: { message: 'contact_limit' },
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await guest.getByRole('button', { name: 'Contact', exact: true }).first().click();
+    await guest.getByText(/Contact lookup limit reached/).waitFor();
+    await guest.keyboard.press('Escape');
     await guest.getByText('I saw this pet', { exact: true }).first().click();
     await guest.fill('#notes', 'Fictional sighting');
     await guest.getByText('Send sighting', { exact: true }).click();

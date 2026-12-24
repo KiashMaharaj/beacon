@@ -1,3 +1,5 @@
+import {verifyProduction} from './scripts/verify-production.mjs';
+verifyProduction(process.env);
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
