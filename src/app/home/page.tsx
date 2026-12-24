@@ -1,4 +1,6 @@
 'use client';
+import { RewardsLink } from '@/components/care/RewardsLink';
+import { Pending } from '@/components/care/Followup';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
@@ -86,6 +88,14 @@ function Dashboard({ owner }: { owner: string }) {
   const current = pets.find((p) => p.id === selected) ?? pets[0];
   const today = day();
   const { due, upcoming } = schedule(current ? [current] : [], today);
+  const visit = current?.events
+    .filter(
+      (t) =>
+        t.done &&
+        t.done <= today &&
+        /\b(vet|clinic|checkup|check-up|consultation|grooming|boarding visit)\b/i.test(t.title),
+    )
+    .sort((a, b) => b.done!.localeCompare(a.done!))[0];
   const latest = current?.events
     .filter((t) => t.done)
     .sort((a, b) => b.done!.localeCompare(a.done!))[0];
@@ -111,6 +121,16 @@ function Dashboard({ owner }: { owner: string }) {
         </span>
         <div className="min-w-0 flex-1 break-words">
           <strong>{task.title}</strong>
+          {task.provider && (
+            <span className="block text-sm break-words">
+              {task.provider.name}
+              {task.origin === 'provider'
+                ? ' · Accepted suggestion'
+                : task.origin === 'scan'
+                  ? ' · Approved scan'
+                  : ' · Added by you'}
+            </span>
+          )}
           <div className="text-sm text-ink-muted dark:text-stone-300">
             {pet.name}
             {task.date < today ? ' · Overdue' : task.date === today ? ' · Today' : ''}
@@ -123,8 +143,9 @@ function Dashboard({ owner }: { owner: string }) {
     );
   }
   return (
-    <AppShell title="Beacon" wide>
+    <AppShell title="Beacon" wide action={<RewardsLink key={'rewards' + owner} />}>
       <div className="mx-auto max-w-4xl space-y-5 py-2">
+        <Pending key={owner} />
         {error ? (
           <p role="alert">
             Could not load pets.{' '}
@@ -191,12 +212,17 @@ function Dashboard({ owner }: { owner: string }) {
               <dl className="grid w-full grid-cols-3 gap-2 text-sm sm:w-auto sm:gap-6">
                 {[
                   ['Birthday', facts.birthday],
-                  ['Last vet visit', facts.visit || 'Not logged'],
+                  [
+                    'Last visit',
+                    visit
+                      ? [visit.done, visit.provider?.name].filter(Boolean).join(' · ')
+                      : facts.visit || 'Not logged',
+                  ],
                   ['Documents', String(current.documents?.length || 0)],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <dt className="text-xs opacity-75">{k}</dt>
-                    <dd className="mt-1 font-bold">{v}</dd>
+                    <dd className="mt-1 font-bold break-words">{v}</dd>
                   </div>
                 ))}
               </dl>
@@ -286,7 +312,7 @@ function Dashboard({ owner }: { owner: string }) {
                         <>
                           {last && (
                             <p>
-                              Last recorded · {last.title} on {last.done}
+                              Last recorded · {last.title} {last.provider?.name} on {last.done}
                             </p>
                           )}
                           {next ? (
@@ -294,7 +320,8 @@ function Dashboard({ owner }: { owner: string }) {
                               className={link + ' block'}
                               href={'/care?pet=' + current.id + '#entry-' + next.id}
                             >
-                              {next.date < today ? 'Overdue' : 'Next'} · {next.title} on {next.date}
+                              {next.date < today ? 'Overdue' : 'Next'} · {next.title}{' '}
+                              {next.provider?.name} on {next.date}
                               {next.time ? ' at ' + next.time : ''} →
                             </Link>
                           ) : (
@@ -322,7 +349,7 @@ function Dashboard({ owner }: { owner: string }) {
                   current ? '/care?pet=' + current.id + '#history' : '/care',
                   'Health & milestones',
                   latest
-                    ? latest.title + ' · ' + latest.done
+                    ? [latest.title, latest.done, latest.provider?.name].filter(Boolean).join(' · ')
                     : 'Visits, treatments and family memories',
                   ClockIcon,
                 ],

@@ -32,8 +32,9 @@ const icons = {
 };
 const muted = 'text-sm text-ink-soft dark:text-stone-300';
 const action =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-harbor-100 px-4 text-sm font-bold text-harbor-900 hover:bg-harbor-200';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-harbor-100 px-3 text-sm font-bold text-harbor-900 hover:bg-harbor-200';
 function Place({
+  connected,
   member,
   verified,
   place,
@@ -41,6 +42,7 @@ function Place({
   saved,
   toggle,
 }: {
+  connected: boolean;
   member?: boolean;
   verified: boolean;
   place: Venue;
@@ -61,14 +63,16 @@ function Place({
             ? 'Boarding'
             : '';
   return (
-    <Card className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
+    <Card className="flex min-w-0 flex-col gap-2 p-3">
       <div className="flex items-center gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-orange-100 text-orange-900">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-100 text-orange-900">
           <Icon />
         </span>
-        <div className="flex-1 text-sm">
-          <strong>{kind}</strong>
-          <p className={muted}>{formatDistance(km)}</p>
+        <div className="flex-1 min-w-0 break-words text-sm">
+          <h3 className="text-base font-bold leading-tight">{name}</h3>
+          <p className={muted}>
+            {kind} · {formatDistance(km)}
+          </p>
         </div>
         <button
           aria-label={'Save ' + name}
@@ -83,17 +87,17 @@ function Place({
         </button>
       </div>
       <div className="flex-1 break-words">
-        <h3 className="text-lg font-extrabold leading-tight">{name}</h3>
         {purpose && (
           <p className="mt-1 text-xs font-bold">
             {member !== undefined
               ? member
-                ? 'Beacon · Verified · Visit points'
-                : 'Beacon · Verified'
+                ? 'Verified Beacon · Visit points'
+                : 'Verified Beacon'
               : verified
                 ? 'Verified listing'
-                : 'Unclaimed listing · Confirm directly'}{' '}
-            · No automatic sharing
+                : connected
+                  ? 'Unclaimed listing'
+                  : 'Directory listing · Confirm directly'}
           </p>
         )}
         <p className={'mt-1 ' + muted}>{address}</p>
@@ -139,6 +143,14 @@ function Place({
         >
           Directions ↗
         </a>
+        {purpose && (
+          <Link
+            className="text-sm font-bold underline min-h-11 inline-flex items-center"
+            href={'/care?action=task&provider=' + encodeURIComponent(place[0])}
+          >
+            Add to pet timeline →
+          </Link>
+        )}
       </div>
       {purpose && (
         <Link
@@ -165,6 +177,7 @@ async function data<T>(file: string, signal: AbortSignal): Promise<T[]> {
   return rows;
 }
 function Directory({ owner }: { owner: string }) {
+  const [connected, setConnected] = useState(false);
   const [members, setMembers] = useState(new Map<string, boolean>());
   const [only, setOnly] = useState(false);
   const [verified, setVerified] = useState<string[]>([]);
@@ -173,10 +186,12 @@ function Directory({ owner }: { owner: string }) {
     void getBrowserClient()
       ?.rpc('care_network', { op: 'directory' })
       .then(({ data }) => {
-        if (live && Array.isArray(data))
+        if (live && Array.isArray(data)) {
+          setConnected(true);
           setMembers(
             new Map((data as { id: string; points: boolean }[]).map((x) => [x.id, x.points])),
           );
+        }
       });
     void getBrowserClient()
       ?.from('verified_places')
@@ -286,28 +301,26 @@ function Directory({ owner }: { owner: string }) {
   );
   const show = !!origin || filter === 'Saved';
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {origin && !changing && !error && !notice ? (
-        <section className="pet-passport flex flex-wrap items-center justify-between gap-2 rounded-3xl p-4 text-white">
+        <section className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
           <div>
-            <h2 className="text-xl font-extrabold">{origin.label}</h2>
-            <p className="text-sm text-harbor-100">Straight-line distances</p>
+            <h2 className="text-base font-bold">{origin.label}</h2>
+            <p className="text-xs opacity-80">Straight-line distances</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setChanging(true)}>
             Change area
           </Button>
         </section>
       ) : (
-        <section className="rounded-2xl border border-harbor-100 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
+        <section className="pb-2 border-b">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                {origin?.label || 'Explore nearby'}
-              </h2>
+              <h2 className="text-base font-bold">{origin?.label || 'Explore nearby'}</h2>
               <p className="mt-1 text-sm opacity-80">
                 {origin
                   ? 'Straight-line distances from this point'
-                  : 'Find a vet, a dog walk or a stop for coffee.'}
+                  : 'Distances calculated on this device.'}
               </p>
             </div>
             <Button variant="secondary" loading={finding} onClick={locate}>
@@ -315,7 +328,7 @@ function Directory({ owner }: { owner: string }) {
               Use my location
             </Button>
           </div>
-          <p className="mt-3 text-sm opacity-80">Beacon calculates distances on this device.</p>
+
           {notice && (
             <p role="status" className="mt-2 font-semibold">
               {notice}
@@ -323,7 +336,7 @@ function Directory({ owner }: { owner: string }) {
           )}
           <Input
             type="search"
-            className="mt-3 bg-white"
+            className="mt-3"
             aria-label="Suburb or town"
             placeholder="SA suburb or town"
             value={query}
@@ -379,13 +392,13 @@ function Directory({ owner }: { owner: string }) {
           )}
         </section>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Place categories">
+      <div className="flex overflow-x-auto gap-2 pb-1" role="group" aria-label="Place categories">
         {filters.map((f) => (
           <button
             key={f}
             aria-pressed={filter === f}
             className={
-              'min-h-11 rounded-2xl px-3 text-sm font-bold ' +
+              'min-h-11 shrink-0 rounded-full px-3 text-sm font-bold ' +
               (filter === f
                 ? 'bg-harbor-800 text-white dark:bg-harbor-200 dark:text-harbor-900'
                 : 'border border-stone-300 bg-white text-ink hover:bg-harbor-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200')
@@ -437,6 +450,7 @@ function Directory({ owner }: { owner: string }) {
             <input
               className="h-5 w-5"
               type="checkbox"
+              disabled={!connected}
               checked={only}
               onChange={(e) => {
                 setOnly(e.target.checked);
@@ -445,13 +459,18 @@ function Directory({ owner }: { owner: string }) {
             />
             Verified Beacon businesses only
           </label>
+          {!connected && (
+            <p className={muted}>
+              Provider links unavailable or loading. Confirm details directly.
+            </p>
+          )}
           {only && !list.length && (
             <p className={muted}>
               No linked Beacon businesses in these results. Turn off the filter for other listings.
             </p>
           )}
           <div aria-live="polite">
-            <h2 className="text-xl font-bold">
+            <h2 className="text-base font-bold">
               {filter === 'Picks' ? (term ? 'Search results' : 'Nearby picks') : filter} ·{' '}
               {list.length}
             </h2>
@@ -494,9 +513,10 @@ function Directory({ owner }: { owner: string }) {
               )}
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {list.slice(0, limit).map(({ place, km }) => (
                 <Place
+                  connected={connected}
                   member={members.get(place[0])}
                   verified={verified.includes(place[0])}
                   key={place[0]}

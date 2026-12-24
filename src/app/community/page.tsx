@@ -1,37 +1,53 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useBeacon } from '@/lib/store';
 import { useViewerLocation } from '@/lib/useViewerLocation';
 import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { PetCard } from '@/components/pets/PetCard';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/Feedback';
-import { PawPrint } from '@/components/illustrations/Pets';
+
 import { CelebrationBurst } from '@/components/illustrations/Scenery';
-import { BellIcon, ChevronRightIcon, PlusIcon, SparkleIcon, EyeIcon } from '@/components/ui/icons';
+import { ChevronRightIcon } from '@/components/ui/icons';
 
 const tips = [
-  {
-    title: 'Check quiet hiding spots',
-    body: 'Frightened cats often stay within a few houses, so check sheds, bushes and under cars at dusk.',
-  },
-  {
-    title: 'Share the beacon',
-    body: 'The more neighbours who see a missing pet, the faster they come home. Tap share on any pet.',
-  },
-  {
-    title: 'Leave familiar scents',
-    body: 'Place their bed or a worn t-shirt outside. Familiar smells help pets find their way back.',
-  },
-];
-
+  [
+    'How can I help with a sighting?',
+    'Open the missing report and add the time and direction of travel. Keep your distance, avoid chasing and leave private addresses out of public text.',
+    '/nearby',
+    'Browse reports',
+  ],
+  [
+    'How do I check a possible owner?',
+    'Ask for an older photo or an identifying detail you kept private. Arrange a handover in a safe public place and ask a clinic or shelter about checking a microchip.',
+    '/discover?category=Shelters',
+    'Find a shelter',
+  ],
+  [
+    'Can my dog come along?',
+    'Look for leash and outdoor seating notes. Check the rules with the venue before travel and bring water and waste bags.',
+    '/discover?category=Dog%20parks',
+    'Find dog parks',
+  ],
+  [
+    'What should I take to a groomer?',
+    'Ask what the groomer needs first. Choose relevant handling notes and dates, preview your record pack and leave unrelated details out.',
+    '/requests?create=1&purpose=Grooming',
+    'Prepare grooming records',
+  ],
+  [
+    'How can I prepare for a missing pet?',
+    'Keep a clear recent photo and identifying details in your pet profile. Check nearby alert settings and keep contact details out of public descriptions.',
+    '/care',
+    'Check my pets',
+  ],
+] as const;
 function HomeContent() {
   const { reports, withDistance, prefs } = useBeacon();
   useViewerLocation();
+  const [tab, select] = useState('Lost & found');
 
   const nearby = useMemo(() => {
     const active = reports.filter((r) => r.status === 'active');
@@ -68,152 +84,119 @@ function HomeContent() {
         </Link>
       }
     >
-      <Link
-        href="/nearby"
-        className="flex items-center justify-between gap-4 rounded-3xl bg-harbor-800 p-5 text-white"
+      <div className="grid grid-cols-2 gap-2 text-sm font-bold text-center mb-4">
+        <Link href="/report/missing" className="py-3 rounded-xl bg-orange-100 text-orange-950">
+          Report missing
+        </Link>
+        <Link href="/report/found" className="py-3 rounded-xl bg-harbor-800 text-white">
+          Found a pet
+        </Link>
+      </div>
+      <div
+        role="group"
+        aria-label="Community sections"
+        className="flex justify-between border-b text-sm"
       >
-        <span>
-          <strong className="block text-xl">Lost &amp; found</strong>
-          <span className="text-sm">
-            {activeMissing
-              ? activeMissing + (activeMissing === 1 ? ' missing pet' : ' missing pets')
-              : 'Browse missing and found pets'}
-          </span>
-        </span>
-        <ChevronRightIcon />
-      </Link>
-      {/* Quick actions */}
-      <section className="mt-6 grid grid-cols-2 gap-3">
-        <Link href="/report/missing">
-          <Card className="flex h-full flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-float">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-beacon-100 text-beacon-700 dark:text-beacon-300 dark:bg-beacon-500/15">
-              <PlusIcon className="h-5 w-5" />
-            </span>
-            <div className="mt-3">
-              <p className="font-display text-base font-bold text-ink dark:text-cream-50">
-                Report missing
-              </p>
-              <p className="text-sm text-ink-muted dark:text-stone-400">Start the search</p>
-            </div>
-          </Card>
-        </Link>
-        <Link href="/report/found">
-          <Card className="flex h-full flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-float">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-harbor-100 text-harbor-700 dark:text-harbor-300 dark:bg-harbor-500/15">
-              <EyeIcon className="h-5 w-5" />
-            </span>
-            <div className="mt-3">
-              <p className="font-display text-base font-bold text-ink dark:text-cream-50">
-                Found a pet
-              </p>
-              <p className="text-sm text-ink-muted dark:text-stone-400">Help them home</p>
-            </div>
-          </Card>
-        </Link>
-      </section>
-
-      {/* Alerts nudge */}
-      {!prefs.alertsEnabled && (
-        <Card className="mt-5 flex items-center gap-3 border-beacon-200/70 bg-beacon-50/80 p-4 animate-fade-up dark:bg-beacon-500/10">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-beacon-gradient text-white shadow-glow">
-            <BellIcon className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-ink dark:text-cream-50">Turn on nearby alerts</p>
-            <p className="text-sm text-ink-muted dark:text-stone-400">
-              Be the first to know if a pet goes missing near you.
-            </p>
-          </div>
-          <Link href="/alerts" className="inline-flex min-h-11 items-center rounded-full bg-harbor-800 px-4 font-bold text-white">Enable</Link>
-        </Card>
-      )}
-
-      {/* Nearby missing pets */}
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
-            Nearby pets
-          </h2>
-          <Link
-            href="/nearby"
-            className="inline-flex items-center gap-0.5 text-sm font-semibold min-h-11 text-beacon-700 dark:text-beacon-300"
+        {['Lost & found', 'Questions', 'Moments'].map((k) => (
+          <button
+            key={k}
+            className={'min-h-11 px-1 ' + (tab === k ? 'font-bold border-b-2 border-current' : '')}
+            aria-pressed={tab === k}
+            onClick={() => select(k)}
           >
-            See all <ChevronRightIcon className="h-4 w-4" />
-          </Link>
-        </div>
+            {k}
+          </button>
+        ))}
+      </div>
+      {tab === 'Lost & found' && (
+        <>
+          <p className="mt-4 text-sm">
+            {activeMissing} missing ·{' '}
+            {reports.filter((r) => r.kind === 'found' && r.status === 'active').length} found
+            {!prefs.alertsEnabled && (
+              <Link className="ml-3 underline font-bold" href="/alerts">
+                Set nearby alerts
+              </Link>
+            )}
+          </p>
+          {/* Nearby missing pets */}
+          <section className="mt-3">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
+                Nearby pets
+              </h2>
+              <Link
+                href="/nearby"
+                className="inline-flex items-center gap-0.5 text-sm font-semibold min-h-11 text-beacon-700 dark:text-beacon-300"
+              >
+                See all <ChevronRightIcon className="h-4 w-4" />
+              </Link>
+            </div>
 
-        {nearby.length === 0 ? (
-          <Card>
-            <EmptyState
-              illustration={
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src="/empty-nearby.webp"
-                  alt="A happy dog and cat resting safely together"
-                  width={240}
-                  height={200}
-                  className="w-28 max-w-full"
-                />
-              }
-              title="No nearby reports to show"
-              description="If you find a lost pet, let your neighbours know."
-              action={
-                <Link href="/report/found">
-                  <Button variant="secondary">Report a found pet</Button>
+            {nearby.length === 0 ? (
+              <Card className="p-4 text-sm">
+                No active reports to show.{' '}
+                <Link href="/alerts" className="underline">
+                  Check alerts
                 </Link>
-              }
-            />
-          </Card>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {nearby.map((r) => (
-              <PetCard key={r.id} report={r} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Recently reunited */}
-      {reunited.length > 0 && (
-        <section className="mt-8">
-          <div className="mb-3 flex items-center gap-2">
-            <CelebrationBurst className="h-7 w-7" />
-            <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
-              Recently reunited
-            </h2>
-          </div>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 hide-scrollbar">
-            {reunited.map((r) => (
-              <PetCard key={r.id} report={r} className="w-40 shrink-0" />
-            ))}
-          </div>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {nearby.map((r) => (
+                  <PetCard key={r.id} report={r} />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+      {tab === 'Moments' && (
+        <>
+          <section className="mt-5 text-sm space-y-2">
+            <h2 className="text-base font-bold">Your pet’s milestones</h2>
+            <p>
+              Remember an adoption day, a first walk or a favourite memory. These stay on your
+              private timeline.
+            </p>
+            <Link className="inline-block py-3 font-bold underline" href="/care?action=history&amp;moment=1">
+              Save a private moment →
+            </Link>
+            {!reunited.length && (
+              <p>When a neighbour marks a pet reunited, their report can appear here.</p>
+            )}
+          </section>
+          {reunited.length > 0 && (
+            <section className="mt-3">
+              <div className="mb-3 flex items-center gap-2">
+                <CelebrationBurst className="h-7 w-7" />
+                <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
+                  Recently reunited
+                </h2>
+              </div>
+              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 hide-scrollbar">
+                {reunited.map((r) => (
+                  <PetCard key={r.id} report={r} className="w-40 shrink-0" />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+      {tab === 'Questions' && (
+        <section className="mt-5 text-sm">
+          <h2 className="text-base font-bold">Common questions</h2>
+          <p className="my-2">Guides from Beacon. Public discussions are planned.</p>
+          {tips.map(([title, body, url, label]) => (
+            <details key={title} className="border-b py-1">
+              <summary className="cursor-pointer py-3 font-semibold">{title}</summary>
+              <p>{body}</p>
+              <Link href={url} className="inline-block py-3 font-bold underline">
+                {label} →
+              </Link>
+            </details>
+          ))}
         </section>
       )}
-
-      {/* Tips */}
-      <section className="mt-8">
-        <div className="mb-3 flex items-center gap-2">
-          <SparkleIcon className="h-5 w-5 text-beacon-500" />
-          <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
-            Helpful tips
-          </h2>
-        </div>
-        <div className="space-y-3">
-          {tips.map((tip) => (
-            <Card key={tip.title} className="flex items-start gap-3 p-4">
-              <PawPrint className="mt-0.5 h-5 w-5 shrink-0 text-beacon-400" />
-              <div>
-                <p className="text-sm font-bold text-ink dark:text-cream-50">{tip.title}</p>
-                <p className="mt-0.5 text-sm leading-relaxed text-ink-muted dark:text-stone-400">
-                  {tip.body}
-                </p>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      <p className="mt-10 text-center text-sm text-ink-muted dark:text-stone-300">Beacon · Everyday pet care</p>
     </AppShell>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import {Followup} from './Followup';
 import { NetworkSettings, Visit } from './Network';
 import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -302,7 +303,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
   useEffect(() => {
     if (!loaded || business || !rows.length || mode !== 'list') return;
     const id = location.hash.slice(1);
-    if (rows.some((r) => r.id === id)) {
+    if (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
       history.replaceState(history.state, '', '/requests');
       open(id);
     }
@@ -641,6 +642,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             <h2 className={title}>{active.business}</h2>
             <p>{business ? active.owner_email : active.provider_email}</p>
             <Visit key={active.id} business={business} request={active} />
+            {active.stage==="Reviewed"&&!expiry(active)&&active.service!=="Insurance"&&<Followup key={"date"+active.id} business={business} request={active} pets={pets}/> }
             {business && active.stage === 'Requested' && (
               <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
                 <h3 className="font-extrabold">Send the invitation</h3>
@@ -673,7 +675,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             )}
             {!business && (
               <p className="rounded-2xl bg-orange-100 p-3 text-sm text-orange-950">
-                Businesses enter their own names. Beacon has not verified this sender. Confirm their
+                Businesses enter their own names. Confirm the recipient’s
                 email directly before sharing.
               </p>
             )}
