@@ -33,7 +33,7 @@ const pets = z.array(
 );
 export type Pet = z.infer<typeof pets>[number];
 export type Task = z.infer<typeof event>;
-export type Book = { pets: Pet[]; revision: number; cloud: boolean };
+export type Book = { pets: Pet[]; revision: number; cloud: boolean; pending?: { pets: Pet[]; revision: number } };
 export const localKey = (id: string) => 'beacon.care.v1.' + id;
 export function day() {
   const now = new Date();
@@ -59,8 +59,38 @@ export async function readBook(id: string): Promise<Book> {
   // remote records with a local fallback, or silently migrate private data.
   if (error && ['PGRST205', '42P01'].includes(error.code)) return local(id);
   if (error) throw error;
-  if (!data && local(id).pets.length) return local(id);
-  return { cloud: true, revision: data?.revision ?? 0, pets: pets.parse(data?.pets ?? []) };
+  const account: Book = { cloud: true, revision: data?.revision ?? 0, pets: pets.parse(data?.pets ?? []) };
+  let device: Book;
+  try {
+    device = local(id);
+  } catch (error) {
+    if (!data) throw error;
+    return account;
+  }
+  if (!device.pets.length) return account;
+  return { ...(data ? account : device), pending: device };
+}
+
+// Transfer only the signed-in owner's reviewed snapshot. The existing revision
+// checks prevent this transfer overwriting edits made elsewhere.
+export async function moveToAccount(id: string, book: Book): Promise<Book> {
+  const pending = book.pending;
+  if (!pending || local(id).revision !== pending.revision) throw Error('Reload before moving');
+  const account = book.cloud ? book : { cloud: true, revision: 0, pets: [] };
+  const additions = pending.pets.filter(p => {
+    const existing = account.pets.find(q => q.id === p.id);
+    if (existing && JSON.stringify(existing) !== JSON.stringify(p)) throw Error('Conflicting record');
+    return !existing;
+  });
+  if (additions.length) await writeBook(id, account, [...account.pets, ...additions]);
+  const verified = await readBook(id);
+  if (!verified.cloud || !pending.pets.every(p => verified.pets.some(
+    q => q.id === p.id && JSON.stringify(q) === JSON.stringify(p)
+  ))) throw Error('Unable to verify transfer');
+  // Keep a revision marker so another open tab cannot restore a stale copy.
+  if (local(id).revision !== pending.revision) throw Error('Device changed');
+  localStorage.setItem(localKey(id), JSON.stringify({ pets: [], revision: pending.revision + 1 }));
+  return { ...verified, pending: undefined };
 }
 export async function writeBook(id: string, book: Book, next: Pet[]): Promise<Book> {
   const updated = { pets: pets.parse(next), revision: book.revision + 1 };
@@ -76,7 +106,10 @@ export async function writeBook(id: string, book: Book, next: Pet[]): Promise<Bo
     const { error } = await action.select('revision').single();
     if (error) throw error;
   }
-  return { ...updated, cloud: book.cloud };
+  return {
+    ...updated, cloud: book.cloud,
+    pending: book.cloud ? book.pending : book.pending && updated.pets.length ? updated : undefined,
+  };
 }
 
 export function calendar(name: string, task: Task) {

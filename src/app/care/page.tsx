@@ -22,7 +22,7 @@ import {
 import { Handoff } from '@/components/care/Handoff';
 import { VetScan } from '@/components/care/VetScan';
 import { useBeacon } from '@/lib/store';
-import { calendar, day, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
+import { calendar, day, moveToAccount, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
 
 const subtle = 'text-sm text-ink-muted dark:text-stone-400';
 const heading = 'font-display text-lg font-bold';
@@ -223,6 +223,23 @@ function Care({ owner }: { owner: string }) {
     try {
       sessionStorage.setItem('beacon.selected.' + owner, id);
     } catch {}
+  }
+  async function transfer() {
+    if (!book?.pending || lock.current) return;
+    if (!confirm('Move the listed profiles, including photos, chip numbers, notes and reminders, to your private account? Beacon will clear the browser copies after verifying the transfer.')) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await moveToAccount(owner, book);
+      setBook(saved);
+      setMessage('Saved to your account. Sign in on another device to see your pets.');
+    } catch {
+      setError('Transfer could not be verified. Your browser records were kept. Reload to check for changes or conflicting profiles.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   }
   async function save(pets: Pet[], id: string, notice: string, stay = false) {
     if (!book || lock.current) return;
@@ -442,6 +459,19 @@ function Care({ owner }: { owner: string }) {
                   : 'Use a personal device. Clearing site data removes your pet profiles and reminders.'}
               </p>
             </details>
+            {book.pending && !panel && (
+              <Card className="space-y-3 p-4">
+                <h2 className={heading}>Use these pets on other devices</h2>
+                <p className={subtle + ' break-words'}>
+                  Saved on this browser · {book.pending.pets.map(p => p.name).join(', ')}
+                </p>
+                <p className={subtle}>
+                  Move these profiles and their care history to your private account.
+                  Existing account profiles stay intact.
+                </p>
+                <Button fullWidth onClick={transfer}>Move to my account</Button>
+              </Card>
+            )}
             {pet && (
               <div className="flex flex-wrap items-center gap-2">
                 {book.pets.map((p) => (
