@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { loginPath } from '@/lib/destinations';
 import { useRouter } from 'next/navigation';
 import { useBeacon } from '@/lib/store';
 import { LogoMark } from '@/components/brand/Logo';
@@ -11,14 +12,7 @@ export function Guard({ children }: { children: ReactNode }) {
   const { ready, signedIn } = useBeacon();
 
   useEffect(() => {
-    if (ready && !signedIn)
-      router.replace(
-        location.pathname === '/planner'
-          ? '/welcome?next=planner&mode=login'
-          : ['/home', '/nearby'].includes(location.pathname)
-            ? '/welcome?next=finder&mode=login'
-            : '/welcome',
-      );
+    if (ready && !signedIn) router.replace(loginPath(location.pathname));
   }, [ready, signedIn, router]);
 
   if (!ready || !signedIn) {

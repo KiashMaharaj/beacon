@@ -18,6 +18,7 @@ export function AppShell({
   back,
   showNav = true,
   action,
+  wide = false,
   className,
 }: {
   children: ReactNode;
@@ -25,13 +26,16 @@ export function AppShell({
   back?: boolean;
   showNav?: boolean;
   action?: ReactNode;
+  wide?: boolean;
   className?: string;
 }) {
   const router = useRouter();
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
-      <header className="sticky top-0 z-30 flex bg-cream-50/90 dark:bg-stone-950/90 items-center gap-3 px-4 py-4 backdrop-blur-lg">
+    <div
+      className={cn('mx-auto flex min-h-dvh w-full flex-col', showNav ? 'max-w-6xl' : 'max-w-lg')}
+    >
+      <header className="sticky top-0 z-30 flex bg-cream-50 dark:bg-stone-950 items-center gap-3 px-4 py-4">
         {back ? (
           <button
             onClick={() => router.back()}
@@ -56,13 +60,21 @@ export function AppShell({
           </span>
         )}
 
+        {showNav && <BottomNav />}
         {action}
         <ThemeToggle />
       </header>
 
-      <main className={cn('flex-1 px-4 pb-28 sm:px-5', showNav && 'pb-32', className)}>{children}</main>
-
-      {showNav && <BottomNav />}
+      <main
+        className={cn(
+          'mx-auto w-full flex-1 px-4 pb-28 sm:px-5',
+          wide ? 'max-w-6xl' : 'max-w-xl',
+          showNav && 'pb-32 lg:pb-12',
+          className,
+        )}
+      >
+        {children}
+      </main>
     </div>
   );
 }

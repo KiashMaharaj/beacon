@@ -10,19 +10,21 @@ import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Field';
 import { PetPhoto } from '@/components/pets/PetPhoto';
 import { PhotoUpload } from '@/components/pets/PhotoUpload';
-import {
-  HeartIcon,
-  MapPinIcon,
-  CameraIcon,
-  PlusIcon,
-  CalendarIcon,
-  BellIcon,
-  ClockIcon,
-} from '@/components/ui/icons';
+import { CameraIcon, PlusIcon, CalendarIcon, BellIcon, ClockIcon } from '@/components/ui/icons';
+import { Records } from '@/components/care/Records';
 import { Handoff } from '@/components/care/Handoff';
 import { VetScan } from '@/components/care/VetScan';
 import { useBeacon } from '@/lib/store';
-import { calendar, day, moveToAccount, readBook, writeBook, type Book, type Pet, type Task } from '@/lib/care';
+import {
+  calendar,
+  day,
+  moveToAccount,
+  readBook,
+  writeBook,
+  type Book,
+  type Pet,
+  type Task,
+} from '@/lib/care';
 
 const subtle = 'text-sm text-ink-muted dark:text-stone-400';
 const heading = 'font-display text-lg font-bold';
@@ -77,6 +79,7 @@ function ProfileForm({
         colour: value('colour'),
         chip: value('chip'),
         clinic: value('clinic'),
+        insurance: value('insurance'),
         photo: await thumbnail(photo),
         events: pet?.events ?? [],
       });
@@ -139,6 +142,10 @@ function ProfileForm({
             Usual vet or clinic
             <Input name="clinic" defaultValue={pet?.clinic} maxLength={90} />
           </label>
+          <label className="block">
+            Insurance provider and policy reference
+            <Input name="insurance" maxLength={120} defaultValue={pet?.insurance} />
+          </label>
           <p className={subtle}>Saving a microchip number here does not register it.</p>
         </details>
         {error && <p role="alert">{error}</p>}
@@ -185,8 +192,12 @@ function Care({ owner }: { owner: string }) {
         try {
           const params = new URLSearchParams(location.search);
           const target = params.get('pet');
-          if (params.get('add') === '1' && value.pets.length) {
-            setPanel('task');
+          const action = params.get('action');
+          if (params.get('add') === '1' || action) {
+            if (value.pets.length)
+              setPanel(
+                action === 'scan' || action === 'history' || action === 'new' ? action : 'task',
+              );
             window.history.replaceState(window.history.state, '', '/care');
           }
           if (target && value.pets.some((p) => p.id === target)) {
@@ -226,7 +237,12 @@ function Care({ owner }: { owner: string }) {
   }
   async function transfer() {
     if (!book?.pending || lock.current) return;
-    if (!confirm('Move the listed profiles, including photos, chip numbers, notes and reminders, to your private account? Beacon will clear the browser copies after verifying the transfer.')) return;
+    if (
+      !confirm(
+        'Move the listed profiles, including documents, insurance, photos, chip numbers, notes and reminders, to your private account? Beacon will clear the browser copies after verifying the transfer.',
+      )
+    )
+      return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -235,7 +251,9 @@ function Care({ owner }: { owner: string }) {
       setBook(saved);
       setMessage('Saved to your account. Sign in on another device to see your pets.');
     } catch {
-      setError('Transfer could not be verified. Your browser records were kept. Reload to check for changes or conflicting profiles.');
+      setError(
+        'Transfer could not be verified. Your browser records were kept. Reload to check for changes or conflicting profiles.',
+      );
     } finally {
       lock.current = false;
       setBusy(false);
@@ -247,6 +265,15 @@ function Care({ owner }: { owner: string }) {
     setBusy(true);
     setError('');
     try {
+      if (
+        new Blob([JSON.stringify(pets)]).size > 2850000 &&
+        JSON.stringify(pets).length >= JSON.stringify(book.pets).length
+      ) {
+        setError(
+          'Care storage is nearly full. Download and remove a document photo before adding more.',
+        );
+        return;
+      }
       const saved = await writeBook(owner, book, pets);
       setBook(saved);
       if (!stay) choose(id);
@@ -463,13 +490,15 @@ function Care({ owner }: { owner: string }) {
               <Card className="space-y-3 p-4">
                 <h2 className={heading}>Use these pets on other devices</h2>
                 <p className={subtle + ' break-words'}>
-                  Saved on this browser · {book.pending.pets.map(p => p.name).join(', ')}
+                  Saved on this browser · {book.pending.pets.map((p) => p.name).join(', ')}
                 </p>
                 <p className={subtle}>
-                  Move these profiles and their care history to your private account.
-                  Existing account profiles stay intact.
+                  Move these profiles and their care history to your private account. Existing
+                  account profiles stay intact.
                 </p>
-                <Button fullWidth onClick={transfer}>Move to my account</Button>
+                <Button fullWidth onClick={transfer}>
+                  Move to my account
+                </Button>
               </Card>
             )}
             {pet && (
@@ -548,6 +577,12 @@ function Care({ owner }: { owner: string }) {
                   <div className="mt-4 space-y-1 break-words text-sm">
                     {pet.birth && <p>Born {pretty(pet.birth)}</p>}
                     {pet.clinic && <p>Vet · {pet.clinic}</p>}
+                    {pet.insurance && (
+                      <details>
+                        <summary>Insurance</summary>
+                        {pet.insurance}
+                      </details>
+                    )}
                     {pet.chip && (
                       <details>
                         <summary>Microchip number</summary>
@@ -734,6 +769,7 @@ function Care({ owner }: { owner: string }) {
                     <p className={subtle}>Completed reminders will appear here.</p>
                   )}
                 </Card>
+                <Records key={pet.id + book.revision} pet={pet} save={update} />
                 <Card className="space-y-2 p-5">
                   <h2 className={heading}>Lost &amp; found</h2>
                   {report ? (
@@ -754,31 +790,6 @@ function Care({ owner }: { owner: string }) {
                 </Card>
               </>
             )}
-            <Card className="space-y-3 p-5">
-              <h2 className={heading}>Explore nearby</h2>
-              <div className="flex flex-wrap gap-4">
-                {['Vets', 'Dog parks', 'Groomers'].map((place) => (
-                  <a
-                    key={place}
-                    target="_blank"
-                    rel="noreferrer"
-                    href={
-                      'https://www.google.com/maps/search/?api=1&query=' +
-                      encodeURIComponent(place + ' near me')
-                    }
-                    className={'flex items-center gap-1 ' + link}
-                  >
-                    <MapPinIcon className="h-4 w-4" />
-                    {place} ↗
-                  </a>
-                ))}
-              </div>
-              <p className={subtle}>Opens Google Maps using its location settings.</p>
-            </Card>
-            <Link href="/nearby" className={'flex items-center justify-center gap-2 ' + link}>
-              <HeartIcon className="h-5 w-5" />
-              Browse lost and found pets
-            </Link>
           </fieldset>
         )}
       </div>

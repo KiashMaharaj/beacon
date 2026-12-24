@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { safeDestination } from '@/lib/destinations';
 import { useRouter } from 'next/navigation';
 import { useBeacon } from '@/lib/store';
 import { LogoMark } from '@/components/brand/Logo';
@@ -28,10 +29,10 @@ export default function AuthCallbackPage() {
       .then((ok) => {
         if (cancelled) return;
         if (ok) {
-          let route='/care';
+          let route='/home';
           try {
             const next = sessionStorage.getItem('beacon.afterLogin');
-            if (next === '/home' || next === '/planner') route = next;
+            if (next) route = safeDestination(next);
             sessionStorage.removeItem('beacon.afterLogin');
           } catch {}
           router.replace(route);

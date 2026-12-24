@@ -12,14 +12,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/Feedback';
 import { PetCard } from '@/components/pets/PetCard';
 import { PawPrint } from '@/components/illustrations/Pets';
-import {
-  HeartIcon,
-  BellIcon,
-  EyeIcon,
-  ShieldIcon,
-  ChevronRightIcon,
-  UserIcon,
-} from '@/components/ui/icons';
+import { BellIcon, ShieldIcon, ChevronRightIcon, UserIcon } from '@/components/ui/icons';
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -58,37 +51,20 @@ function ProfileContent() {
           {user.name}
         </h1>
         <p className="text-sm text-ink-muted dark:text-stone-400">Beacon member</p>
-
-        <div className="mt-5 flex w-full divide-x divide-stone-100 dark:divide-stone-800">
-          <Stat value={mine.length} label="Reports" />
-          <Stat value={reunions} label="Reunions" />
-          <Stat value={sightingsGiven} label="Sightings" />
-        </div>
       </Card>
 
-      <Link href="/care" className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-800 p-5 font-bold text-white">My pets and care plans <ChevronRightIcon /></Link>
-      {/* Quick links */}
-      <div className="mt-4 grid grid-cols-3 gap-3">
-        <Link href="/alerts">
-          <Card className="flex flex-col items-center gap-1.5 p-4 transition hover:-translate-y-0.5">
-            <BellIcon className="h-5 w-5 text-beacon-500" />
-            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Pet alerts</span>
-          </Card>
-        </Link>
-        <Link href="/report/found">
-          <Card className="flex flex-col items-center gap-1.5 p-4 transition hover:-translate-y-0.5">
-            <EyeIcon className="h-5 w-5 text-harbor-600" />
-            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Found</span>
-          </Card>
-        </Link>
-        <Link href="/nearby">
-          <Card className="flex flex-col items-center gap-1.5 p-4 transition hover:-translate-y-0.5">
-            <HeartIcon className="h-5 w-5 text-rose-500" />
-            <span className="text-xs font-semibold text-ink-soft dark:text-stone-300">Finder</span>
-          </Card>
-        </Link>
-      </div>
-
+      <Link
+        href="/care"
+        className="mt-5 flex items-center justify-between rounded-3xl bg-harbor-800 p-5 font-bold text-white"
+      >
+        My pets and care plans <ChevronRightIcon />
+      </Link>
+      <Link
+        href="/alerts"
+        className="mt-3 flex items-center gap-3 rounded-3xl bg-harbor-100 p-5 font-bold text-harbor-900"
+      >
+        <BellIcon /> Neighbourhood notifications
+      </Link>
       {/* Admin */}
       {isAdmin && (
         <Link href="/admin">
@@ -107,30 +83,37 @@ function ProfileContent() {
         </Link>
       )}
 
-      {/* My reports */}
-      <div className="mt-8">
-        <h2 className="mb-3 font-display text-lg font-bold text-ink dark:text-cream-50">My reports</h2>
-        {mine.length === 0 ? (
-          <Card>
-            <EmptyState
-              illustration={<PawPrint className="h-14 w-14 text-beacon-300" />}
-              title="No reports yet"
-              description="When you report a missing or found pet, it'll appear here."
-              action={
-                <Link href="/report">
-                  <Button>Report a pet</Button>
-                </Link>
-              }
-            />
-          </Card>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {mine.map((r) => (
-              <PetCard key={r.id} report={r} />
-            ))}
-          </div>
-        )}
-      </div>
+      <details className="mt-6">
+        <summary className="font-bold">Community activity</summary>{' '}
+        <div className="mt-5 flex w-full divide-x divide-stone-100 dark:divide-stone-800">
+          <Stat value={mine.length} label="Reports" />
+          <Stat value={reunions} label="Reunions" />
+          <Stat value={sightingsGiven} label="Sightings" />
+        </div>
+        <div className="mt-4">
+          {' '}
+          {mine.length === 0 ? (
+            <Card>
+              <EmptyState
+                illustration={<PawPrint className="h-14 w-14 text-beacon-300" />}
+                title="No reports yet"
+                description="When you report a missing or found pet, it'll appear here."
+                action={
+                  <Link href="/report">
+                    <Button>Report a pet</Button>
+                  </Link>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {mine.map((r) => (
+                <PetCard key={r.id} report={r} />
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
 
       <div className="mt-8">
         <Link href="/profile/settings">

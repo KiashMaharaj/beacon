@@ -22,6 +22,11 @@ const pets = z.array(
     birth: z.union([z.literal(''), z.string().date()]),
     chip: z.string().max(40),
     clinic: z.string().max(90),
+    insurance: z.string().max(120).optional(),
+    documents: z.array(z.object({
+      id:z.string().uuid(),title:z.string().trim().min(1).max(60),
+      image:z.string().max(480000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/),
+    })).optional(),
     events: z.array(event),
     photo: z
       .string()

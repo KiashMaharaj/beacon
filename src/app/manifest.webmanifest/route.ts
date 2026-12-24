@@ -11,7 +11,7 @@ export function GET() {
       'Manage pet profiles and care reminders. Report missing or found pets, get nearby alerts, share sightings and celebrate reunions.',
     // Launch straight into the app (the installed app skips the marketing
     // landing at '/'); /home sends unauthenticated users to sign-in.
-    start_url: '/care?source=pwa',
+    start_url: '/home?source=pwa',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

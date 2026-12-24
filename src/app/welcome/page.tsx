@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { destination as resolveDestination } from '@/lib/destinations';
 import { useBeacon } from '@/lib/store';
 import { Wordmark } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
@@ -45,7 +46,7 @@ export default function WelcomePage() {
     completeOnboarding,
   } = useBeacon();
 
-  const [destination, setDestination] = useState<'/care' | '/home' | '/planner'>('/care');
+  const [destination, setDestination] = useState('/home');
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,8 +64,7 @@ export default function WelcomePage() {
     }
     // The landing page links here with ?mode=login or ?mode=signup.
     // Only internal destinations, never a user-supplied URL.
-    if (params.get('next') === 'finder') setDestination('/home');
-    if (params.get('next') === 'planner') setDestination('/planner');
+    setDestination(resolveDestination(params.get('next')));
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);
@@ -188,7 +188,7 @@ export default function WelcomePage() {
               {mode === 'signup' ? 'Create your account' : 'Welcome back'}
             </h1>
             <p className="mt-2 text-[15px] text-ink-muted dark:text-stone-400">
-              {destination === '/home'
+              {destination === '/community'
                 ? 'Browse missing and found pets near you, then share a report or sighting.'
                 : 'Keep pet IDs, upcoming visits and care history together.'}
             </p>

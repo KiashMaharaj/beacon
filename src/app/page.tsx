@@ -74,8 +74,8 @@ const examples = [
 
 export default function LandingPage() {
   const { signedIn } = useBeacon();
-  const care = signedIn ? '/care' : '/welcome?mode=signup&next=care';
-  const lost = signedIn ? '/home' : '/welcome?mode=signup&next=finder';
+  const care = signedIn ? '/home' : '/welcome?mode=signup&next=care';
+  const lost = signedIn ? '/community' : '/welcome?mode=signup&next=finder';
   const [picked, pick] = useState(0);
   const pet = examples[picked];
   return (
@@ -95,7 +95,7 @@ export default function LandingPage() {
             {signedIn ? 'Profile' : 'Log in'}
           </Link>
           <Link className={styles.small} href={care}>
-            {signedIn ? 'My pets' : 'Get started'}
+            {signedIn ? 'Home' : 'Get started'}
           </Link>
         </div>
       </header>
@@ -123,7 +123,7 @@ export default function LandingPage() {
             </p>
             <div className={styles.ctas}>
               <Link href={care} className={styles.primary}>
-                {signedIn ? 'Open my pets' : 'Create a pet ID'} <span aria-hidden>→</span>
+                {signedIn ? 'Open dashboard' : 'Create a pet ID'} <span aria-hidden>→</span>
               </Link>
               <Link href={lost} className={styles.find}>
                 <SearchIcon aria-hidden /> Lost &amp; found
@@ -237,7 +237,7 @@ export default function LandingPage() {
               </li>
             </ul>
             <Link href={care} className={styles.inline}>
-              {signedIn ? 'Open my pets' : 'Start a profile'} <ChevronRightIcon aria-hidden />
+              {signedIn ? 'Open dashboard' : 'Start a profile'} <ChevronRightIcon aria-hidden />
             </Link>
           </div>
         </section>
