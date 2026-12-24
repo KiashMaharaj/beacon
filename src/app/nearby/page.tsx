@@ -46,7 +46,7 @@ function matchesQuery(r: PetReport, q: string): boolean {
 }
 
 function NearbyContent() {
-  const { feedError,refreshFeed,moreReports,reports, withDistance } = useBeacon();
+  const { feedError, refreshFeed, moreReports, reports, withDistance } = useBeacon();
   useViewerLocation();
 
   const [species, setSpecies] = useState<SpeciesTab>('all');
@@ -68,7 +68,8 @@ function NearbyContent() {
 
     items.sort((a, b) => {
       if (sort === 'nearest') return (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
-      if (sort === 'recent') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (sort === 'recent')
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       // longest missing
       return new Date(a.lastSeenAt ?? 0).getTime() - new Date(b.lastSeenAt ?? 0).getTime();
     });
@@ -113,22 +114,24 @@ function NearbyContent() {
       </p>
 
       {list.length === 0 ? (
-        <Card className="mt-3">
-          <EmptyState
-            illustration={
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src="/nearby-empty.webp"
-                alt="A curious bunny looking around"
-                width={434}
-                height={560}
-                className="w-[124px] max-w-full"
-              />
-            }
-            title="Nothing here yet"
-            description="Try a different filter or search term. Fewer results is often good news."
-          />
-        </Card>
+        feedError ? null : (
+          <Card className="mt-3">
+            <EmptyState
+              illustration={
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/nearby-empty.webp"
+                  alt="A curious bunny looking around"
+                  width={434}
+                  height={560}
+                  className="w-[124px] max-w-full"
+                />
+              }
+              title="Nothing here yet"
+              description="Try a different filter or search term, or load more reports if available."
+            />
+          </Card>
+        )
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3">
           {list.map((r) => (
@@ -136,8 +139,12 @@ function NearbyContent() {
           ))}
         </div>
       )}
-    {feedError&&<p role="alert">Reports could not refresh. The list may be incomplete.</p>}
-    {(moreReports||feedError)&&<button className="min-h-11 underline" onClick={()=>refreshFeed(!feedError)}>{feedError?'Retry reports':'Load more reports'}</button>}
+      {feedError && <p role="alert">Reports could not refresh. The list may be incomplete.</p>}
+      {(moreReports || feedError) && (
+        <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
+          {feedError ? 'Retry reports' : 'Load more reports'}
+        </button>
+      )}
     </AppShell>
   );
 }

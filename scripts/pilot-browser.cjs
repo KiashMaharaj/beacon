@@ -21,7 +21,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       reducedMotion: process.env.DARK ? 'reduce' : 'no-preference',
     });
     p.setDefaultTimeout(8000);
-    p.on('pageerror', (e) => { throw e; });
+    p.on('pageerror', (e) => {
+      throw e;
+    });
     const email = 'user' + i + '@example.invalid',
       user = {
         id: ids[i],
@@ -56,6 +58,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
+          'community_reports',
+          'sightings',
+          'pet_reports',
           'care_requests',
           'provider_profiles',
           'pet_care',
@@ -69,6 +74,14 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'community_reports') {
+            const { rows } = await db.query('select * from community_reports($1,$2,$3)', [
+              body.target ?? null,
+              body.before_time ?? null,
+              body.before_id ?? null,
+            ]);
+            return reply(rows.map((r) => r.community_reports));
+          }
           if (table === 'visit_history')
             return reply(
               (await db.query('select visit_history($1) as value', [body.before_id ?? null]))
@@ -407,16 +420,20 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .first()
       .waitFor();
     await page.goto(root + '/home');
-    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
+    await page.getByText('Example Practice', { exact: true }).waitFor({ state: 'attached' });
+    if (!(await page.getByText('Example Practice', { exact: true }).isVisible()))
+      await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
-    await page.getByRole('link',{name:'Add pet',exact:true}).click();
+    await page.getByRole('link', { name: 'Add pet', exact: true }).click();
     await page.fill('input[name=name]', 'Pip');
     await click('Save pet');
     await page.getByText('Pip', { exact: true }).first().waitFor();
     await page.goto(root + '/home');
     const selector = page.getByLabel('Selected pet');
     await selector.selectOption({ label: 'Juniper' });
-    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
+    await page.getByText('Example Practice', { exact: true }).waitFor({ state: 'attached' });
+    if (!(await page.getByText('Example Practice', { exact: true }).isVisible()))
+      await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
     await shot('household');
     await selector.selectOption({ label: 'Pip' });
@@ -448,28 +465,63 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('return');
     // Synthetic neighbourhood report. No requests to any external tile service.
     const sample = {
-      id: ids[2], reporter_id: ids[0], kind: 'missing', status: 'active',
-      species: 'dog', name: 'Sprout', size: 'medium', contact_pref: 'in_app',
-      last_seen_lat: -34.08, last_seen_lng: 18.45, location_label: 'Example area',
-      created_at: new Date().toISOString(), last_seen_at: new Date().toISOString(),
+      id: ids[2],
+      reporter_id: ids[0],
+      kind: 'missing',
+      status: 'active',
+      species: 'dog',
+      name: 'Sprout',
+      size: 'medium',
+      contact_pref: 'in_app',
+      last_seen_lat: -34.08,
+      last_seen_lng: 18.45,
+      location_label: 'Example area',
+      created_at: new Date().toISOString(),
+      last_seen_at: new Date().toISOString(),
     };
-    await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
-      r.fulfill({ json: [sample], headers: { 'access-control-allow-origin': '*' } }),
+    await q;
+    await as(0);
+    await db.query(
+      "insert into pet_reports(id,reporter_id,kind,species,name,last_seen_lat,last_seen_lng,location_label) values($1,$2,'missing','dog','Sprout',-34.0811,18.4503,'Private location')",
+      [sample.id, ids[0]],
     );
-    const guest=await actor(2,360);
-    await guest.route('https://pilot.invalid/rest/v1/rpc/community_reports**',r=>r.fulfill({json:[{id:sample.id,kind:'missing',species:'dog'}],headers:{'access-control-allow-origin':'*'}}));
-    await guest.goto(root+'/pets/'+sample.id);
-    await guest.getByText(/Missing · /).first().waitFor();
+    const guest = await actor(2, 360);
+    await guest.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
+      r.fulfill({
+        json: [{ id: sample.id, kind: 'missing', species: 'dog' }],
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await guest.goto(root + '/pets/' + sample.id);
+    await guest
+      .getByText(/Missing · /)
+      .first()
+      .waitFor();
     await guest.getByText(/Sign in to view details/).click();
     await guest.waitForURL('**/welcome**');
-    assert.equal(new URL(guest.url()).searchParams.get('next'),'/pets/'+sample.id);
+    assert.equal(new URL(guest.url()).searchParams.get('next'), '/pets/' + sample.id);
+    await guest.unroute('https://pilot.invalid/rest/v1/rpc/community_reports**');
+    await guest.fill('#email', 'user2@example.invalid');
+    await guest.fill('#password', 'fictional123');
+    await guest.click('button[type=submit]');
+    await guest.waitForURL('**/pets/' + sample.id);
+    await guest.getByText('Last seen here').waitFor();
+    assert.doesNotMatch(await guest.locator('body').innerText(), /Private location/);
+    await guest.getByText('I saw this pet', { exact: true }).first().click();
+    await guest.fill('#notes', 'Fictional sighting');
+    await guest.getByText('Send sighting', { exact: true }).click();
+    await guest.getByText('Thank you!').waitFor();
     await guest.close();
     let offline = true;
     await page.route('https://tile.openstreetmap.org/**', (r) =>
-      offline ? r.abort() : r.fulfill({
-        contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="ivory"/></svg>',
-      }),
+      offline
+        ? process.env.DARK
+          ? r.fulfill({ status: 429, body: 'Too many requests' })
+          : r.abort()
+        : r.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="ivory"/></svg>',
+          }),
     );
     await page.goto(root + '/pets/' + sample.id, { timeout: 65000, waitUntil: 'domcontentloaded' });
     await page.getByText('Last seen here').waitFor();
@@ -480,7 +532,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.locator('.leaflet-tile-loaded').first().waitFor();
     await page.locator('.beacon-pin').first().waitFor();
     await page.getByText('OpenStreetMap contributors').waitFor();
-    const filter = await page.locator('.beacon-streets').evaluate((el) => getComputedStyle(el).filter);
+    const filter = await page
+      .locator('.beacon-streets')
+      .evaluate((el) => getComputedStyle(el).filter);
     assert.equal(filter !== 'none', !!process.env.DARK);
     await shot('map');
     await page.goto(root + '/report/missing');
@@ -488,9 +542,48 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.locator('.leaflet-container').click();
     await page.locator('.beacon-pin').first().waitFor();
     await page.context().clearPermissions();
-    await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail()}}));
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: (_, fail) => fail() },
+      }),
+    );
     await click('Use my location');
-    await page.getByText(/Location unavailable/).first().waitFor();
+    await page
+      .getByText(/Location unavailable/)
+      .first()
+      .waitFor();
+    await provider.goto(root + '/pets/' + sample.id);
+    await provider
+      .getByText(/Fictional sighting/)
+      .first()
+      .waitFor();
+    await provider.getByText('Mark found', { exact: true }).click();
+    await provider.getByText(/Yes, reunited/).click();
+    await provider
+      .getByText(/Reunited with their family/)
+      .first()
+      .waitFor({ state: 'attached' });
+    await page.goto(root + '/pets/' + sample.id);
+    await page.getByText(/This pet isn't here/).waitFor();
+    await q;
+    await as(1);
+    assert.equal(
+      (await db.query('select * from community_reports($1)', [sample.id])).rows.length,
+      0,
+    );
+    await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
+      r.fulfill({
+        status: 503,
+        json: { message: 'unavailable' },
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await page.goto(root + '/nearby');
+    await page.getByText('Retry reports').waitFor();
+    assert.equal(await page.getByText('Nothing here yet').count(), 0);
+    await page.unroute('https://pilot.invalid/rest/v1/rpc/community_reports**');
+    await click('Retry reports');
+    await page.getByText('Nothing here yet').waitFor();
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(

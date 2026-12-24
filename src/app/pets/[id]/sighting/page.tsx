@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
@@ -27,8 +27,8 @@ function nowTime() {
 
 function SightingContent() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const { getReport, addSighting, user } = useBeacon();
+
+  const { getReport, addSighting, user, refreshFeed, isLive } = useBeacon();
   const report = getReport(params.id);
   const [done, setDone] = useState(false);
   const [sending, setSending] = useState(false);
@@ -44,10 +44,19 @@ function SightingContent() {
     defaultValues: { seenDate: todayISO(), seenTime: nowTime() },
   });
 
-  if (!report) {
-    router.replace('/nearby');
-    return null;
-  }
+  const missing = !report;
+  useEffect(() => {
+    if (missing && isLive) void refreshFeed();
+  }, [missing, isLive, refreshFeed, params.id]);
+  if (!report || report.status !== 'active')
+    return (
+      <AppShell title="Sighting" back>
+        <p role="status">Active report unavailable.</p>
+        <button className="min-h-11 underline" onClick={() => refreshFeed()}>
+          Retry
+        </button>
+      </AppShell>
+    );
 
   const title = report.name ?? 'this pet';
 
@@ -74,7 +83,7 @@ function SightingContent() {
 
   if (done) {
     return (
-      <AppShell title="Sighting sent" back={false}>
+      <AppShell title="Sighting saved" back={false}>
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -92,8 +101,8 @@ function SightingContent() {
             Thank you!
           </h1>
           <p className="mt-2 max-w-xs text-[15px] text-ink-muted dark:text-stone-400">
-            {report.reporter?.name ?? 'The owner'} has been notified of your sighting of {title}. Every
-            report brings them closer to home.
+            Your sighting of {title} is saved. The person who posted the report can review it in
+            Beacon.
           </p>
         </motion.div>
 
@@ -117,7 +126,12 @@ function SightingContent() {
     <AppShell title={`I saw ${title}`} back>
       <Card className="mt-1 flex items-center gap-3 p-3">
         <div className="h-14 w-14 overflow-hidden rounded-2xl">
-          <PetPhoto photoUrl={report.photoUrl} species={report.species} alt={title} rounded="rounded-2xl" />
+          <PetPhoto
+            photoUrl={report.photoUrl}
+            species={report.species}
+            alt={title}
+            rounded="rounded-2xl"
+          />
         </div>
         <div>
           <p className="font-display font-bold text-ink dark:text-cream-50">{title}</p>
