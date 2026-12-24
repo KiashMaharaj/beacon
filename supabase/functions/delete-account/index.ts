@@ -38,14 +38,18 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, serviceKey);
 
-  // Best-effort: remove the user's uploaded photos (their storage folder).
   try {
-    const { data: files } = await admin.storage.from('pet-photos').list(user.id, { limit: 1000 });
-    if (files && files.length > 0) {
-      await admin.storage.from('pet-photos').remove(files.map((f) => `${user.id}/${f.name}`));
+    const bucket=admin.storage.from('pet-photos');
+    for(let batch=0; ;batch++){
+      const {data,error}=await bucket.list(user.id,{limit:100});
+      if(error||!data)throw Error();
+      if(!data.length)break;
+      if(batch>=50||data.some(f=>!f.id||f.name.includes('/')||f.name.includes('..')))throw Error();
+      const removed=await bucket.remove(data.map(f=>user.id+'/'+f.name));
+      if(removed.error||removed.data?.length!==data.length)throw Error();
     }
   } catch {
-    /* non-fatal */
+    return new Response(JSON.stringify({error:'Photo cleanup incomplete. Please retry.'}),{status:503,headers:cors});
   }
 
   const { error } = await admin.auth.admin.deleteUser(user.id);

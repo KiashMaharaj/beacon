@@ -41,9 +41,9 @@ function MatchCard({ match, comparing, onNotify }: {
   const { report, score, reasons } = match;
   const [notified, setNotified] = useState(false);
 
+  const [failed,setFailed]=useState(false);
   const handleNotify = async () => {
-    await onNotify();
-    setNotified(true);
+    try{await onNotify();setNotified(true);setFailed(false)}catch{setFailed(true)}
   };
   return (
     <Card className="overflow-hidden">
@@ -80,7 +80,7 @@ function MatchCard({ match, comparing, onNotify }: {
           </Button>
         </Link>
         <Button size="sm" fullWidth variant={notified ? 'outline' : 'primary'} onClick={handleNotify} disabled={notified || comparing}>
-          {notified ? 'Owner notified ✓' : 'Notify owner'}
+          {notified ? 'Match saved · delivery unconfirmed' : failed ? 'Could not save · retry' : 'Suggest match'}
         </Button>
       </div>
     </Card>

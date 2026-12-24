@@ -214,6 +214,8 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      community_reports: { Args: {target?:string;before_time?:string;before_id?:string}; Returns: (Database['public']['Tables']['pet_reports']['Row'] & {has_photo:boolean})[] };
+      report_contact: {Args:{target:string};Returns:{pref:'phone'|'email';value:string}|null};
       visit_history: { Args: {before_id?:string}; Returns: Json };
       care_followup: { Args: {op:string;target?:string;proposed_day?:string;pet_id?:string}; Returns: Json };
       care_network: { Args: {op:string;target?:string;choice?:string}; Returns: Json };
