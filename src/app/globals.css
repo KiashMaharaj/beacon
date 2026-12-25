@@ -118,3 +118,8 @@ html.dark { color-scheme: dark; }
 .beacon-app main .text-3xl{font-size:1.375rem}
 .beacon-app main .p-5{padding:1rem}
 .beacon-app main .p-6{padding:1.125rem}
+
+/* Only recolour the street layer. Keep pins, controls and attribution intact. */
+.dark .leaflet-tile-pane .beacon-streets {
+  filter: invert(1) hue-rotate(180deg) brightness(1.1) contrast(0.88);
+}

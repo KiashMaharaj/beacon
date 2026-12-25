@@ -443,6 +443,39 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.click('button[type=submit]');
     await page.getByText('Rewards coming soon').waitFor();
     await shot('return');
+    // Synthetic neighbourhood report. No requests to any external tile service.
+    const sample = {
+      id: ids[2], reporter_id: ids[0], kind: 'missing', status: 'active',
+      species: 'dog', name: 'Sprout', size: 'medium', contact_pref: 'in_app',
+      last_seen_lat: -34.08, last_seen_lng: 18.45, location_label: 'Example area',
+      created_at: new Date().toISOString(), last_seen_at: new Date().toISOString(),
+    };
+    await page.route('https://pilot.invalid/rest/v1/pet_reports**', (r) =>
+      r.fulfill({ json: [sample], headers: { 'access-control-allow-origin': '*' } }),
+    );
+    let offline = true;
+    await page.route('https://tile.openstreetmap.org/**', (r) =>
+      offline ? r.abort() : r.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="ivory"/></svg>',
+      }),
+    );
+    await page.goto(root + '/pets/' + sample.id, { timeout: 65000, waitUntil: 'domcontentloaded' });
+    await page.getByText('Last seen here').waitFor();
+    await page.getByText('Map unavailable right now.').waitFor();
+    assert(await page.getByText('Open in Maps').isVisible());
+    offline = false;
+    await click('Retry map');
+    await page.locator('.leaflet-tile-loaded').first().waitFor();
+    await page.locator('.beacon-pin').first().waitFor();
+    await page.getByText('OpenStreetMap contributors').waitFor();
+    const filter = await page.locator('.beacon-streets').evaluate((el) => getComputedStyle(el).filter);
+    assert.equal(filter !== 'none', !!process.env.DARK);
+    await shot('map');
+    await page.goto(root + '/report/missing');
+    await page.locator('.leaflet-tile-loaded').first().waitFor();
+    await page.locator('.leaflet-container').click();
+    await page.locator('.beacon-pin').first().waitFor();
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(

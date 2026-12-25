@@ -23,16 +23,12 @@ export interface LatLng {
   lng: number;
 }
 
-// Carto basemaps: no API key, tasteful, and they ship a genuine dark style so
-// the map looks native in dark mode. OSM standard is the keyless fallback.
-const LIGHT_TILES =
-  process.env.NEXT_PUBLIC_MAP_TILE_URL ??
-  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const DARK_TILES =
-  process.env.NEXT_PUBLIC_MAP_TILE_URL_DARK ??
-  'https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png';
+// Standard OSM tiles use the browser cache and require visible attribution.
+const STANDARD = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const LIGHT_TILES = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim() || STANDARD;
+const DARK_TILES = process.env.NEXT_PUBLIC_MAP_TILE_URL_DARK?.trim() || LIGHT_TILES;
 const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
 
 /** On-brand teardrop pin as an inline-SVG divIcon (avoids Leaflet asset paths). */
 function pin(color: string, dot = '#fff7ed') {
@@ -115,6 +111,9 @@ export default function LeafletMap({
   onPick,
 }: LeafletMapProps) {
   const dark = useIsDark();
+  const tiles = dark ? DARK_TILES : LIGHT_TILES;
+  const [failed, setFailed] = useState<string>();
+  const handlers = useMemo(() => ({ tileerror: () => setFailed(tiles) }), [tiles]);
   const shown = marker ?? (interactive ? null : center);
 
   const dragHandlers = useMemo(
@@ -127,6 +126,21 @@ export default function LeafletMap({
     [onPick],
   );
 
+  if (failed === tiles) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 bg-harbor-50 text-sm text-ink dark:bg-stone-900 dark:text-cream-50">
+        <p role="status">Map unavailable right now.</p>
+        <button
+          type="button"
+          className="min-h-11 px-4 font-bold underline"
+          onClick={() => setFailed(undefined)}
+        >
+          Retry map
+        </button>
+      </div>
+    );
+  }
+
   return (
     <MapContainer
       center={[center.lat, center.lng]}
@@ -137,7 +151,16 @@ export default function LeafletMap({
       attributionControl
       style={{ height: '100%', width: '100%' }}
     >
-      <TileLayer url={dark ? DARK_TILES : LIGHT_TILES} attribution={ATTRIBUTION} />
+      <TileLayer
+        key={tiles}
+        url={tiles}
+        attribution={ATTRIBUTION}
+        className={tiles === STANDARD ? 'beacon-streets' : ''}
+        referrerPolicy="strict-origin-when-cross-origin"
+        maxZoom={19}
+        updateWhenIdle
+        eventHandlers={handlers}
+      />
       <Recenter center={center} zoom={zoom} />
       <InvalidateOnMount />
       {interactive && onPick && <ClickToPlace onPick={onPick} />}
