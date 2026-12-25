@@ -9,7 +9,7 @@ Do not publish on the map approval alone. This work is staged on top of draft PR
 - [ ] Hosted account, recovery, cross-device exchange, push and deletion tests with separately authorised test accounts.
 - [ ] Production review and approval.
 
-For 0019 first verify the deployment has a nonblank WEBHOOK_SECRET configured in each Edge Function and the corresponding database webhook header. Do not put secrets in a migration, branch or browser. Check that webhooks are Supabase insert envelopes on profiles, matches and pet_reports. Apply 0019 transactionally, deploy notify-nearby and send-welcome together with _shared, and validate using a test project with mail and FCM transports intercepted. If delivery fails, disable webhooks and retain restrictive grants. Never revert to public token access. Review prior public access and any incident obligations separately.
+For 0019 follow WEBHOOK-CUTOVER.md. The compatibility patch supersedes the legacy shared header. Keep restrictive grants on rollback. Review prior public access and incident obligations separately.
 
 ## 0020 review gates
 

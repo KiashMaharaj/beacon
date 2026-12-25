@@ -9,8 +9,6 @@ import {claim} from '../_shared/claim.ts';
 // Secrets to set (supabase secrets set ...):
 //   FCM_SERVICE_ACCOUNT   full service-account JSON (single line)
 //   APP_URL               e.g. https://beacon-six-chi.vercel.app
-//   WEBHOOK_SECRET        required shared secret; the webhook must send
-//                         it as the x-webhook-secret header
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 //
 // deno-lint-ignore-file no-explicit-any
