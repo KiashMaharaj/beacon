@@ -9,8 +9,6 @@ import {claim} from '../_shared/claim.ts';
 //   RESEND_API_KEY   a Resend API key (Resend dashboard -> API Keys)
 //   MAIL_FROM        optional, e.g. "Beacon <no-reply@usebeacon.co.za>"
 //   APP_URL          optional, e.g. https://www.usebeacon.co.za
-//   WEBHOOK_SECRET   required shared secret; the webhook must send it as
-//                    the x-webhook-secret header
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 //
 // deno-lint-ignore-file no-explicit-any
