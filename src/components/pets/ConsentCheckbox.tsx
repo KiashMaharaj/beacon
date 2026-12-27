@@ -40,7 +40,7 @@ export function ConsentCheckbox({
             Privacy Policy
           </Link>
           , and consent to the details in this report, including any contact detail I add, being
-          shared with neighbours so they can help reunite this pet.
+          shared with signed-in neighbours. They see an approximate area. Keep private details out of photos and descriptions. Anyone with the link can see species, report type and approximate area.
         </span>
       </label>
       <FieldError>{error}</FieldError>

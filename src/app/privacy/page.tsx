@@ -110,10 +110,7 @@ export default function PrivacyPage() {
 
       <Section title="What other people can see">
         <p>
-          Beacon is a community board, so <strong>pet reports and sightings are visible to other
-          users</strong> - that is how neighbours help bring pets home. Your contact details are kept
-          private until you choose to share them through the app. Please avoid including sensitive
-          personal information in free-text fields or photos.
+          Anyone with an active report link can see the species, report type and approximate area. Signed-in members can see the pet description, photo and any contact details you agree to share. The person who posted the report, the person who submitted a sighting and moderators can see that sighting. Keep personal information out of descriptions and photos.
         </p>
       </Section>
 

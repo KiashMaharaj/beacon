@@ -54,7 +54,7 @@ const groups = [
 
 function ProfileContent() {
   const router = useRouter();
-  const { user, reports, signOut, isAdmin } = useBeacon();
+  const { user, reports, feedError, moreReports, refreshFeed, signOut, isAdmin } = useBeacon();
 
   const mine = useMemo(() => reports.filter((r) => r.reporterId === user.id), [reports, user.id]);
   const handleSignOut = async () => {
@@ -125,9 +125,16 @@ function ProfileContent() {
 
         <details className="mt-6">
           <summary className="font-bold">Community activity</summary>{' '}
+          {feedError && <p role="alert">Community reports unavailable.</p>}
+          {(moreReports || feedError) && (
+            <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
+              {feedError ? 'Retry reports' : 'Load more reports'}
+            </button>
+          )}
           <div className="mt-4">
             {' '}
             {mine.length === 0 ? (
+              moreReports || feedError ? null : (
                 <Card>
                   <EmptyState
                     illustration={<PawPrint className="h-14 w-14 text-beacon-300" />}
@@ -140,6 +147,7 @@ function ProfileContent() {
                     }
                   />
                 </Card>
+              )
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {mine.map((r) => (
