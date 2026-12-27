@@ -160,7 +160,7 @@ function MissingForm() {
                 <div className="mt-4">
                   <MapView center={values.location} radiusKm={values.alertRadiusKm} />
                   <p className="mt-2 text-xs text-ink-muted">
-                    Neighbours within {values.alertRadiusKm} km will be alerted.
+                    Requested alert radius · {values.alertRadiusKm} km. Delivery is not guaranteed.
                   </p>
                 </div>
               )}
@@ -235,7 +235,7 @@ function MissingForm() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div>
             <FieldLabel htmlFor="age">Age</FieldLabel>
             <Input id="age" placeholder="e.g. 3 years" {...register('age')} />

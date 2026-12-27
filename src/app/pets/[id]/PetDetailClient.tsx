@@ -192,7 +192,7 @@ function PetDetailContent() {
           <div>
             <p className="text-sm font-bold text-ink dark:text-cream-50">Your beacon is live</p>
             <p className="text-xs text-ink-muted dark:text-stone-400">
-              Neighbours within {report.alertRadiusKm} km are being alerted.
+              Your report is visible in Community. Alert delivery is unconfirmed.
             </p>
           </div>
         </motion.div>
@@ -341,7 +341,7 @@ function PetDetailContent() {
         <p className="flex-1 text-sm text-ink-soft dark:text-stone-300">
           {sightings.length > 0
             ? `${sightings.length} sighting${sightings.length > 1 ? 's' : ''} reported by neighbours`
-            : 'No sightings yet. Seen this pet? Let the owner know.'}
+            : 'No sightings are visible to you.'}
         </p>
       </Card>
 
@@ -515,8 +515,7 @@ function PetDetailContent() {
             <>
               <p className="text-sm text-ink-soft dark:text-stone-300">
                 To protect privacy, Beacon only shares the details a neighbour chooses to. The best
-                way to help is to report a sighting - {report.reporter?.name ?? 'the owner'} is
-                notified right away.
+                way to help is to report a sighting for the owner to review.
               </p>
               <Link href={`/pets/${report.id}/sighting`} onClick={() => setShowContact(false)}>
                 <Button fullWidth size="lg">

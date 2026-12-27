@@ -92,8 +92,7 @@ function SightingContent() {
             Thank you!
           </h1>
           <p className="mt-2 max-w-xs text-[15px] text-ink-muted dark:text-stone-400">
-            {report.reporter?.name ?? 'The owner'} has been notified of your sighting of {title}. Every
-            report brings them closer to home.
+            Your sighting of {title} is saved. The person who posted the report can review it in Beacon.
           </p>
         </motion.div>
 
