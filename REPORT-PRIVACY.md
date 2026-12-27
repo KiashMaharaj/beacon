@@ -1,6 +1,6 @@
 # Report privacy release candidate
 
-Built against production 0857990 after restrict_delivery_rpc_execution, scope_profile_and_sighting_access and scope_pet_photo_listing. scripts/checkpoint.sql models those grants in the isolated fixture only. Never run it on production.
+Integrated with main 91ef3883cce3925e49991748d7a1acd167ec5114 (PR #16) from privacy head 5933c7ccaedc36aa8b98ed9d86deb576a263d3b3. The only application changes from main are the homepage, its styles and the business landing page. Security code and SQL are unchanged. The required database baseline remains 0857990 after restrict_delivery_rpc_execution, scope_profile_and_sighting_access and scope_pet_photo_listing. scripts/checkpoint.sql models those grants in the isolated fixture only. Never run it on production.
 
 This replaces overlapping report work from the older PR stack. Do not apply 0019–0022 wholesale or merge the stack on top. The operator SQL incorporates the matching and permission prerequisites from 0019, the 0020 projection and storage switch, the contact limit from 0021 and consent guard from 0022. It omits notification delivery, retirement jobs and cleanup. Future migrations must reconcile this history.
 

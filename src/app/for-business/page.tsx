@@ -7,7 +7,7 @@ export default function Partners() {
   const { signedIn } = useBeacon();
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16">
-      <header className="flex items-center justify-between py-6">
+      <header className="flex items-center justify-between py-3 sm:py-5">
         <Link href="/">
           <Wordmark />
         </Link>
@@ -19,29 +19,29 @@ export default function Partners() {
         </Link>
       </header>
       <main className="space-y-5">
-        <section className="grid items-center gap-8 rounded-2xl bg-harbor-900 p-6 text-white sm:p-8 md:grid-cols-2">
+        <section className="grid items-center gap-5 rounded-2xl bg-harbor-900 p-4 sm:gap-8 text-white sm:p-8 md:grid-cols-2">
           <div className="space-y-4">
             <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
-              Beacon for businesses · Pilot
+              Free business pilot
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Make every visit feel familiar.
+              Know what’s missing before drop-off.
             </h1>
             <p>
-              Join the free pilot. Help owners prepare, keep track of follow-ups and recognise
-              visits across Beacon.
+              Send one checklist before a visit or stay. See what the owner has shared
+              and ask for the rest in the same inbox.
             </p>
             <Link
-              className="inline-flex rounded-full bg-white px-6 py-4 font-extrabold text-harbor-900"
+              className="inline-flex rounded-full bg-white px-5 py-3 text-sm font-extrabold text-harbor-900"
               href={signedIn ? '/business' : '/welcome?mode=signup&next=business'}
             >
               {signedIn ? 'Open business inbox' : 'Set up my business'} →
             </Link>
             <p className="text-sm">
-              One authorised account per inbox. No software integration required.
+              One authorised account per inbox. No integration needed.
             </p>
           </div>
-          <aside className="space-y-2 rounded-2xl bg-cream-50 p-5 text-harbor-900">
+          <aside className="space-y-2 rounded-2xl bg-cream-50 p-4 text-sm text-harbor-900">
             <p className="text-xs font-extrabold uppercase tracking-widest">Example · Boarding</p>
             <h2 className="text-lg font-bold">Maple’s stay</h2>
             {[
@@ -50,7 +50,7 @@ export default function Partners() {
               '✓   Flea & tick treatment',
               '?   Feeding instructions',
             ].map((t) => (
-              <p key={t} className="border-t border-harbor-100 pt-3 font-bold">
+              <p key={t} className="border-t border-harbor-100 pt-2 font-bold">
                 {t}
               </p>
             ))}
@@ -59,7 +59,7 @@ export default function Partners() {
             </p>
           </aside>
         </section>
-        <h2 className="text-xl font-extrabold">Start with your next appointment</h2>
+        <h2 className="text-xl font-extrabold">What to ask for</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           {[
             ['Vet practices', 'Collect visit history and medication details ahead of a consult.'],
@@ -73,13 +73,10 @@ export default function Partners() {
             </section>
           ))}
         </div>
-        <p>
+        <p className="text-sm leading-relaxed">
           Send the private link yourself to the agreed email address. A new owner can register from
           the link. Access lasts up to seven days from creation and owners can revoke it earlier.
           Reminders stay in the app. No automatic bookings.
-        </p>
-        <p className="text-sm">
-          Rewards coming soon. Business registration is separate from rewards.
         </p>
         <Link className="block py-3 font-bold underline" href="/">
           Looking after your own pet? Return to Beacon
