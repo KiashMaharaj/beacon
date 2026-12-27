@@ -8,7 +8,6 @@ import {
   PetIDIcon,
   ShareIcon,
   MapPinIcon,
-  HeartIcon,
   SearchIcon,
 } from '@/components/ui/icons';
 import styles from './landing.module.css';
@@ -34,20 +33,20 @@ export default function Landing() {
       <main>
         <section className={styles.intro}>
           <div>
-            <p className={styles.kicker}>Pet care · South Africa</p>
-            <h1>
-              A home for your pet’s
-              <br />
-              whole life.
-            </h1>
+            <p className={styles.kicker}>Free for pet owners · South Africa</p>
+            <h1>A digital home for your pet’s whole life.</h1>
             <p>
-              From the day they join your family to the next check-up, keep their story, health
-              history and everyday care in one place.
+              Keep track of care, save favourite moments and find places to go together.
+              If a pet goes missing, neighbours can help look.
             </p>
             <div className={styles.actions}>
               <Link href={owner}>{signedIn ? 'Open my pets' : 'Start free'} →</Link>
               <Link href="/for-business">I run a business →</Link>
             </div>
+            <Link href={finder} className={styles.urgent}>
+              <SearchIcon aria-hidden="true" />
+              Lost or found a pet? Open Community →
+            </Link>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -59,57 +58,48 @@ export default function Landing() {
         </section>
         <section className={styles.columns}>
           <div>
-            <h2>For pet owners · Free</h2>
-            <Row icon={<PetIDIcon />} title="Make their profile their own">
-              Add birthdays, adoption days, health notes and documents. No provider account needed.
+            <h2>Life with your pet</h2>
+            <Row icon={<CalendarIcon />} title="See what’s due next">
+              Check the next treatment or vet visit alongside past appointments.
             </Row>
-            <Row icon={<CalendarIcon />} title="Stay on schedule">
-              Scan vet notes, review dates and plan treatments with calendar reminders.
+            <Row icon={<PetIDIcon />} title="Remember the little things">
+              Keep birthdays, adoption days and favourite memories on each pet’s timeline.
             </Row>
-            <Row icon={<ShareIcon />} title="Choose what goes out">
-              Share selected details in Beacon or make a PDF for anyone you trust.
+            <Row icon={<MapPinIcon />} title="Find places nearby">
+              Look up a local vet, groomer or park in Discover.
             </Row>
-            <Link href={owner}>Set up a pet profile →</Link>
-          </div>
-          <div>
-            <h2>For pet businesses</h2>
-            <Row icon={<ShareIcon />} title="Request records before arrival">
-              Start with a checklist for a visit, handover or stay. Send a private invitation.
-            </Row>
-            <Row icon={<CalendarIcon />} title="Follow up in one inbox">
-              Check documents, ask for missing details and leave an in-app reminder.
-            </Row>
-            <Row icon={<HeartIcon />} title="Recognise return visits">
-              Opt in to shared milestones. Owners confirm visits before they count.
-            </Row>
-            <Link href="/for-business">See the business pilot →</Link>
-          </div>
-        </section>
-        <section className={styles.local}>
-          <div>
-            <MapPinIcon />
-            <h2>Discover nearby</h2>
-            <p>
-              Find parks, cafés and pet services. Look for verified Beacon listings before arranging
-              care.
-            </p>
             <Link href={signedIn ? '/discover' : '/welcome?next=discover'}>
               Explore the directory →
             </Link>
           </div>
           <div>
-            <SearchIcon />
-            <h2>Lost or found a pet?</h2>
+            <h2>For pet businesses</h2>
+            <Row icon={<ShareIcon />} title="Prepare before arrival">
+              Send a checklist for a visit or stay. Owners choose what to share.
+            </Row>
+            <Row icon={<CalendarIcon />} title="Keep follow-ups together">
+              Review replies, ask for missing details and leave an in-app reminder.
+            </Row>
+            <Link href="/for-business">See the free business pilot →</Link>
+          </div>
+        </section>
+        <section className={styles.local}>
+          <div>
+            <h2>Why neighbours matter</h2>
             <p>
-              Start a report, compare photos and share neighbourhood sightings. Care notes stay
-              private.
+              Beacon started with lost pets. The more neighbours who use it for everyday care,
+              the more people there are to recognise a missing pet on their usual walk.
             </p>
+          </div>
+          <div>
+            <h2>How to help</h2>
+            <p>Check local reports, compare photos and share a sighting with the owner.</p>
             <Link href={finder}>Open Community →</Link>
           </div>
         </section>
         <p className={styles.note}>
-          Sharing inside Beacon lasts up to seven days from the request. Saved copies can’t be
-          recalled. Rewards coming soon.
+          Business requests expire after seven days. Owners can revoke access sooner.
+          Saved copies can’t be recalled.
         </p>
       </main>
       <footer>

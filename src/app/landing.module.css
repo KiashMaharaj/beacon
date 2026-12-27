@@ -70,9 +70,20 @@
   font-weight: 800;
   letter-spacing: -0.05em;
   margin: 12px 0 16px;
+  text-wrap: balance;
+}
+.site .urgent {
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.urgent svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 .actions {
-  margin-top: 20px;
+  margin-top: 16px;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -100,8 +111,7 @@
   margin: 16px 0;
   font-size: 14px;
 }
-.row svg,
-.local svg {
+.row svg {
   width: 21px;
   height: 21px;
   flex: none;
@@ -122,7 +132,7 @@
 }
 .local h2 {
   font-size: 17px;
-  margin: 8px 0 4px;
+  margin: 0 0 4px;
 }
 .note {
   margin: 24px 0;
@@ -138,8 +148,11 @@
   .local {
     grid-template-columns: 1fr;
   }
+  .intro {
+    gap: 12px;
+  }
   .intro img {
-    max-height: 215px;
+    max-height: 188px;
   }
   .site nav {
     gap: 10px;
@@ -161,7 +174,7 @@
     width: 32px;
   }
   .site header button {
-    width: 32px;
+    width: 40px;
   }
   .site header nav {
     gap: 6px;
