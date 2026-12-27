@@ -59,6 +59,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           'care_requests',
           'provider_profiles',
           'pet_care',
+          'provider_workspace',
           'visit_history',
           'care_followup',
           'care_network',
@@ -69,6 +70,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'provider_workspace') return reply((await db.query('select provider_workspace($1,$2,$3,$4) as value',[body.section,body.term,body.status_filter,body.page_number])).rows[0].value);
           if (table === 'visit_history')
             return reply(
               (await db.query('select visit_history($1) as value', [body.before_id ?? null]))
@@ -169,11 +171,17 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.fill('#name', 'Test');
     await shot('welcome');
     await signup(0);
-    await page.fill('[name=business]', 'Sample Clinic');
-    await page.fill('[name=town]', 'Test Town');
+    await page.fill('[name=business]', 'Willow Pet Care');
+    await page.fill('[name=town]', 'Queensburgh');
     await page.check('input[type=checkbox]');
     await shot('setup');
     await click('Save business profile');
+    await page.getByText('Your first visit starts here').waitFor();
+    await shot('empty');
+    await page.getByRole('button',{name:'Clients',exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await page.getByText('No shared pets yet').waitFor();
+    await click('Overview');
     await click('Manage listing & visits');
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:checked');
@@ -234,8 +242,21 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await review();
     await click('Mark reviewed');
     await page.getByText(/Review saved/).waitFor();
+
+    await page.getByText('View visit details').waitFor();
     await shot('dashboard');
+    await click('Clients');
+    const search=page.getByLabel('Search by pet, email or service');
+    await search.fill('nonexistent');
+    await page.getByText('No matches').waitFor();
+    await search.fill('maple');
+    await page.getByText('View visit details').waitFor();
+    await shot('clients');
+    await click('Inbox');
+    await page.getByLabel('Request status').selectOption('Reviewed');
+    await page.getByText('View visit details').waitFor();
     await page.getByRole('button', { name: /Reviewed/ }).click();
+    await shot('pet-detail');
     page.on('dialog', (d) => d.accept());
     await page
       .getByLabel('Suggest a follow-up')
@@ -244,7 +265,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Withdraw suggestion').waitFor();
     await click('Record today’s visit');
     await page.getByText(/Awaiting owner confirmation/).waitFor();
-    await click('← Back to inbox');
+    await click('← Back to workspace');
     page = owner;
     await click('Refresh');
     await page.getByRole('button', { name: /Reviewed/ }).click();
@@ -373,9 +394,46 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Rewards coming soon').waitFor();
     page = provider;
     await click('Refresh');
-    await page.getByText('No requests yet.').waitFor();
+    await page.getByText('Your first visit starts here').waitFor();
+    await click('Clients');
+    await page.getByText('No shared pets yet').waitFor();
+    assert.equal(await page.getByText(/Maple/).count(),0);
+    await page.route('**/rest/v1/rpc/provider_workspace**',r=>r.fulfill({status:503,json:{message:'fixture offline'},headers:{'access-control-allow-origin':'*'}}));
+    await click('Refresh');
+    await page.getByText(/Could not load active requests/).waitFor();
+    await shot('error');
+    await page.unroute('**/rest/v1/rpc/provider_workspace**');
+    await click('Try again');
+    await page.getByText('No shared pets yet').waitFor();
+    await q;
+    for(const [pet,service,i,stage] of [['Maple · dog','Boarding',1,'Submitted'],['Fig · cat','Grooming',2,'Reviewed'],['Coco · dog','Clinic',1,'Needs information'],['','Grooming',2,'Requested']]){
+      await as(0);
+      const id=(await db.query("insert into care_requests(business,service,owner_email,items) values('Willow Pet Care',$1,$2,'{Care routine}') returning id",[service,'user'+i+'@example.invalid'])).rows[0].id;
+      if(!pet)continue;
+      await as(i);
+      await db.query('select accept_record_invite($1)',[id]);
+      await db.query("update care_requests set stage='Submitted',packet=$1 where id=$2",[JSON.stringify({pet,details:[],dates:[],photos:[],note:''}),id]);
+      if(stage!=='Submitted'){
+        await as(0);
+        await db.query("update care_requests set stage=$1,feedback='Please confirm the care routine' where id=$2",[stage,id]);
+      }
+    }
+    await click('Overview');
+    await page.getByText('View invitation').waitFor();
+    await page.evaluate(()=>scrollTo(0,0));
+    await shot('workspace');
+    await click('Clients');
+    await page.getByText('Clients & pets').waitFor();
+    await page.getByText('View visit details').waitFor();
+    assert.equal(await page.getByText('View invitation').count(),0);
+    await shot('directory');
+    await click('Inbox');
+    await page.getByLabel('Request status').selectOption('Needs information');
+    await page.getByText('Check follow-up').waitFor();
+    await shot('followup');
+
     await page.getByRole('link', { name: 'Discover', exact: true }).click();
-    await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+    await page.getByRole('link', { name: 'Work', exact: true }).click();
     await page.waitForURL('**/business');
     page = await actor(2, process.env.DARK ? 1280 : 375);
     await page.goto(root);

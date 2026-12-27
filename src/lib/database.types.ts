@@ -214,6 +214,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      provider_workspace: { Args: {section:string;term:string;status_filter:string;page_number:number}; Returns: Json };
       visit_history: { Args: {before_id?:string}; Returns: Json };
       care_followup: { Args: {op:string;target?:string;proposed_day?:string;pet_id?:string}; Returns: Json };
       care_network: { Args: {op:string;target?:string;choice?:string}; Returns: Json };

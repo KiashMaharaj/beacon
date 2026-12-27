@@ -46,7 +46,7 @@ const groups = [
   [
     'Other spaces',
     [
-      ['/business', 'Business inbox', 'Manage a provider profile', HomeIcon],
+      ['/business', 'Business workspace', 'Clients, requests and follow-ups', HomeIcon],
       ['/home', 'Pet owner home', '', HeartIcon],
     ],
   ],
