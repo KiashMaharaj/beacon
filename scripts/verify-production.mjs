@@ -2,7 +2,6 @@
 export function verifyProduction(env) {
   if (env.VERCEL_ENV !== 'production') return;
   const browser = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const server = env.SUPABASE_SERVICE_ROLE_KEY;
   let origin;
   try {
     origin = new URL(env.NEXT_PUBLIC_SUPABASE_URL);
@@ -13,16 +12,20 @@ export function verifyProduction(env) {
     origin.protocol !== 'https:' ||
     origin.origin !== env.NEXT_PUBLIC_SUPABASE_URL ||
     origin.hostname.endsWith('.invalid') ||
-    !browser?.trim() ||
-    !server?.trim()
-  )
+    !browser?.trim()
+  ) {
     throw Error(
-      'Production requires a valid Supabase origin, browser key and private photo service credentials',
+      'Production requires a valid Supabase origin and browser key',
     );
+  }
   for (const [name, value] of Object.entries(env)) {
     if (!name.startsWith('NEXT_PUBLIC_') || !value) continue;
-    if (value.includes(server) || value.startsWith('sb_secret_'))
+    if (
+      (env.SUPABASE_SERVICE_ROLE_KEY && value.includes(env.SUPABASE_SERVICE_ROLE_KEY)) ||
+      value.startsWith('sb_secret_')
+    ) {
       throw Error('Private credentials cannot be shipped to browsers');
+    }
   }
   if (browser.split('.').length === 3) {
     let payload;

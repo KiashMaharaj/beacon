@@ -1,92 +1,64 @@
 /** @jest-environment node */
-import sharp from 'sharp';
 import { GET } from '@/app/api/report-photo/[id]/route';
 import { getServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
-
-jest.mock('@/lib/config', () => ({ supabaseUrl: 'https://pilot.invalid' }));
+jest.mock(
+  '@/lib/config',
+  () => ({ supabaseUrl: 'https://pilot.invalid', supabaseAnonKey: 'fixture' }),
+);
 jest.mock('@/lib/supabase/server', () => ({ getServerClient: jest.fn() }));
-jest.mock('@supabase/supabase-js', () => ({ createClient: jest.fn() }));
-
-const id = '00000000-0000-4000-8000-000000000003';
-const owner = '00000000-0000-4000-8000-000000000002';
-const file = id + '.jpg';
-const locator = 'https://pilot.invalid/storage/v1/object/public/pet-photos/' + owner + '/' + file;
-const read = (sighting = false) =>
-  GET(
-    new Request('https://example.invalid/api/report-photo/' + id + (sighting ? '?sighting=1' : '')),
-    { params: { id } },
-  );
-const download = jest.fn();
-const env = process.env.SUPABASE_SERVICE_ROLE_KEY;
-afterAll(() => {
-  if (env === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  else process.env.SUPABASE_SERVICE_ROLE_KEY = env;
+const id = '00000000-0000-4000-8000-000000000002';
+const read = (query = '') =>
+  GET(new Request('https://example.invalid/photo' + query), { params: { id } });
+const original = global.fetch;
+afterEach(() => {
+  global.fetch = original;
 });
-function fixture(url = locator, member = true, allowed = true) {
-  jest.clearAllMocks();
-  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture';
-  const query = (data: unknown) => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data }) }) }),
-  });
+function fixture(token?: string) {
   (getServerClient as jest.Mock).mockReturnValue({
-    auth: { getUser: async () => ({ data: { user: member ? { id } : null } }) },
-    rpc: async () => ({ data: allowed ? [{ has_photo: true }] : [] }),
-    from: () => query(allowed ? { id } : null),
+    auth: {
+      getSession: async () => ({ data: { session: token ? { access_token: token } : null } }),
+    },
   });
-  (createClient as jest.Mock).mockReturnValue({
-    from: () => query({ reporter_id: owner, photo_url: url }),
-    storage: { from: () => ({ download }) },
-  });
+  return global.fetch = jest.fn();
 }
-it('requires configuration, authentication and row visibility before storage access', async () => {
-  fixture();
-  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+it('rejects guests before calling Edge', async () => {
+  const send = fixture();
   expect((await read()).status).toBe(404);
-  expect(createClient).not.toHaveBeenCalled();
-  for (const sighting of [false, true]) {
-    for (const member of [false, true]) {
-      fixture(locator, member, false);
-      expect((await read(sighting)).status).toBe(404);
-      expect(createClient).not.toHaveBeenCalled();
-    }
-  }
+  expect(send).not.toHaveBeenCalled();
 });
-it('rejects outside, cross-owner and malformed storage locators', async () => {
-  for (const url of [
-    locator.replace(owner, id),
-    locator.replace('pilot.invalid', 'example.invalid'),
-    locator + '?query',
-    locator.replace(file, '../' + file),
-    locator + '.svg',
-  ]) {
-    fixture(url);
-    expect((await read()).status).toBe(404);
-    expect(download).not.toHaveBeenCalled();
-  }
-});
-it('strips metadata, limits dimensions and disables response caching', async () => {
-  fixture();
-  const input = await sharp({
-    create: { width: 1500, height: 50, channels: 3, background: '#eee' },
-  })
-    .jpeg()
-    .withMetadata()
-    .toBuffer();
-  expect((await sharp(input).metadata()).exif).toBeDefined();
-  download.mockResolvedValue({ data: new Blob([new Uint8Array(input)]) });
-  const response = await read();
-  expect(download).toHaveBeenCalledWith(owner + '/' + file);
-  expect(response.status).toBe(200);
-  expect(response.headers.get('cache-control')).toContain('no-store');
-  const meta = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
-  expect(meta.width).toBe(1200);
-  expect(meta.exif).toBeUndefined();
-});
-it('rejects oversized and unreadable file bytes', async () => {
-  fixture();
-  for (const blob of [new Blob(['invalid']), new Blob([new Uint8Array(8388609)])]) {
-    download.mockResolvedValue({ data: blob });
-    expect((await read(true)).status).toBe(404);
+it.each(['', '?sighting=1'])(
+  'forwards a user token to the fixed photo handler %s',
+  async (query) => {
+    const send = fixture('synthetic');
+    send.mockResolvedValue(
+      new Response(new Uint8Array([255, 216, 255]), { headers: { 'content-type': 'image/jpeg' } }),
+    );
+    const response = await read(query);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(send).toHaveBeenCalledWith(
+      'https://pilot.invalid/functions/v1/report-photo?id=' + id + '&kind=' +
+        (query ? 'sighting' : 'report'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer synthetic', apikey: 'fixture' },
+        redirect: 'error',
+        cache: 'no-store',
+      }),
+    );
+  },
+);
+it('hides upstream failures and wrong formats', async () => {
+  const send = fixture('synthetic');
+  for (
+    const reply of [
+      new Response('private', { status: 403 }),
+      new Response('html'),
+      new Response('bad', { headers: { 'content-type': 'image/jpeg' } }),
+    ]
+  ) {
+    send.mockResolvedValue(reply);
+    const result = await read();
+    expect(result.status).toBe(404);
+    expect(await result.text()).toBe('');
   }
 });
