@@ -32,6 +32,7 @@ const groups = [
     [
       ['/care', 'My pets and timelines', 'Pet IDs, visits and documents', PetIDIcon],
       ['/planner', 'Household planner', 'Dates for all your pets', CalendarIcon],
+      ['/providers', 'My providers', 'Pet connections and permissions', ShareIcon],
       ['/requests', 'My record requests', 'Review and manage access', ShareIcon],
     ],
   ],

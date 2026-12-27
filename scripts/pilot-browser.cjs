@@ -59,7 +59,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           'care_requests',
           'provider_profiles',
           'pet_care',
-          'provider_workspace',
+          'provider_workspace', 'pet_connections',
           'visit_history',
           'care_followup',
           'care_network',
@@ -70,6 +70,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'pet_connections') return reply((await db.query('select pet_connections($1,$2,$3,$4,$5) as value',[body.op,body.target,body.pet,body.consent,body.pg])).rows[0].value);
           if (table === 'provider_workspace') return reply((await db.query('select provider_workspace($1,$2,$3,$4) as value',[body.section,body.term,body.status_filter,body.page_number])).rows[0].value);
           if (table === 'visit_history')
             return reply(
@@ -136,7 +137,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           const rows = (await db.query(stmt, vals)).rows;
           return reply(req.headers().accept?.includes('object') ? rows[0] : rows);
         } catch (e) {
-          console.log('adapter', e.message.slice(0, 120));
+          console.log('Fixture adapter error', table);
           return r.fulfill({ status: 400, json: { message: 'fixture failed' } });
         }
       });
@@ -203,15 +204,25 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await click('Create invitation link');
     const url = await page.getByLabel('Invitation link').inputValue();
     assert(url.startsWith(root + '/invite#'));
-    await shot('link');
+    const png=require('pngjs').PNG.sync.read(await page.getByTestId('invite-qr').screenshot());
+    const decoded=require('jsqr')(new Uint8ClampedArray(png.data),png.width,png.height);
+    assert(decoded?.data===url);
     const owner = (page = await actor(1, Number(process.env.OWNER_WIDTH || 1366)));
-    await page.goto(url);
+    await page.goto(decoded.data);
+    await page.waitForFunction(()=>location.hash==='');
     await shot('accept');
     await click('Create an account');
     await signup(1);
     await click('Accept and view request');
     await page.fill('[name=name]', 'Maple');
     await click('Save pet and continue');
+    await page.getByLabel('Pet to link').selectOption({index:1});
+    assert(await page.getByText('Link pet',{exact:true}).isDisabled());
+    await page.getByLabel(/Show Maple/).check();
+    await page.getByText(/Connect with Willow/).evaluate(el=>el.scrollIntoView({block:'start'}));
+    await shot('consent');
+    await click('Link pet');
+    await page.getByText(/Pet linked/).waitFor();
     async function send(msg) {
       await page.getByLabel('Your answer').fill(msg);
       await shot('pack');
@@ -246,6 +257,8 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('View visit details').waitFor();
     await shot('dashboard');
     await click('Clients');
+    await page.getByText(/Maple.*since/).waitFor();
+    await shot('roster');
     const search=page.getByLabel('Search by pet, email or service');
     await search.fill('nonexistent');
     await page.getByText('No matches').waitFor();
@@ -389,6 +402,13 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     page.on('dialog', (d) => d.accept());
     await click('Revoke and delete');
     await page.getByText(/Request removed/).waitFor();
+    await page.goto(root+'/profile');
+    await click('My providers');
+    await page.getByText(/Maple.*since/).waitFor();
+    await shot('providers');
+    await click('Unlink');
+    await page.getByText('Pet unlinked.').waitFor();
+    await page.getByText(/Open a verified provider/).waitFor();
     await page.goto(root + '/home');
     await page.getByRole('link', { name: /Rewards/ }).click();
     await page.getByText('Rewards coming soon').waitFor();
@@ -542,9 +562,8 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(
-      e.message.slice(0, 400),
-      page.url(),
-      (await page.locator('body').innerText()).slice(0, 550),
+      e.name, e.stack?.match(/pilot-browser[.]cjs:[0-9]+/)?.[0],
+      new URL(page.url()).pathname,
     );
     process.exitCode = 1;
   } finally {

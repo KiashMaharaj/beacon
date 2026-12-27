@@ -1,4 +1,5 @@
 'use client';
+import { Connections } from './Connections';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getBrowserClient } from '@/lib/supabase/client';
@@ -206,6 +207,7 @@ export function Workspace({
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0">
+          {directory && <Connections provider />}
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold">
               {overview ? 'Visit preparation' : directory ? 'Clients & pets' : 'All requests'}
@@ -218,7 +220,7 @@ export function Workspace({
             {overview
               ? 'Active requests, with new submissions first.'
               : directory
-                ? 'One entry per active share. Only owners who submitted a pack appear here.'
+                ? 'Search time-limited shares below. Each entry represents one submitted pack.'
                 : 'Includes unanswered invitations. Only the owner can choose what to share.'}
           </p>
           {!overview && (
