@@ -32,6 +32,7 @@ const initial = {
   packet: null,
 };
 function mockClient(row: object) {
+  row = { ...row, provider_id: 'test', expires_at: initial.expires_at };
   const table = {
     select: jest.fn().mockReturnThis(),
     order: jest.fn().mockReturnThis(),
@@ -44,14 +45,26 @@ function mockClient(row: object) {
     maybeSingle: async () => ({ data: row }),
     data: [row],
   };
-  (getBrowserClient as jest.Mock).mockReturnValue({ from: () => table });
+  (getBrowserClient as jest.Mock).mockReturnValue({
+    from: () => table,
+    rpc: jest
+      .fn()
+      .mockResolvedValue({
+        data: {
+          rows: [{ ...initial, stage: 'Submitted', pet: 'Milo · dog' }],
+          matches: 1,
+          review: 1,
+          owners: 1,
+        },
+      }),
+  });
   window.scrollTo = jest.fn();
   return table;
 }
 it('requires consent again after changes and resets all selections when changing pet', async () => {
   const db = mockClient(initial);
   render(<Exchange />);
-  fireEvent.click(await screen.findByRole("button",{name:/Sample/}));
+  fireEvent.click(await screen.findByRole('button', { name: /Sample/ }));
   window.confirm = jest.fn(() => true);
   fireEvent.click(await screen.findByLabelText(/Allergies/));
   const review = () => fireEvent.click(screen.getByText(/Review pack/));
@@ -93,7 +106,7 @@ it('requires feedback for incomplete records and saves only the review', async (
     packet: { pet: 'Milo · dog', details: [], dates: [], photos: [], note: '' },
   });
   render(<Exchange business />);
-  fireEvent.click(await screen.findByRole("button",{name:/Sample/}));
+  fireEvent.click(await screen.findByRole('button', { name: /Milo/ }));
   const more = await screen.findByText('Request more information');
   expect(more).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Feedback to owner'), {

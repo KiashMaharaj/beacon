@@ -20,6 +20,7 @@ async function setup() {
     ]);
   for (const name of ['0014_pet_care', '0015_care_requests', '0016_provider_pilot', '0017_connected_care','0018_provider_followups'])
     await db.exec(readFileSync('supabase/migrations/' + name + '.sql', 'utf8'));
+  await db.exec(readFileSync("supabase/ops/provider_workspace.sql","utf8"));
   const as = (i) =>
     db.exec(
       `reset role;set role authenticated;set test.sub='${ids[i]}';set test.email='user${i}@example.invalid'`,

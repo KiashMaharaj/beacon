@@ -182,7 +182,7 @@ export default function WelcomePage() {
               <div className="grid grid-cols-3 gap-1 rounded-2xl bg-harbor-100 p-1 dark:bg-stone-800 md:grid-cols-1">
                 {[
                   ['Pet owner', '/home', 'Manage pet IDs and care dates'],
-                  ['Business', '/business', 'Set up an inbox for visits and records'],
+                  ['Business', '/business', 'Prepare visits and follow up with clients'],
                   ['Explore', '/discover', 'Browse places and set up later'],
                 ].map(([label, url, hint]) => (
                   <button
@@ -220,7 +220,7 @@ export default function WelcomePage() {
                 : destination === '/invite'
                   ? 'Use your invited email. After confirmation return to the invitation to review the request.'
                   : destination === '/business'
-                    ? 'Open the free business pilot to request records from pet owners and review submissions.'
+                    ? 'Set up your workspace to invite owners, review shared details and follow up.'
                     : destination === '/requests'
                       ? 'Review provider requests or prepare a private record pack.'
                       : destination === '/community'
