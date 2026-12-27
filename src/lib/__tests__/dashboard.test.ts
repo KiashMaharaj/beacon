@@ -30,3 +30,15 @@ it('keeps places and suburbs in one maps query', () => {
     'Cafés near Sea Point & surrounds',
   );
 });
+
+it('preserves only exact community report and sighting destinations',()=>{
+ const path='/pets/00000000-0000-4000-8000-000000000003';
+ for(const p of [path,path+'/sighting']){
+ expect(destination(new URL(loginPath(p),'https://example.invalid').searchParams.get('next'))).toBe(p);
+ expect(safeDestination(p)).toBe(p);
+ }
+ for(const p of [path+'/edit',path+'?next=evil',path+'%2f..','/'+path,'/pets/abc']){
+ expect(destination(p)).toBe('/home');
+ expect(safeDestination(p)).toBe('/home');
+ }
+});

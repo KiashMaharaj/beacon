@@ -86,22 +86,23 @@ export function LocationPicker({
     }
   };
 
+  const [denied,setDenied]=useState(false);
   const useMyLocation = () => {
-    if (!('geolocation' in navigator)) return;
+    setDenied(false);if (!('geolocation' in navigator)) return setDenied(true);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         await placePin(pos.coords.latitude, pos.coords.longitude, 'My current location');
         setLocating(false);
       },
-      () => setLocating(false),
+      () => {setLocating(false);setDenied(true)},
       { enableHighAccuracy: true, timeout: 8000 },
     );
   };
 
   return (
     <div className="space-y-3">
-      {/* Search */}
+      {denied&&<p role="status">Location unavailable. Search for an area or tap the map.</p>}
       <div ref={boxRef} className="relative">
         <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" />
         <Input
