@@ -28,6 +28,7 @@ create function storage.foldername(text) returns text[] language sql immutable a
     null,
   );
   await exec(patch);
+  await exec(fs.readFileSync("supabase/ops/provider_connections.sql","utf8"));
   const ids = [];
   for (let i = 0; i < 4; i++)
     ids.push(

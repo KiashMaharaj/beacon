@@ -1,4 +1,5 @@
 'use client';
+import { Offer } from './Connections';
 import { Followup } from './Followup';
 import { Workspace, type View } from './Workspace';
 import { Visit } from './Network';
@@ -648,6 +649,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             {business && active.stage === 'Requested' && (
               <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
                 <h3 className="font-extrabold">Send the invitation</h3>
+                <Offer key={'offer'+active.id} id={active.id} />
                 <p>
                   Copy this link into a private message to the address above. They can register or
                   log in using that email. No email has been sent. Once accepted, use My requests
@@ -681,7 +683,8 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                 sharing.
               </p>
             )}
-            {!business && <p className={muted}>Provider access ends {date(active.expires_at)}</p>}
+            {!business && <p className={muted}>Record access ends {date(active.expires_at)}</p>}
+            {!business && <Offer key={'offer'+active.id} id={active.id} pets={pets} />}
             {business && active.submitted_at && (
               <p className={muted}>
                 Submission {active.revisions} · {date(active.submitted_at)}

@@ -1,6 +1,7 @@
 const destinations = {
   invite: '/invite',
   business: '/business',
+  providers: '/providers',
   requests: '/requests',
   home: '/home',
   rewards: '/rewards',
