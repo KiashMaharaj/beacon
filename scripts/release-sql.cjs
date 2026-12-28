@@ -4,7 +4,7 @@ const { join } = require('node:path');
 const { createHash } = require('node:crypto');
 
 function releaseSQL() {
-  return ['report-privacy', 'provider_workspace', 'provider_connections', 'account_settings', 'delivery-claims']
+  return ['report-privacy', 'provider_workspace', 'provider_connections', 'account_settings', 'delivery-claims', 'launch-permissions']
     .map((name) => {
       let sql = readFileSync(join(__dirname, '../supabase/ops', name + '.sql'), 'utf8');
       if (name === 'provider_connections') {

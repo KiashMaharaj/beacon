@@ -40,14 +40,16 @@ test('Rewind fails closed and can retry', async () => {
 test('preview opt-in is per account, reversible and never persists the sample text', () => {
   const { rerender } = render(<Neighbourhood key="one" account="one" />);
   fireEvent.click(screen.getByText(/Beacon Neighbourhood/));
+  expect(screen.getByLabelText('Approximate region')).toHaveValue('South Africa');
+  expect(screen.getAllByRole('option')).toHaveLength(10);
   fireEvent.change(screen.getByLabelText('Approximate region'), {
-    target: { value: 'Westville' },
+    target: { value: 'Eastern Cape' },
   });
   fireEvent.change(screen.getByLabelText(/Edit sample tip/), {
     target: { value: 'Temporary edit' },
   });
-  fireEvent.click(screen.getByText('Opt in to Westville preview'));
-  expect(localStorage.getItem('beacon.digest.preview.one')).toBe('Westville');
+  fireEvent.click(screen.getByText('Opt in to Eastern Cape preview'));
+  expect(localStorage.getItem('beacon.digest.preview.one')).toBe('Eastern Cape');
   rerender(<Neighbourhood key="two" account="two" />);
   expect(screen.queryByText('Temporary edit')).toBeNull();
   screen.getByText('Preview off');

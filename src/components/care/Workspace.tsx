@@ -307,9 +307,12 @@ export function Workspace({
                 ) : result.waiting ? (
                   <button
                     className="min-h-11 text-sm font-bold underline"
-                    onClick={() => choose('Clients')}
+                    onClick={() => {
+                      choose('Inbox');
+                      filter(result.rows.some((row) => row.stage === 'Requested') ? 'Requested' : 'Needs information');
+                    }}
                   >
-                    See clients →
+                    Check waiting requests →
                   </button>
                 ) : (
                   activeTrial && (
