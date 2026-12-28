@@ -182,7 +182,7 @@ export default function WelcomePage() {
               <div className="grid grid-cols-3 gap-1 rounded-2xl bg-harbor-100 p-1 dark:bg-stone-800 md:grid-cols-1">
                 {[
                   ['Pet owner', '/home', 'Manage pet IDs and care dates'],
-                  ['Business', '/business', 'Prepare visits and follow up with clients'],
+                  ['Business', '/business', 'Manage clients, visits and follow-ups'],
                   ['Explore', '/discover', 'Browse places and set up later'],
                 ].map(([label, url, hint]) => (
                   <button
@@ -212,7 +212,13 @@ export default function WelcomePage() {
         >
           <div className="mb-6 text-left">
             <h1 className="font-display text-xl font-extrabold text-ink dark:text-cream-50">
-              {mode === 'signup' ? 'Create your account' : 'Welcome back'}
+              {destination === '/business'
+                ? mode === 'signup'
+                  ? 'Start your business workspace'
+                  : 'Business sign-in'
+                : mode === 'signup'
+                  ? 'Create your account'
+                  : 'Welcome back'}
             </h1>
             <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
               {destination === '/discover'
@@ -220,7 +226,7 @@ export default function WelcomePage() {
                 : destination === '/invite'
                   ? 'Use your invited email. After confirmation return to the invitation to review the request.'
                   : destination === '/business'
-                    ? 'Set up your workspace to invite owners, review shared details and follow up.'
+                    ? 'Use one Beacon account for work and your own pets. Start with an existing client, then track visits and agree the next check-in.'
                     : destination === '/requests'
                       ? 'Review provider requests or prepare a private record pack.'
                       : destination === '/community'
