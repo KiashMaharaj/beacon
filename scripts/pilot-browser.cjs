@@ -165,13 +165,14 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     return p;
   }
   let click = (t) => page.getByText(t, { exact: true }).first().click();
+  const ordinary=process.env.UNVERIFIED==='1';
   async function shot(name) {
     await page.waitForTimeout(400);
     const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log(name, excess);
     assert.equal(excess, 0);
     await page.screenshot({
-      path: '/tmp/' + (process.env.DARK ? 'dark' : 'light') + name + '.jpg',
+      path: '/tmp/fix' + (ordinary?'ordinary':'verified') + (process.env.DARK ? 'dark' : 'light') + name + '.jpg',
     });
   }
   async function signup(i) {
@@ -202,6 +203,20 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     const settings=page.locator('summary').filter({hasText:'Business settings'});
     await settings.press('Enter');
     const interest=page.getByLabel('My plan preference');
+    if(ordinary){
+      const endpoint='**/rest/v1/rpc/account_setting**';
+      await page.route(endpoint,r=>r.fulfill({status:503,json:{message:'fixture offline'},headers:{'access-control-allow-origin':'*'}}));
+      await interest.selectOption('starter');
+      const error = page.getByRole('status').filter({hasText:'Trial status unavailable'});
+      await error.waitFor();
+      assert(await page.getByRole('button',{name:'New request'}).isDisabled());
+      assert.equal(await page.getByText(/Founding trial.*ends/).count(),0);
+      await shot('unavailable');
+      await page.unroute(endpoint);
+      await error.getByRole('button',{name:'Refresh'}).click();
+      await settings.waitFor();
+      await settings.press('Enter');
+    }
     await interest.selectOption('starter');
     await page.getByText(/Preference saved/).waitFor();
     const listing=page.getByLabel('Public listing URL');
@@ -238,20 +253,30 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText(/Private suggestion/).waitFor();
     await shot('listing');
     await q;
-    await db.exec(
+    if(!ordinary) await db.exec(
       "reset role;insert into verified_places values('fictional-test',now()+interval '1 day');insert into beacon_pilot.directory select account,'fictional-test',business from provider_profiles",
     );
     await click('New request');
     await page.fill('[name=email]', 'user1@example.invalid');
     await page.check('input[type=checkbox]');
+    const decision=page.waitForResponse(res=>res.url().includes('/rpc/pet_connections') && res.request().method()==='POST' && res.request().postDataJSON().op==='offer');
     await click('Create invitation link');
     const url = await page.getByLabel('Invitation link').inputValue();
     assert(url.startsWith(root + '/invite#'));
+    const offer=await decision;
+    assert(offer.ok());
+    let destination=url;
+    if(ordinary){
+      assert((await offer.json())===null);
+      assert.equal(await page.getByTestId('invite-qr').count(),0);
+    }else{
     const png=require('pngjs').PNG.sync.read(await page.getByTestId('invite-qr').screenshot());
     const decoded=require('jsqr')(new Uint8ClampedArray(png.data),png.width,png.height);
     assert(decoded?.data===url);
+    destination=decoded.data;
+    }
     const owner = (page = await actor(1, Number(process.env.OWNER_WIDTH || 1366)));
-    await page.goto(decoded.data);
+    await page.goto(destination);
     await page.waitForFunction(()=>location.hash==='');
     await shot('accept');
     await click('Create an account');
@@ -259,6 +284,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await click('Accept and view request');
     await page.fill('[name=name]', 'Maple');
     await click('Save pet and continue');
+    if(!ordinary){
     await page.getByLabel('Pet to link').selectOption({index:1});
     assert(await page.getByText('Link pet',{exact:true}).isDisabled());
     await page.getByLabel(/Show Maple/).check();
@@ -266,6 +292,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('consent');
     await click('Link pet');
     await page.getByText(/Pet linked/).waitFor();
+    }
     async function send(msg) {
       await page.getByLabel('Your answer').fill(msg);
       await shot('pack');
@@ -283,6 +310,25 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.getByText('Mark reviewed').waitFor();
     }
     await review();
+    if(ordinary){
+      await page.getByText(/Maple/).first().waitFor();
+      await shot('standalone');
+      await click('Mark reviewed');
+      await page.getByText(/Review saved/).waitFor();
+      await page.goto(root+'/business');
+      await click('Clients');
+      await page.getByText('No linked pets yet.').waitFor();
+      await page.getByText('View visit details').waitFor();
+      await shot('independent');
+      page=owner;
+      await page.goto(root+'/profile');
+      await click('My providers');
+      await page.getByText(/Open a verified provider/).waitFor();
+      assert.equal(await page.getByRole('link',{name:'More',exact:true}).getAttribute('aria-current'),'page');
+      await shot('moreselected');
+      console.log('PASS unverified invitation, no QR, independent pack, no automatic connection, trial retry and More');
+      return;
+    }
     await page.getByLabel('Feedback to owner').fill('Please confirm date');
     await click('Request more information');
     await page.getByText(/Review saved/).waitFor();
@@ -467,6 +513,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.goto(root+'/profile');
     await click('My providers');
     await page.getByText(/1 confirmed on this page/).waitFor();
+    assert.equal(await page.getByRole('link',{name:'More',exact:true}).getAttribute('aria-current'),'page');
     const expand=async term=>{
       const el=page.locator('summary').filter({hasText:term}).first();
       await el.waitFor({state:'visible'});

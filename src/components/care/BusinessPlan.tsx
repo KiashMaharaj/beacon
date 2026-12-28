@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { z } from 'zod';
 import { setting, mapsListing } from '@/lib/account';
 import { Button } from '@/components/ui/Button';
@@ -19,58 +19,67 @@ export function BusinessPlan({
   const [url, edit] = useState('');
   const [message, say] = useState('');
   const [busy, wait] = useState(false);
-  async function update(op: string, val: string | null = null) {
-    wait(true);
-    say('');
-    try {
-      const data = schema.parse(await setting(op, val));
-      set(data);
-      access(data.active);
-      if (op !== 'preference') edit(data.listing || '');
-      if (op === 'preference')
-        say('Preference saved. No charge or plan change.');
-      if (op === 'listing')
+  const sequence = useRef(0);
+  const update = useCallback(
+    async (op: string, val: string | null = null) => {
+      const request = ++sequence.current;
+      if (op === 'plan') {
+        access(false);
+        set(undefined);
+      }
+      wait(true);
+      say('');
+      try {
+        const data = schema.parse(await setting(op, val));
+        if (request !== sequence.current) return;
+        if (data.active && Date.parse(data.ends) <= Date.now()) throw Error();
+        set(data);
+        access(data.active);
+        if (op !== 'preference') edit(data.listing || '');
+        if (op === 'preference')
+          say('Preference saved. No charge or plan change.');
+        if (op === 'listing')
+          say(
+            val
+              ? 'Link saved. Ownership remains unverified.'
+              : 'Listing disconnected.',
+          );
+      } catch {
+        if (request !== sequence.current) return;
+        set(undefined);
+        access(false);
         say(
-          val
-            ? 'Link saved. Ownership remains unverified.'
-            : 'Listing disconnected.',
+          'Trial status unavailable. New invitations and service reminders are paused. Refresh to check your settings.',
         );
-    } catch {
-      say('Unable to confirm changes. Refresh to check your settings.');
-    } finally {
-      wait(false);
-    }
-  }
+      } finally {
+        if (request === sequence.current) wait(false);
+      }
+    },
+    [access],
+  );
   useEffect(() => {
-    let active = true;
-    setting('plan')
-      .then((raw) => {
-        if (active) {
-          const p = schema.parse(raw);
-          set(p);
-          access(p.active);
-          edit(p.listing || '');
-        }
-      })
-      .catch(() => {
-        if (active) say('Business settings unavailable.');
-      });
-    return () => {
-      active = false;
-    };
-  }, [access]);
+    const invalidate = () => { sequence.current += 1; };
+    update('plan');
+    return invalidate;
+  }, [update]);
   useEffect(() => {
     if (!plan?.active) return;
+    const remaining = () => Date.parse(plan.ends) - Date.now();
+    function check() {
+      if (remaining() <= 0) update('plan');
+    }
     const timer = setTimeout(
       () => update('plan'),
-      Math.max(
-        500,
-        Math.min(86400000, Date.parse(plan.ends) - Date.now() + 1000),
-      ),
+      Math.max(1, Math.min(86400000, remaining())),
     );
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan]);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [plan, update]);
   const href = plan?.listing && mapsListing(plan.listing);
   return (
     <section className="rounded-2xl border border-current/15 px-4 py-2 text-sm">
