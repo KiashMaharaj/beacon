@@ -38,7 +38,7 @@ test('trial expiry clears active controls immediately, fails closed and retries'
     jest.advanceTimersByTime(5000);
   });
   expect(access).toHaveBeenLastCalledWith(false);
-  expect(screen.queryByText(/Founding trial/)).toBeNull();
+  expect(screen.queryByText(/Free trial/)).toBeNull();
   await act(async () => {
     reject(Error('offline'));
   });
@@ -47,6 +47,6 @@ test('trial expiry clears active controls immediately, fails closed and retries'
   await act(async () => {
     fireEvent.click(screen.getByText('Refresh'));
   });
-  screen.getByText(/Founding trial · ended/);
+  screen.getByText(/Free trial · ended/);
   expect(access).toHaveBeenLastCalledWith(false);
 });

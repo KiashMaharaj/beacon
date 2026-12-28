@@ -118,7 +118,7 @@ export function BusinessPlan({
           </div>
           <details>
             <summary className="cursor-pointer py-3 font-bold">
-              Founding trial · {plan.active ? 'ends' : 'ended'}{' '}
+              Free trial · {plan.active ? 'ends' : 'ended'}{' '}
               {new Date(plan.ends).toLocaleDateString('en-ZA', {
                 dateStyle: 'medium',
                 timeZone: 'Africa/Johannesburg',

@@ -59,7 +59,7 @@ function Setup({
       <p className={muted}>
         {profile
           ? 'Keep your details recognisable to clients.'
-          : 'Your 90 free days start when you save. Invite a family you already serve, prepare for their visit and agree on a follow-up. No card or automatic renewal.'}
+          : 'Use the business name your clients know. You can invite your first family after saving. Your free 90 days start then. No card or automatic renewal.'}
       </p>
       <label className="block font-bold">
         Business name
