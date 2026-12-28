@@ -67,7 +67,58 @@ const assert = require('node:assert/strict');
   assert.equal(await call('unlink', item.id), false);
   await as(0);
   const [row] = await call('roster');
-  assert.deepEqual(Object.keys(row).sort(), ['name', 'since', 'species']);
+  assert.deepEqual(Object.keys(row).sort(), [
+    'due',
+    'id',
+    'missing',
+    'name',
+    'service',
+    'since',
+    'species',
+    'version',
+  ]);
+  const action = (op, version, extra = {}) =>
+    call(op, item.id, null, { version, ...extra });
+  const now = await value(
+    "select (now() at time zone 'Africa/Johannesburg')::date::text",
+  );
+  const current = async (op) => (await call(op))[0];
+  assert.equal(await action('send', row.version, { due: now }), false);
+  assert.equal(await action('enable', row.version), false);
+  await as(2);
+  assert.equal(await action('missing', row.version), false);
+  await as(1);
+  assert.equal(await action('enable', row.version), true);
+  assert.equal(await action('missing', row.version), false);
+  assert.equal(await action('missing', (await current('mine')).version), true);
+  const v = (await current('mine')).version;
+  assert.equal(await action('send', v, { due: now }), false);
+  await as(2);
+  assert.equal(await action('send', v, { due: now }), false);
+  await as(0);
+  assert((await current('roster')).missing);
+  assert.equal(await action('send', v, { due: '2000-01-01' }), false);
+  assert.equal(await action('send', v, { due: now, text: 'promo' }), false);
+  assert.equal(await action('send', v, { due: now }), true);
+  assert.equal(await action('send', v, { due: now }), false);
+  await as(1);
+  assert.equal((await current('mine')).due, now);
+  await as(0);
+  assert.equal(
+    await action('withdraw', (await current('roster')).version),
+    true,
+  );
+  assert.equal(
+    await action('send', (await current('roster')).version, { due: now }),
+    false,
+  );
+  await as(1);
+  assert.equal((await current('mine')).due, null);
+  assert.equal(await action('clear', (await current('mine')).version), true);
+  assert.equal(await action('disable', (await current('mine')).version), true);
+  await as(0);
+  assert.equal((await current('roster')).missing, null);
+  assert.equal((await current('roster')).service, false);
   assert.equal(row.name, 'Maple');
   assert.equal(await call('unlink', item.id), false);
   await db.exec(
@@ -85,6 +136,48 @@ const assert = require('node:assert/strict');
   assert.equal(await link(), null);
   await as(0);
   assert.deepEqual(await call('roster'), []);
+  const next = await create();
+  await as(1);
+  assert.equal(
+    await value("select accept_record_invite('" + next + "')"),
+    true,
+  );
+  assert.equal(await link(next), true);
+  const another = await current('mine');
+  const change = (op, version) =>
+    call(op, another.id, null, {
+      version,
+      ...(op === 'send' ? { due: now } : {}),
+    });
+  assert.equal(await change('enable', another.version), true);
+  await as(0);
+  const token = (await current('roster')).version;
+  assert.equal(await change('send', token), false); // reconnect cannot reset limit
+  await db.exec(`reset role;update beacon_pilot.pet_links set last_sent=now()-interval '8 days' where revoked_at is not null;
+  insert into beacon_pilot.pet_links(source_request,owner_id,provider_id,pet_key,snapshot,last_sent,revoked_at)
+   select gen_random_uuid(),owner_id,provider_id,gen_random_uuid(),snapshot,now(),now()
+   from beacon_pilot.pet_links cross join generate_series(1,20) where revoked_at is null`);
+  await as(0);
+  assert.equal(await change('send', token), false);
+  await db.exec(
+    "reset role;update beacon_pilot.pet_links set last_sent=now()-interval '8 days' where revoked_at is not null",
+  );
+  await as(0);
+  assert.equal(await change('send', token), true);
+  await as(1);
+  assert.equal(await change('disable', (await current('mine')).version), true);
+  assert.equal((await current('mine')).due, null);
+  assert.equal(
+    await change('disconnect', (await current('mine')).version),
+    false,
+  );
+  await as(0);
+  assert.equal(
+    await change('disconnect', (await current('roster')).version),
+    true,
+  );
+  await as(1);
+  assert.deepEqual(await call('mine'), []);
   console.log(
     'PASS verified QR, dual roles, isolation, stale consent, expiry, projection, verification lapse, unlink and replay',
   );

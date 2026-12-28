@@ -17,6 +17,11 @@ const summary = z.object({
   name: z.string(),
   species: z.string(),
   since: z.string(),
+  id: z.string().uuid(),
+  version: z.string().uuid(),
+  service: z.boolean(),
+  missing: z.string().nullable(),
+  due: z.string().nullable(),
 });
 const mine = summary
   .merge(details)
@@ -236,7 +241,8 @@ export function Connections({ provider = false }: { provider?: boolean }) {
         {provider ? 'Ongoing connections' : 'Connected pets'}
       </h2>
       <p>
-        Only the name and species saved at linking are visible until unlinking.{' '}
+        Connections share a saved name and species. Service reminders and
+        missing status require separate permission.{' '}
         {provider ? (
           'Record access is separate.'
         ) : (
@@ -265,10 +271,10 @@ export function Connections({ provider = false }: { provider?: boolean }) {
         Array.from(groups, ([key, list]) => (
           <div key={key}>
             <h3 className="font-bold">{key}</h3>
-            {list.map((r, i) => (
+            {list.map((r) => (
               <div
                 className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 py-3"
-                key={i}
+                key={r.id}
               >
                 <div className="min-w-0">
                   {'business' in r && (
@@ -282,7 +288,14 @@ export function Connections({ provider = false }: { provider?: boolean }) {
                     {new Date(r.since).toLocaleDateString('en-ZA')}
                   </p>
                 </div>
-                {'id' in r && (
+                <Controls
+                  row={r}
+                  done={(message) => {
+                    say(message);
+                    reload(page);
+                  }}
+                />
+                {'business' in r && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -333,5 +346,142 @@ export function Connections({ provider = false }: { provider?: boolean }) {
         )}
       </div>
     </section>
+  );
+}
+
+function Controls({ row, done }: { row: Row; done: (m: string) => void }) {
+  const [date, set] = useState('');
+  const [busy, wait] = useState(false);
+  const owner = 'business' in row;
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Africa/Johannesburg',
+  }).format(new Date());
+  async function act(op: string) {
+    if (
+      (op === 'missing' || op === 'disconnect') &&
+      !confirm(
+        op === 'missing'
+          ? 'Tell this business your pet is missing for seven days? This private flag creates no public report.'
+          : 'End this connection? Separate record shares keep their current expiry.',
+      )
+    )
+      return;
+    wait(true);
+    try {
+      const ok = await call(op, row.id, null, {
+        version: row.version,
+        ...(op === 'send' ? { due: date } : {}),
+      });
+      if (ok !== true) throw Error();
+      done(
+        op === 'send'
+          ? 'Posted in My providers. No message was sent outside Beacon.'
+          : 'Connection updated.',
+      );
+    } catch {
+      done(
+        'Unable to update. Check the latest permissions, date and reminder limits.',
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="w-full space-y-2">
+      {row.missing && (
+        <p className="font-bold text-orange-800 dark:text-orange-200">
+          Owner reports missing · until{' '}
+          {new Date(row.missing).toLocaleDateString('en-ZA')}
+        </p>
+      )}
+      {row.due && (
+        <div className="rounded-xl bg-harbor-50 px-3 py-2 text-harbor-900">
+          <strong>Service follow-up · {row.due}</strong>
+          <p>Check in with the business. No appointment is booked.</p>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => act(owner ? 'dismiss' : 'withdraw')}
+          >
+            {owner ? 'Dismiss reminder' : 'Withdraw reminder'}
+          </Button>
+        </div>
+      )}
+      <details>
+        <summary className="cursor-pointer py-3 font-semibold">
+          {owner ? 'Sharing preferences' : 'Manage connection'} · reminders{' '}
+          {row.service ? 'on' : 'off'}
+        </summary>
+        <fieldset disabled={busy} className="space-y-3">
+          {owner ? (
+            <>
+              <p>
+                Allow in-app service dates here only. No offers or emails.
+                Turning this off clears any pending date.
+              </p>
+              <Button
+                size="sm"
+                disabled={!row.active && !row.service}
+                onClick={() => act(row.service ? 'disable' : 'enable')}
+              >
+                {row.service ? 'Stop reminders' : 'Allow service reminders'}
+              </Button>
+              <p>
+                Share a temporary missing status with this provider only. No
+                address, contact details or public post.
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!row.active && !row.missing}
+                onClick={() => act(row.missing ? 'clear' : 'missing')}
+              >
+                {row.missing ? 'Clear missing status' : 'Share missing status'}
+              </Button>
+            </>
+          ) : (
+            <>
+              {row.service && !row.due ? (
+                <>
+                  <label className="block">
+                    Follow-up date (South Africa)
+                    <input
+                      className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-current/20 bg-transparent px-2"
+                      type="date"
+                      value={date}
+                      min={today}
+                      onChange={(e) => set(e.target.value)}
+                    />
+                  </label>
+                  <p>
+                    Appears in My providers. Choose a date within 90 days. One
+                    per pet each week, up to 20 per business per day.
+                  </p>
+                  <Button
+                    size="sm"
+                    disabled={!date || date < today}
+                    onClick={() => act('send')}
+                  >
+                    Post service reminder
+                  </Button>
+                </>
+              ) : (
+                !row.service && (
+                  <p>The owner has not enabled service reminders.</p>
+                )
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => act('disconnect')}
+              >
+                End connection
+              </Button>
+            </>
+          )}
+        </fieldset>
+      </details>
+    </div>
   );
 }
