@@ -50,7 +50,12 @@ create index reports_by_owner on public.pet_reports(reporter_id,created_at desc)
 -- Anonymous previews require an exact ID. Only authenticated members get descriptive fields.
 create function beacon_pilot.community_reports(target uuid, before_time timestamptz, before_id uuid)
 returns setof jsonb language sql stable security definer set search_path='' as $$
- with viewer as (select auth.uid() uid, public.is_admin() moderator)
+ with member as materialized (
+   select beacon_pilot.email() is not null as confirmed
+ ), viewer as (
+   select case when confirmed then auth.uid() end uid,
+     case when confirmed then public.is_admin() else false end moderator from member
+ )
  select case when r.reporter_id=v.uid or v.moderator then to_jsonb(r)-'photo_url'
  else jsonb_build_object('id',r.id,'kind',r.kind,'species',r.species,'status',r.status,
  'last_seen_lat',round(r.last_seen_lat::numeric,2),'last_seen_lng',round(r.last_seen_lng::numeric,2),

@@ -40,9 +40,10 @@ async function fixture(pilot = false) {
   const key = ids[0] + '/' + ids[1] + '.png';
   const url = 'https://pilot.invalid/storage/v1/object/public/pet-photos/' + key;
   await exec('begin');
-  await db.query("insert into auth.users(id,email) values ($1,'legacy@example.invalid')",[ids[0]]);
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'user0@example.invalid',now())",[ids[0]]);
   await db.query("insert into storage.objects(bucket_id,name) values ('pet-photos',$1)",[key]);
   await db.query("insert into pet_reports(id,reporter_id,kind,species,photo_url) values($1,$2,'missing','dog',$3)",[ids[1],ids[0],url]);
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'user1@example.invalid',now())",[ids[1]]);
   const original = await val('select to_jsonb(r) from pet_reports r');
   // Preserve a genuine pre-cutover baseline inside the disposable outer transaction.
   await exec('savepoint candidate');
@@ -139,6 +140,21 @@ if (require.main === module)
         'contact_pref',
       ].sort(),
     );
+    const guest = await preview();
+    await role(4);
+    assert.equal(await val('select count(*) from community_reports()'),0);
+    assert.deepEqual(await preview(),guest);
+    for(const [field,bad,good] of [['is_anonymous','true','false'],['banned_until',"now()+interval '1 day'",'null'],['deleted_at','now()','null']]){
+      await exec(`reset role;update auth.users set ${field}=${bad} where id='${ids[1]}'`);
+      await role(1);
+      assert.equal(await val('select count(*) from community_reports()'),0);
+      assert.deepEqual(await preview(),guest);
+      await exec(`reset role;update auth.users set ${field}=${good} where id='${ids[1]}'`);
+    }
+    await role(1);
+    await exec("set test.email='old@example.invalid'");
+    assert.deepEqual(await preview(),guest);
+    assert.equal(await val('select count(*) from community_reports()'),0);
     await role(1);
     for (const table of ['pet_reports', 'sightings', 'storage.objects'])
       assert.equal(await val('select count(*) from ' + table), 0);

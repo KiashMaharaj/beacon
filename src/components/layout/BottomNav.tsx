@@ -14,7 +14,7 @@ const items = [
     icon: SearchIcon,
     paths: ['/community', '/nearby', '/pets', '/report', '/alerts'],
   },
-  { href: '/profile', label: 'More', icon: UserIcon, paths: ['/profile', '/requests'] },
+  { href: '/profile', label: 'More', icon: UserIcon, paths: ['/profile', '/requests', '/providers'] },
 ];
 export function BottomNav() {
   const pathname = usePathname();
@@ -25,7 +25,7 @@ export function BottomNav() {
     const key = 'beacon.workspace.' + user.id;
     try {
       if (pathname === '/business') sessionStorage.setItem(key, 'business');
-      if (['/home', '/care', '/planner', '/requests'].includes(pathname))
+      if (['/home', '/care', '/planner', '/requests', '/providers'].includes(pathname))
         sessionStorage.removeItem(key);
       setBusiness(sessionStorage.getItem(key) === 'business');
     } catch {

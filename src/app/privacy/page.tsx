@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 // Contact address shown on the policy; Google requires a working privacy contact.
 const CONTACT_EMAIL = 'support@usebeacon.co.za';
-const LAST_UPDATED = '24 December 2026';
+const LAST_UPDATED = '28 December 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -50,6 +50,16 @@ export default function PrivacyPage() {
         <p>Requests include both account emails, the business name, requested items, status and dates. Providers supply their own business names. Confirm their identity independently. Only send requests with the owner’s permission.</p>
         <p>Submitting creates a separate snapshot of the pet name, species and information you choose. Profile edits and deleting a pet do not update or remove that snapshot. Providers can view it for seven days from the request date unless you revoke access earlier. Submitted records and feedback remain in My record requests until you remove them or either account is deleted. Revocation cannot remove a copy a recipient already saved. Unanswered requests become inaccessible after expiry but may remain stored until account deletion. Do not include payment details or personal identity documents.</p>
       </Section>
+      <Section title="Linked providers and reminders">
+        <p>Linking is optional. A verified business sees the name and species you approve, saved as a snapshot, and the connection date. A link has no seven-day expiry. Renaming or removing a pet does not change the snapshot. Either party can end the connection. In More → My providers, unlink to stop future roster access. Revoke record packs separately in My record requests. Removing a pack does not end a link.</p>
+        <p>Service reminders are off by default. You can allow a linked business to post a follow-up date in Beacon. This does not make a booking or give marketing permission. You can dismiss the date or turn reminders off. Separately, you can tell that provider your pet is missing for seven days, or clear the flag sooner. This flag includes no location or contact details and creates no public report.</p>
+        <p>We keep connection snapshots, invitation references, consent and revocation details, reminder dates and missing-status expiry for access checks and abuse prevention. Visibility can end before stored data is removed. There is no scheduled purge. Pet Rewind shows confirmed household visits, excluding cancellations, while the associated records remain available.</p>
+      </Section>
+      <Section title="Personal photos and business settings">
+        <p>Your optional personal picture is separate from pet photos. We store a small square crop without the original file metadata. Only your account can view the current picture. Removing or replacing it detaches the old picture. Its bytes remain stored until account deletion.</p>
+        <p>Businesses may save a public Google Maps listing link. This does not verify ownership. Opening it takes you to Google, whose privacy policy applies. We store the trial start and any plan interest or decline. A preference does not authorise billing, automatic upgrades or marketing.</p>
+        <p>Beacon Neighbourhood is a fictional preview. The selected region and preview choice stay in this browser for this account. Unsubscribe in the preview to clear that selection. Clearing site data removes local preferences. Neither opting in here nor allowing service reminders subscribes you to promotional email.</p>
+      </Section>
       <Section title="Information we collect">
         <p>Pet profiles and reminders are saved in this browser when device storage is indicated. Other people with access to this browser may be able to read them. Remove profiles before leaving a shared device. Where account storage is enabled, the records are saved against your account. Insurance details and document photos you choose to save are stored with your pet profile. The scanner reads a vet note image locally. Approving a reminder saves its recognised line. Calendar exports are separate copies controlled by your calendar provider. Starting a missing report copies selected identifying details for your review. Private care history stays out of that report.</p>
         <p>Adding a provider to your timeline does not contact the business or share your profile. A verified provider can suggest one follow-up date after reviewing a request. The business sees your decision. An accepted date stays in your private records after the request is deleted. Beacon does not automatically import practice records.</p>
@@ -82,7 +92,7 @@ export default function PrivacyPage() {
       <Section title="How we use your information">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>To publish and display lost and found pet reports to your neighbourhood.</li>
-          <li>To match found pets against nearby missing pets and notify likely owners.</li>
+          <li>To suggest possible matches between found and missing pets. Alerts depend on availability and delivery is not guaranteed.</li>
           <li>To send the alerts you opt into, based on your saved areas and filters.</li>
           <li>To operate, secure and improve the service.</li>
         </ul>
@@ -110,7 +120,7 @@ export default function PrivacyPage() {
 
       <Section title="What other people can see">
         <p>
-          Anyone with an active report link can see the species, report type and approximate area. Signed-in members can see the pet description, photo and any contact details you agree to share. The person who posted the report, the person who submitted a sighting and moderators can see that sighting. Keep personal information out of descriptions and photos.
+          Anyone with an active report link can see the species, report type and approximate area. Confirmed members with active accounts can see the pet description, photo and any contact details you agree to share. The person who posted the report, the person who submitted a sighting and moderators can see that sighting. Keep personal information out of descriptions and photos.
         </p>
       </Section>
 
@@ -137,9 +147,9 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>You can mark reports as reunited and edit or remove content you created.</li>
           <li>
-            You can delete your account and associated data at any time from{' '}
+            You can request account deletion from{' '}
             <strong>Profile &rarr; Delete my account</strong>, or by contacting us at the address
-            below. We remove it within a reasonable period, subject to legal obligations.
+            below. When the account is deleted, its personal photo rows, business preferences, linked identities and associated requests are removed through the account relationships. Deleting a pet alone does not do this. Account deletion cannot recall saved copies, erase another person’s own records or clear local preferences on other devices. We may retain information where legally required.
           </li>
           <li>You can turn alerts off at any time in the app&rsquo;s settings.</li>
         </ul>

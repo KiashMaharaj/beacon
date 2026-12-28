@@ -1,4 +1,16 @@
 -- Additive after 0018. No new customer storage. Caller RLS applies throughout.
+-- Require a confirmed, active account for every path, including direct REST.
+-- Existing party, invitation, scope and expiry policies must also pass.
+create policy current_request_account on public.care_requests as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_care_account on public.pet_care as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_provider_account on public.provider_profiles as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+
 create function public.provider_workspace(section text default 'Overview', term text default '',
   status_filter text default 'All', page_number integer default 0)
 returns jsonb language sql stable security invoker set search_path='' as $$
@@ -7,7 +19,8 @@ returns jsonb language sql stable security invoker set search_path='' as $$
      case when r.owner_id is not null and r.stage <> 'Requested' and jsonb_typeof(r.packet->'pet')='string'
        then left(trim(r.packet->>'pet'),80) end as pet
    from public.care_requests r
-   where r.provider_id=(select auth.uid()) and r.expires_at>now()
+   where (select beacon_pilot.email()) is not null
+     and r.provider_id=(select auth.uid()) and r.expires_at>now()
      and exists(select 1 from public.provider_profiles where account=(select auth.uid()))
  ), matches as (
    select id,service,owner_email,stage,revisions,expires_at,pet,
