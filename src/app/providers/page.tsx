@@ -1,4 +1,6 @@
 'use client';
+import { Neighbourhood } from '@/components/care/Neighbourhood';
+import { Rewind } from '@/components/care/Rewind';
 import { Connections } from '@/components/care/Connections';
 import { Guard } from '@/components/layout/Guard';
 import { AppShell } from '@/components/layout/AppShell';
@@ -9,6 +11,8 @@ export default function Page() {
     <Guard>
       <AppShell title="My providers">
         <Connections key={user.id} />
+        <Rewind key={'history' + user.id} />
+        <Neighbourhood key={'digest' + user.id} account={user.id} />
       </AppShell>
     </Guard>
   );

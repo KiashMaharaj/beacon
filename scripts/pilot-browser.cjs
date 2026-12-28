@@ -400,6 +400,56 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.goto(root + '/requests');
     await page.getByRole('button', { name: /Reviewed/ }).click();
     page.on('dialog', (d) => d.accept());
+    await page.goto(root+'/profile');
+    await click('My providers');
+    await page.getByText(/1 confirmed on this page/).waitFor();
+    const expand=async term=>{
+      const el=page.locator('summary').filter({hasText:term}).first();
+      await el.waitFor({state:'visible'});
+
+      if(!await el.evaluate(node=>node.parentElement.open))await el.press('Enter');
+      await el.locator('..').locator(':scope > :nth-child(2)').waitFor({state:'visible'});
+    };
+    await expand('Sharing preferences');
+    await click('Allow service reminders');
+    await page.getByText(/Sharing preferences.*on/).waitFor();
+    await expand('Sharing preferences');
+    await click('Share missing status');
+    await page.getByText(/Owner reports missing/).waitFor();
+    page=provider;
+    await page.goto(root+'/business');
+    await click('Clients');
+    await page.getByText(/Owner reports missing/).waitFor();
+    await expand('Manage connection');
+    await page.getByLabel(/Follow-up date/).fill(new Date(Date.now()+7*86400000).toISOString().slice(0,10));
+    await shot('post');
+    await click('Post service reminder');
+    await page.getByText(/Posted in My providers/).waitFor();
+    await click('Overview');
+    page=owner;
+    await click('Refresh connections');
+    await page.getByText(/Service follow-up/).waitFor();
+    await shot('received');
+    await page.getByRole('button',{name:'Dismiss reminder'}).press('Enter');
+    await page.getByText(/Service follow-up/).waitFor({state:'hidden'});
+    await page.getByText('Sharing preferences · reminders on',{exact:true}).waitFor();
+    await expand('Sharing preferences');
+    await page.getByRole('button',{name:'Stop reminders'}).press('Enter');
+    await page.getByText('Connection updated.',{exact:true}).waitFor();
+    await page.getByText('Sharing preferences · reminders off',{exact:true}).waitFor();
+    await expand('Sharing preferences');
+    await page.getByRole('button',{name:'Clear missing status'}).press('Enter');
+    await page.getByText(/Owner reports missing/).waitFor({state:'hidden'});
+    await expand('Beacon Neighbourhood');
+    await page.getByLabel('Approximate region').selectOption('Westville');
+    await click('Opt in to Westville preview');
+    await page.getByLabel(/Edit sample tip/).fill('Refresh your pet photo.');
+    await page.getByText('Beacon Neighbourhood · monthly preview').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await shot('digest');
+    await click('Unsubscribe from preview');
+    await page.getByText('Preview off').waitFor();
+    await page.goto(root+'/requests');
+    await page.getByRole('button',{name:/Reviewed/}).click();
     await click('Revoke and delete');
     await page.getByText(/Request removed/).waitFor();
     await page.goto(root+'/profile');
@@ -562,7 +612,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(
-      e.name, e.stack?.match(/pilot-browser[.]cjs:[0-9]+/)?.[0],
+      e.name, e.stack?.match(/pilot-browser[.]cjs:[0-9]+/g),
       new URL(page.url()).pathname,
     );
     process.exitCode = 1;
