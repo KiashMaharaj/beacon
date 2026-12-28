@@ -33,7 +33,7 @@ export function BottomNav() {
     }
   }, [pathname, user.id]);
   const tabs = business
-    ? [{ ...items[0], href: '/business', label: 'Inbox', paths: ['/business'] }, ...items.slice(1)]
+    ? [{ ...items[0], href: '/business', label: 'Work', paths: ['/business'] }, ...items.slice(1)]
     : items;
   return (
     <nav

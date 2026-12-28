@@ -1,29 +1,9 @@
 // Standalone integration suite. No live connection or environment credentials.
-const { PGlite } = require('@electric-sql/pglite');
-const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 async function setup() {
-  const db = new PGlite();
+  const {db,ids,role:as}=await require('./privacy-db.cjs')(true);
   const sql = async (s) => (await db.query(s)).rows;
   const value = async (s) => Object.values((await sql(s))[0])[0];
-  const ids = [1, 2, 3, 4].map((i) => '00000000-0000-4000-8000-00000000000' + i);
-  await db.exec(`create role authenticated; create role anon; create schema auth;
- grant usage on schema auth to authenticated,anon;
- create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean default false,deleted_at timestamptz,banned_until timestamptz);
- create function auth.uid() returns uuid language sql stable as $$select current_setting('test.sub')::uuid$$;
- create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('email',current_setting('test.email'))$$;`);
-  for (const [i, id] of ids.entries())
-    await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,$3)', [
-      id,
-      'user' + i + '@example.invalid',
-      i === 3 ? null : new Date(),
-    ]);
-  for (const name of ['0014_pet_care', '0015_care_requests', '0016_provider_pilot', '0017_connected_care','0018_provider_followups'])
-    await db.exec(readFileSync('supabase/migrations/' + name + '.sql', 'utf8'));
-  const as = (i) =>
-    db.exec(
-      `reset role;set role authenticated;set test.sub='${ids[i]}';set test.email='user${i}@example.invalid'`,
-    );
   return { db, as, ids, sql, value };
 }
 module.exports = setup;

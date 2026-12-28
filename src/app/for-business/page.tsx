@@ -15,31 +15,29 @@ export default function Partners() {
           className="py-3 font-bold underline"
           href={signedIn ? '/business' : '/welcome?mode=login&next=business'}
         >
-          {signedIn ? 'Inbox' : 'Business login'}
+          {signedIn ? 'Workspace' : 'Business login'}
         </Link>
       </header>
       <main className="space-y-5">
         <section className="grid items-center gap-5 rounded-2xl bg-harbor-900 p-4 sm:gap-8 text-white sm:p-8 md:grid-cols-2">
           <div className="space-y-4">
             <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
-              Free business pilot
+              Founding partners · Durban
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Know what’s missing before drop-off.
             </h1>
             <p>
-              Send one checklist before a visit or stay. See what the owner has shared
-              and ask for the rest in the same inbox.
+              Send one checklist before a visit or stay. See what the owner has shared and follow up
+              from one workspace.
             </p>
             <Link
               className="inline-flex rounded-full bg-white px-5 py-3 text-sm font-extrabold text-harbor-900"
               href={signedIn ? '/business' : '/welcome?mode=signup&next=business'}
             >
-              {signedIn ? 'Open business inbox' : 'Set up my business'} →
+              {signedIn ? 'Open business workspace' : 'Set up my business'} →
             </Link>
-            <p className="text-sm">
-              One authorised account per inbox. No integration needed.
-            </p>
+            <p className="text-sm">Free for 90 days for founding partners. No automatic billing.</p>
           </div>
           <aside className="space-y-2 rounded-2xl bg-cream-50 p-4 text-sm text-harbor-900">
             <p className="text-xs font-extrabold uppercase tracking-widest">Example · Boarding</p>
@@ -58,6 +56,14 @@ export default function Partners() {
               Ask for the missing feeding routine in the same request.
             </p>
           </aside>
+        </section>
+        <section className="space-y-2 text-sm leading-relaxed">
+          <h2 className="text-lg font-extrabold">Start with one goal</h2>
+          <p>
+            Our first pilot area covers Malvern, Queensburgh and Chatsworth. Agree on one measure
+            together, such as how many checklists are complete on first review. Review the results
+            after 90 days and decide whether to continue. Owners use Beacon free.
+          </p>
         </section>
         <h2 className="text-xl font-extrabold">What to ask for</h2>
         <div className="grid gap-4 sm:grid-cols-2">

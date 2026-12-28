@@ -187,7 +187,7 @@ function AreaEditor({
 }
 
 function AlertsContent() {
-  const { prefs, updatePrefs, enableAlerts, areas } = useBeacon();
+  const { pushError,prefs, updatePrefs, enableAlerts, areas } = useBeacon();
   const [editing, setEditing] = useState<AlertArea | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -199,9 +199,9 @@ function AlertsContent() {
           <BellIcon className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold text-ink dark:text-cream-50">Nearby pet alerts</p>
+          {pushError&&<p role="alert">{pushError}</p>}<p className="font-bold text-ink dark:text-cream-50">Nearby pet alerts</p>
           <p className="text-xs text-ink-muted dark:text-stone-400">
-            Get notified when a pet goes missing near a saved area.
+            Request alerts near a saved area. Delivery depends on your device and connection.
           </p>
         </div>
         <Toggle

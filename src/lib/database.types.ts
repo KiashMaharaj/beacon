@@ -109,6 +109,7 @@ export interface Database {
           contact_pref: ContactPref;
           contact_value: string | null;
           contact_consent: boolean;
+          confirm_contact_change?: boolean;
           created_at: string;
           updated_at: string;
           reunited_at: string | null;
@@ -214,6 +215,11 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      account_setting: {Args:{op:string;val:string|null};Returns:Json};
+      pet_connections: { Args: {op:string;target:string|null;pet:string|null;consent:Json;pg:number}; Returns: Json };
+      provider_workspace: { Args: {section:string;term:string;status_filter:string;page_number:number}; Returns: Json };
+      community_reports: { Args: {target?:string;before_time?:string;before_id?:string}; Returns: (Database['public']['Tables']['pet_reports']['Row'] & {has_photo:boolean})[] };
+      report_contact: {Args:{target:string};Returns:{pref:'phone'|'email';value:string}|null};
       visit_history: { Args: {before_id?:string}; Returns: Json };
       care_followup: { Args: {op:string;target?:string;proposed_day?:string;pet_id?:string}; Returns: Json };
       care_network: { Args: {op:string;target?:string;choice?:string}; Returns: Json };

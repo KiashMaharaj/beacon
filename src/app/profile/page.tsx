@@ -9,7 +9,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
+import { PrivateAvatar } from '@/components/care/PrivateAvatar';
 import { EmptyState } from '@/components/ui/Feedback';
 import { PetCard } from '@/components/pets/PetCard';
 import { PawPrint } from '@/components/illustrations/Pets';
@@ -32,6 +32,7 @@ const groups = [
     [
       ['/care', 'My pets and timelines', 'Pet IDs, visits and documents', PetIDIcon],
       ['/planner', 'Household planner', 'Dates for all your pets', CalendarIcon],
+      ['/providers', 'My providers', 'Pet connections and permissions', ShareIcon],
       ['/requests', 'My record requests', 'Review and manage access', ShareIcon],
     ],
   ],
@@ -46,7 +47,7 @@ const groups = [
   [
     'Other spaces',
     [
-      ['/business', 'Business inbox', 'Manage a provider profile', HomeIcon],
+      ['/business', 'Business workspace', 'Clients, requests and follow-ups', HomeIcon],
       ['/home', 'Pet owner home', '', HeartIcon],
     ],
   ],
@@ -54,7 +55,7 @@ const groups = [
 
 function ProfileContent() {
   const router = useRouter();
-  const { user, reports, signOut, isAdmin } = useBeacon();
+  const { user, reports, feedError, moreReports, refreshFeed, signOut, isAdmin } = useBeacon();
 
   const mine = useMemo(() => reports.filter((r) => r.reporterId === user.id), [reports, user.id]);
   const handleSignOut = async () => {
@@ -65,13 +66,7 @@ function ProfileContent() {
   return (
     <AppShell title="More" wide>
       <div className="mx-auto max-w-4xl pb-5">
-        <div className="flex items-center gap-4 py-3">
-          <Avatar name={user.name} size={56} />
-          <div className="min-w-0">
-            <h2 className="break-words text-2xl font-bold">{user.name}</h2>
-            <p className="text-sm text-ink-muted dark:text-stone-300">Beacon member</p>
-          </div>
-        </div>
+        <PrivateAvatar key={user.id} name={user.name} />
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 md:items-start">
           {groups.map(([title, links]) => (
             <section key={title} className="min-w-0">
@@ -125,9 +120,16 @@ function ProfileContent() {
 
         <details className="mt-6">
           <summary className="font-bold">Community activity</summary>{' '}
+          {feedError && <p role="alert">Community reports unavailable.</p>}
+          {(moreReports || feedError) && (
+            <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
+              {feedError ? 'Retry reports' : 'Load more reports'}
+            </button>
+          )}
           <div className="mt-4">
             {' '}
             {mine.length === 0 ? (
+              moreReports || feedError ? null : (
                 <Card>
                   <EmptyState
                     illustration={<PawPrint className="h-14 w-14 text-beacon-300" />}
@@ -140,6 +142,7 @@ function ProfileContent() {
                     }
                   />
                 </Card>
+              )
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {mine.map((r) => (
