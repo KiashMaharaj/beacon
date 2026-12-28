@@ -41,8 +41,8 @@ export default function Partners() {
         <Link href="/">
           <Wordmark />
         </Link>
-        <a className="hidden py-3 sm:block" href="#pilot">
-          Durban founding programme ↓
+        <a className="hidden py-3 sm:block" href="#trial">
+          Plans & pricing ↓
         </a>
         <Link
           className="py-3 underline"
@@ -56,12 +56,10 @@ export default function Partners() {
           <div className="space-y-4">
             <p className="text-sm font-bold text-harbor-100">Beacon for Businesses</p>
             <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-              Give every pet a reason to come back.
+              Know each pet. Keep the next visit in sight.
             </h1>
             <p className="max-w-md leading-relaxed">
-              A simple client workspace for pet care. Start with the families you already serve.
-              Keep track of their pets, confirm visits together and follow up while the next visit
-              is still on their minds.
+              A client workspace for pet-care businesses across South Africa. Find a returning pet, check what’s missing before a visit and agree on the next service date with the owner.
             </p>
             <Link
               className="inline-flex rounded-full bg-white px-5 py-3 text-sm font-bold text-harbor-900"
@@ -71,8 +69,8 @@ export default function Partners() {
             </Link>
             <p className="text-sm text-harbor-100">
               90 days free · No card ·{' '}
-              <a className="underline" href="#pilot">
-                How the pilot works
+              <a className="underline" href="#trial">
+                Trial details
               </a>
             </p>
           </div>
@@ -139,23 +137,16 @@ export default function Partners() {
             dates or unlink. The link never extends record access.
           </div>
           <div>
-            <h2 className="mb-2 text-lg font-bold">Grow locally</h2>Suggest your listing in Discover
-            and save a Google Maps shortcut. Local referrals and monthly Neighbourhood features are
-            planned. No newsletter sends or rewards yet.
+            <h2 className="mb-2 text-lg font-bold">Keep the next date visible</h2>Open Visits to see which owners allow reminders. Post an agreed date in My providers or withdraw it if plans change. Arrange bookings directly.
           </div>
         </section>
         <section
-          id="pilot"
+          id="trial"
           className="grid items-center gap-5 rounded-2xl border border-current/15 p-5 sm:p-7 md:grid-cols-[2fr_1fr]"
         >
           <div>
-            <p className="text-sm font-bold">Durban · Founding Partner Programme</p>
-            <h2 className="my-2 text-xl font-bold">Pick one outcome for your first 90 days.</h2>
-            <p className="text-sm leading-relaxed">
-              Agree a goal before you start. Compare repeat visits, minutes saved per intake or
-              complete first replies against a typical week. Review the results together before
-              deciding whether to continue.
-            </p>
+            <h2 className="mb-2 text-xl font-bold">What happens after the trial?</h2>
+            <p className="text-sm leading-relaxed">New invitations and service reminders pause. Existing shares keep their original expiry dates and owners can revoke access sooner. No card is required.</p>
           </div>
           <div className="text-sm">
             <strong>Free for 90 days from setup.</strong>
@@ -163,7 +154,7 @@ export default function Partners() {
               Optional plans proposed at R300–R500/month. No automatic charges. Owners stay free.
             </p>
             <Link className="inline-block py-3 font-bold underline" href={start}>
-              {signedIn ? 'Go to workspace' : 'Start the free pilot'} →
+              {signedIn ? 'Go to workspace' : 'Start the free trial'} →
             </Link>
           </div>
         </section>

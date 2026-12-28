@@ -59,7 +59,9 @@ async function fixture(pilot = false) {
   await role(1);
   assert.equal(await val("select count(*) from storage.objects"),0);
   assert.equal((await val('select * from community_reports($1)',[ids[1]])).has_photo,true);
+  assert.equal(await val("select has_function_privilege('authenticated','public.claim_delivery(text,uuid)','execute')"),false);
   await exec('rollback to savepoint candidate;reset role');
+  assert.equal(await val("select to_regclass('beacon_pilot.delivery_claims')"),null);
   assert.deepEqual(await val('select to_jsonb(r) from pet_reports r'),original);
   assert.equal(await val("select name from storage.objects"),key);
   assert.equal(await val("select to_regclass('beacon_pilot.plans')"),null);
@@ -177,6 +179,27 @@ if (require.main === module)
       await role(i);
       assert.equal(await val('select count(*) from sightings'), 1);
     }
+    for (const i of [0,3]) {
+      for (const stale of [true,false]) {
+        if(!stale) await exec(`reset role; update auth.users set banned_until=now()+interval '1 day' where id='${ids[i]}'`);
+        await role(i);
+        if(stale) await exec("set test.email='stale@example.invalid'");
+        for(const table of ['profiles','pet_reports','sightings'])
+          assert.equal(await val('select count(*) from '+table),0);
+        assert.equal(await val('select public.is_admin()'),false);
+        assert.equal(await val('select count(*) from public.admin_list_users()'),0);
+        assert.equal((await db.query("update pet_reports set colour='grey' returning id")).rows.length,0);
+        assert.equal((await db.query("update sightings set notes='hidden' returning id")).rows.length,0);
+        if(!stale) await exec(`reset role;update auth.users set banned_until=null where id='${ids[i]}'`);
+      }
+    }
+    await role(3);
+    assert.equal(await val('select public.is_admin()'),true);
+    assert.ok(await val('select count(*) from public.admin_list_users()')>0);
+    assert.equal((await db.query("update pet_reports set colour='grey' returning id")).rows.length,1);
+    assert.equal((await db.query("update sightings set notes='Private' returning id")).rows.length,1);
+    console.log('PASS current moderator, stale and banned owner and moderator restrictions');
+    await role(0);
     const optIn =
       "update pet_reports set contact_pref='phone',contact_value='0123456789',contact_consent=true";
     await assert.rejects(exec(optIn), /Fresh owner consent/);

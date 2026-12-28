@@ -10,14 +10,16 @@ Read-only project metadata checked on 28 December 2026. Recheck before any write
 * Production, lecazegxgmjzolkvtbyf. 20261224055900 pet_care, 20261224082702 care_requests, 20261224115512 provider_pilot, 20261224125028 connected_care and 20261224173124 provider_followups correspond to 0014–18. Preserve 20261227120206 restrict_delivery_rpc_execution, 20261227120357 scope_profile_and_sighting_access and 20261227120529 scope_pet_photo_listing. Do not infer earlier migrations are missing. No report-photo deployment listed. Existing notify-nearby v11 and send-welcome v1 list no gateway JWT verification.
 * No new hosted migration number has been assigned. Never push the filesystem history wholesale. The test fixture uses scripts/checkpoint.sql only to reproduce the production guards in memory. Before any hosted operation compare grants, functions, policies, publication, bucket, existing object compatibility and triggers by metadata. Stop on drift. Do not recreate missing prerequisites without separate review.
 
-## One candidate migration
+## Candidate database transaction followed by a separate signed sender cutover
 
-Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository root. This command only assembles SQL. Inspect the body. SHA256 must be `d486652f5523c403f4291e13f7ef0a3f92d6374ee3101df97e43e72f8d619a2f`. End the rehearsal on any mismatch. The script removes only the standalone transaction wrapper of provider_connections.sql. Apply the entire body in **one** migration transaction named connected_pilot_private_reports_v1. Record the actual version returned on each project. Do not separately apply any of these files.
+Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository root. This command only assembles SQL. Inspect the body. SHA256 must be `b477292047e9827e25913e2e8470a524f458569cf24ad99d958edc939a9dcdfc`. End the rehearsal on any mismatch. The script removes only the standalone transaction wrapper of provider_connections.sql. Apply the entire body in **one** migration transaction named connected_private_reports_and_claims_v2. Record the actual version returned on each project. Do not separately apply any of these files.
 
 1. supabase/ops/report-privacy.sql narrows grants, restricts realtime and photos, and adds safe projection and consent controls.
 2. supabase/ops/provider_workspace.sql defines the caller-scoped workspace read.
 3. supabase/ops/provider_connections.sql adds private linked identities, consent, follow-up dates and rate limits.
 4. supabase/ops/account_settings.sql adds private fixed-size portraits, preferences and trial guards.
+
+5. supabase/ops/delivery-claims.sql adds the private claim ledger and service-only RPC. There is no purge. Monitor ledger growth and review retention before scaling.
 
 ## Hosted gates in order
 
@@ -29,7 +31,7 @@ Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository 
 
 ## Signed webhook prerequisite
 
-The legacy handlers in this snapshot rely on an optional secret. Do not deploy them. Gateway metadata alone cannot establish whether sender authentication works. The isolated #13 reference at 454ae9d passes its own fake-transport tests but depends on claim_delivery and delivery schema that are not part of this body. Do not apply 0019–22 or the #7–13 stack. Separately port and review only the necessary deduplication and service-only claim logic with the paired senders and handlers.
+This revision includes both signed handlers and the service-only claim ledger. The sender is deliberately separate from the first transaction. Do not apply the older numbered patches 0019–22. Before promoting the frontend, complete the signed delivery steps below under the same write hold. A claim is at most once. A transport failure after claim is not retried automatically. Do not infer actual delivery from a claim.
 
 * Confirm all three trigger bindings, pg_net, Vault, HMAC support and queue privileges. Keep credentials and personal data out of queued bodies and logs. Configure separate signing material per environment using protected Vault and Edge fields only. Never expose secrets to clients.
 * Quiesce writes. Verify timestamped, signed minimal insert events with a five-minute validity window before claiming a committed row. Reject invalid, unsigned, stale, mismatched and replayed events. Test profile welcome, nearby and match branches with a synthetic sink and aggregate-only monitoring. Verify rate limits, claim isolation and fail-closed rollback without replay. Never resume unsigned delivery.
@@ -41,7 +43,7 @@ Use Node 24, npm ci, Jest, Next lint, tsc --noEmit and next build. Keep browser 
 1. Start on the owner-first homepage. Follow For businesses, register Willow Pet Care and review the trial, draft preferences and unverified Maps shortcut.
 2. In the verified fictional workspace issue an email-bound invitation. Decode its QR locally. Open in the second browser context, sign up, accept and save Maple. Do not save invitation URLs or QR screenshots.
 3. Review ongoing identity consent and share a separate seven-day record pack. Request a correction, resubmit, review and confirm the visit. Check expiry in the database suite.
-4. Save a private avatar, reload and detach it. Open My providers, enable a service reminder and share a temporary private missing flag. Post a date from Clients. Dismiss it as the owner and withdraw both permissions.
+4. Save a private avatar, reload and detach it. Open My providers, enable a service reminder and share a temporary private missing flag. Post a date from Visits. Dismiss it as the owner and withdraw both permissions.
 5. Check household Rewind and the fictional local digest editor. Unsubscribe. Revoke the record pack and unlink separately. Verify the provider loses access. Simulate trial expiry and verify new invitations are disabled while existing authorised records remain available. No automatic payment.
 
 ## Pre-pilot access revision on 32750b0
@@ -50,11 +52,11 @@ This review replaces the unshipped SQL body of #22. Use the new hash above. Do n
 
 Use the local browser command above with UNVERIFIED=1 for the ordinary invitation path. Run light and dark at 320 and 390 widths, plus the verified 1366 desktop path. Check a settings failure and retry, manual private invitation without QR, owner submission without persistent consent, provider review, empty roster, and More selected on My providers. Browser transport is simulated. Never use production credentials.
 
-### Later signed delivery work, separately reviewed
+### Paired sender and handler cutover
 
-Local compatibility rehearsal only. Pin #13 to 454ae9d2ce857f3ee45fee8d598f485fc94cf102. On disposable PGlite, install this candidate via scripts/privacy-db.cjs with pilot=true. From the pinned 0019 use only the delivery_claims table, RLS, index, claim_delivery and its explicit service-only grants (lines 38–75), excluding the aged-claim DELETE statement. No deletion, retention job, 0020–22 or older permissions patch is authorised. Run the pinned scripts/delivery-test.mjs with that fixture, simulated Vault, queue, HTTP and provider transports. The local signed sender tests passed for welcome, nearby, match, rejection and replay. This does not verify hosted gateway behaviour or implement signed delivery in this PR.
+Run node scripts/delivery-test.mjs with the isolated dependencies. This exercises the integrated SQL, real handlers and simulated transports. The sender is supabase/ops/signed-webhooks.sql in its own transaction. Check its SHA256 against the reviewed revision.
 
-1. Prepare a new reviewed additive claim-only migration including service-only grants. Check that the three enabled AFTER INSERT bindings match profiles.on_profile_created_welcome, pet_reports.trg_report_notify and matches.trg_match_notify. Check pg_net, Vault, extensions.hmac and queue privileges by metadata only. Stop on drift.
+1. Check that the three enabled AFTER INSERT bindings match profiles.on_profile_created_welcome, pet_reports.trg_report_notify and matches.trg_match_notify. Check pg_net, Vault, extensions.hmac and queue privileges by metadata only. Stop on drift.
 2. In the authorised isolated environment, keep delivery transports on a sink. Use protected secret fields only for matching project-specific Vault beacon_delivery_secret and Edge BEACON_DELIVERY_SECRET, plus Vault beacon_project_ref. Never copy values into scripts, logs, chat or SQL. No browser service key.
-3. Hold writes, drain without replay, install the claim migration and verify app roles cannot execute the RPC. Deploy the reviewed paired notify-nearby and send-welcome with _shared/claim.ts. Confirm unsigned and stale requests fail closed before installing the reviewed signed-webhooks.sql sender transaction. Keep legacy unsigned handlers disabled.
+3. Hold writes, drain without replay, verify the claim ledger from the first transaction and verify app roles cannot execute the RPC. Deploy the reviewed paired notify-nearby and send-welcome with _shared/claim.ts. Confirm unsigned and stale requests fail closed before installing the reviewed signed-webhooks.sql sender transaction. The two webhook endpoints use HMAC in place of a user JWT. Check their gateway settings separately from report-photo, which still requires JWT verification. Keep legacy unsigned handlers disabled.
 4. Verify all three synthetic event paths through the real test gateway against the sink, including committed-row lookup, maximum five-minute clock skew, replay rejection and per-actor limits. Stop on failure and retain restrictions. Do not resume writes until fixed. Separate review and approval are mandatory for any later production cutover.

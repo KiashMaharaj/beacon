@@ -196,14 +196,7 @@ export function Workspace({
         hidden={!growth}
       >
         <div className="min-w-0 space-y-4">
-          <h2 className="text-xl font-bold">Your first 90 days</h2>
-          <BusinessPlan access={trial} />
-          <p className={muted}>
-            Agree one outcome for the pilot. For repeat visits or time saved, compare a typical week
-            in your own diary with week twelve. For intake quality, check first reviews while shares
-            are active.
-          </p>
-          <h3 className="pt-2 font-bold">Local presence · {profile.town}</h3>
+          <h2 className="text-xl font-bold">Local presence · {profile.town}</h2>
           <p className={muted}>
             Suggest a Discover match below. Your Maps link in Business settings is a shortcut only.
             Independent verification unlocks QR connections and visit confirmations.
@@ -217,6 +210,8 @@ export function Workspace({
           <button className="min-h-11 text-sm font-bold underline" onClick={edit}>
             Edit business profile
           </button>
+          <h3 className="border-t border-current/10 pt-4 font-bold">Plan &amp; Google Maps shortcut</h3>
+          <BusinessPlan access={trial} />
           <Link className="block min-h-11 text-sm font-bold underline" href="/requests">
             Open my personal requests
           </Link>
@@ -224,7 +219,7 @@ export function Workspace({
         <aside className="space-y-4">
           {' '}
           <section className={panel + ' space-y-2 p-4 text-sm'}>
-            <h3 className="font-extrabold">Pilot activity</h3>
+            <h3 className="font-extrabold">Client responses</h3>
             <p className={muted}>All active requests · updates as access ends</p>
             {error && (
               <button onClick={reload} className="min-h-11 underline">
@@ -248,15 +243,12 @@ export function Workspace({
                 ))}
               </dl>
             )}
-            <p className="border-t pt-3 text-sm dark:border-stone-700">
-              Which questions could you clarify on next week’s checklist?
-            </p>
+            <button className="min-h-11 font-bold underline" onClick={()=>{choose('Inbox');filter('Needs information')}}>See incomplete replies →</button>
           </section>
           <div className="space-y-2 px-2 text-sm">
-            <strong>On the horizon</strong>
+            <strong>Availability</strong>
             <p>
-              Neighbourhood is a monthly digest preview. Local referrals, newsletter distribution
-              and rewards are planned.
+              Neighbourhood is a monthly digest preview. Local referrals, newsletter distribution and rewards are unavailable.
             </p>
           </div>
         </aside>
@@ -519,7 +511,7 @@ export function Workspace({
                     [
                       ['Clients', 'Clients & pets', 'Find a family or check permissions'],
                       ['Visits', 'Visits & follow-ups', 'Manage service dates and attendance'],
-                      ['Growth', 'Founding programme', 'Trial, listing and visit settings'],
+                      ['Growth', 'Business settings', 'Local presence, visits and plan'],
                     ] as const
                   ).map(([v, title, caption]) => (
                     <button
