@@ -1,3 +1,4 @@
+import "npm:@cwasm/jpeg-turbo@0.1.3/package.json" with { type: "json" };
 // Legacy camera JPEGs only. Use scaled IDCT instead of allocating a 12 MP RGBA image.
 // Reuse one isolated decoder for synchronous calls. No filesystem, network or other host imports.
 import { PhotonImage } from "npm:@silvia-odwyer/photon@0.3.3/photon_rs.js";

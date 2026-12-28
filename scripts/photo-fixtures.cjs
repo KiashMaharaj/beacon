@@ -25,4 +25,3 @@ const sharp = require('sharp'), fs = require('node:fs');
   }
   console.log(root);
 })();
-

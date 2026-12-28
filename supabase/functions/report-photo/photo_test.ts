@@ -113,4 +113,3 @@ Deno.test('reject oversized, progressive and non-JPEG legacy inputs', () => {
   for(const name of ['over-pixels','over-width','large-png','progressive']) assert.throws(()=>clean(input(name)));
   assert.throws(()=>clean(new Uint8Array(8388609)));
 });
-
