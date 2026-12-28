@@ -22,6 +22,7 @@ async function setup() {
     await db.exec(readFileSync('supabase/migrations/' + name + '.sql', 'utf8'));
   await db.exec(readFileSync("supabase/ops/provider_workspace.sql","utf8"));
   await db.exec(readFileSync("supabase/ops/provider_connections.sql","utf8"));
+  await db.exec(readFileSync("supabase/ops/account_settings.sql","utf8"));
   const as = (i) =>
     db.exec(
       `reset role;set role authenticated;set test.sub='${ids[i]}';set test.email='user${i}@example.invalid'`,

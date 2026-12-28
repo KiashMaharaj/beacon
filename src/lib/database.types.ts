@@ -214,6 +214,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      account_setting: {Args:{op:string;val:string|null};Returns:Json};
       pet_connections: { Args: {op:string;target:string|null;pet:string|null;consent:Json;pg:number}; Returns: Json };
       provider_workspace: { Args: {section:string;term:string;status_filter:string;page_number:number}; Returns: Json };
       visit_history: { Args: {before_id?:string}; Returns: Json };

@@ -59,7 +59,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           'care_requests',
           'provider_profiles',
           'pet_care',
-          'provider_workspace', 'pet_connections',
+          'provider_workspace', 'pet_connections', 'account_setting',
           'visit_history',
           'care_followup',
           'care_network',
@@ -70,6 +70,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'account_setting') return reply((await db.query('select account_setting($1,$2) as value',[body.op,body.val])).rows[0].value);
           if (table === 'pet_connections') return reply((await db.query('select pet_connections($1,$2,$3,$4,$5) as value',[body.op,body.target,body.pet,body.consent,body.pg])).rows[0].value);
           if (table === 'provider_workspace') return reply((await db.query('select provider_workspace($1,$2,$3,$4) as value',[body.section,body.term,body.status_filter,body.page_number])).rows[0].value);
           if (table === 'visit_history')
@@ -178,7 +179,31 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('setup');
     await click('Save business profile');
     await page.getByText('Your first visit starts here').waitFor();
+    await page.getByText(/Founding trial.*ends/).waitFor();
     await shot('empty');
+    const settings=page.locator('summary').filter({hasText:'Business settings'});
+    await settings.press('Enter');
+    const interest=page.getByLabel('My plan preference');
+    await interest.selectOption('starter');
+    await page.getByText(/Preference saved/).waitFor();
+    const listing=page.getByLabel('Public listing URL');
+    await listing.fill('https://www.google.com.evil.invalid/maps/place/a');
+    await click('Save listing');
+    await page.getByText(/Short links are unsupported/).waitFor();
+    const address='https://www.google.com/maps/place/Fictional+Willow';
+    await listing.fill(address);
+    await click('Save listing');
+    const external=page.getByText(/Open listing on Google Maps/);
+    await external.waitFor();
+    assert.equal(await external.getAttribute('href'),address);
+    assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
+    await settings.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await shot('plan');
+    await click('Disconnect listing');
+    await page.getByText('Listing disconnected.').waitFor();
+    await interest.selectOption('decline');
+    await page.getByText(/Preference saved/).waitFor();
+    await settings.press('Enter');
     await page.getByRole('button',{name:'Clients',exact:true}).focus();
     await page.keyboard.press('Enter');
     await page.getByText('No shared pets yet').waitFor();
@@ -301,6 +326,27 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Visit settings').waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /earned|points|level [0-9]/i);
     await shot('more');
+    const photo=page.locator('summary').filter({hasText:'Private profile photo'});
+    await photo.press('Enter');
+    const upload=page.locator('input[type=file][accept="image/png,image/jpeg"]');
+    await page.waitForFunction(()=>!document.querySelector('input[type=file]').disabled);
+    await upload.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('no')});
+    await page.getByText(/Choose a valid JPEG/).waitFor();
+    const PNG=require('pngjs').PNG;
+    const pic=new PNG({width:120,height:120});
+    for(let y=0;y<120;y++)for(let x=0;x<120;x++){
+      const silhouette=(x-60)**2+(y-43)**2<22**2||(x-60)**2+(y-118)**2<43**2;
+      pic.data.set(silhouette?[249,222,160,255]:[27,91,76,255],(120*y+x)*4);
+    }
+    await upload.setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:PNG.sync.write(pic)});
+    await page.getByText('Private photo saved.').waitFor();
+    await page.reload();
+    await page.getByRole('img',{name:'Your private profile picture'}).waitFor();
+    await photo.press('Enter');
+    await shot('portrait');
+    await click('Remove profile photo');
+    await page.getByText(/Photo detached/).waitFor();
+    await photo.press('Enter');
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:not(:checked)');
     await page.getByLabel('Allow visit confirmations').click();
@@ -501,6 +547,18 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByLabel('Request status').selectOption('Needs information');
     await page.getByText('Check follow-up').waitFor();
     await shot('followup');
+    await page.goto(root+'/profile');
+    await page.getByText('Private profile photo').waitFor();
+    await page.locator('summary').filter({hasText:'Private profile photo'}).press('Enter');
+    await page.getByText('Add photo',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('img',{name:'Your private profile picture'}).count(),0);
+    await q;
+    await db.exec(`reset role;update beacon_pilot.plans set started=now()-interval '91 days' where account='${ids[0]}'`);
+    await page.goto(root+'/business');
+    await page.getByText(/Founding trial.*ended/).waitFor();
+    assert(await page.getByRole('button',{name:'New request'}).isDisabled());
+    await page.getByText('View visit details').first().waitFor();
+    await shot('expired');
 
     await page.getByRole('link', { name: 'Discover', exact: true }).click();
     await page.getByRole('link', { name: 'Work', exact: true }).click();

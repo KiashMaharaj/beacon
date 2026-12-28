@@ -29,6 +29,10 @@ create function storage.foldername(text) returns text[] language sql immutable a
   );
   await exec(patch);
   await exec(fs.readFileSync("supabase/ops/provider_connections.sql","utf8"));
+  const settings = fs.readFileSync("supabase/ops/account_settings.sql","utf8");
+  await exec("begin;"+settings+"rollback;");
+  assert.equal(await val("select to_regclass('beacon_pilot.plans')"),null);
+  await exec(settings);
   const ids = [];
   for (let i = 0; i < 4; i++)
     ids.push(
