@@ -1,4 +1,7 @@
 'use client';
+import { Tile, useLogos } from '@/components/care/DirectoryLogo';
+import { MapsReviews } from '@/components/care/MapsReviews';
+
 import { getBrowserClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -34,6 +37,7 @@ const muted = 'text-sm text-ink-soft dark:text-stone-300';
 const action =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-harbor-100 px-3 text-sm font-bold text-harbor-900 hover:bg-harbor-200';
 function Place({
+  logo,
   connected,
   member,
   verified,
@@ -42,6 +46,7 @@ function Place({
   saved,
   toggle,
 }: {
+  logo?: string;
   connected: boolean;
   member?: boolean;
   verified: boolean;
@@ -52,6 +57,7 @@ function Place({
 }) {
   const [, name, lat, lng, kind, address, phone, hours, dog] = place;
   const Icon = icons[kind];
+  const park = kind === 'Parks' || kind === 'Dog parks';
   const purpose =
     kind === 'Vets'
       ? 'Clinic'
@@ -65,13 +71,13 @@ function Place({
   return (
     <Card className="flex min-w-0 flex-col gap-2 p-3">
       <div className="flex items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-100 text-orange-900">
+        {park ? <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-100 text-orange-900">
           <Icon />
-        </span>
+        </span> : <Tile name={name} pixels={logo} />}
         <div className="flex-1 min-w-0 break-words text-sm">
           <h3 className="text-base font-bold leading-tight">{name}</h3>
           <p className={muted}>
-            {kind} · {formatDistance(km)}
+            {kind} · {place[0]==='za-vetcare-sherwood'?'Sherwood area · approximate':formatDistance(km)}
           </p>
         </div>
         <button
@@ -141,6 +147,7 @@ function Place({
         >
           Directions ↗
         </a>
+        {!park && <MapsReviews place={place} />}
         {purpose && (
           <Link
             className="text-sm font-bold underline min-h-11 inline-flex items-center"
@@ -297,6 +304,7 @@ function Directory({ owner }: { owner: string }) {
     saved,
     term,
   );
+  const logos = useLogos(list.slice(0, limit).map(({place})=>place[0]).filter(id=>members.has(id)));
   const show = !!origin || filter === 'Saved';
   return (
     <div className="space-y-3">
@@ -514,6 +522,7 @@ function Directory({ owner }: { owner: string }) {
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {list.slice(0, limit).map(({ place, km }) => (
                 <Place
+                  logo={logos[place[0]]}
                   connected={connected}
                   member={members.get(place[0])}
                   verified={verified.includes(place[0])}

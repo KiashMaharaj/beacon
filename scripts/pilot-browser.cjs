@@ -5,6 +5,8 @@ const { chromium } = require('playwright'),
 const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 (async () => {
   const { db, as, ids } = await setup();
+  const logos=process.env.TEST_LOGOS==='1';
+  if(logos) await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/directory_logos.sql','utf8'));
   const b = await chromium.launch({
     executablePath: await c.executablePath(),
     args: ['--no-sandbox'],
@@ -58,7 +60,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
-          'report_contact',
+          'directory_logos', 'report_contact',
           'community_reports',
           'sightings',
           'pet_reports',
@@ -76,6 +78,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if(table==='directory_logos') return reply((await db.query('select directory_logos($1,$2,$3) as value',[body.op,body.places,body.pixels])).rows[0].value);
           if (table === 'account_setting') return reply((await db.query('select account_setting($1,$2) as value',[body.op,body.val])).rows[0].value);
           if (table === 'pet_connections') return reply((await db.query('select pet_connections($1,$2,$3,$4,$5) as value',[body.op,body.target,body.pet,body.consent,body.pg])).rows[0].value);
           if (table === 'provider_workspace') return reply((await db.query('select provider_workspace($1,$2,$3,$4) as value',[body.section,body.term,body.status_filter,body.page_number])).rows[0].value);
@@ -267,6 +270,27 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     if(!ordinary) await db.exec(
       "reset role;insert into verified_places values('fictional-test',now()+interval '1 day');insert into beacon_pilot.directory select account,'fictional-test',business from provider_profiles",
     );
+    if(logos&&!ordinary){
+      await page.goto(root+'/business');
+      await click('Growth');
+      await settings.press('Enter');
+      const logo=page.getByLabel(/Choose logo/);
+      const TilePNG=require('pngjs').PNG;
+      const testIcon=new TilePNG({width:100,height:80});
+      for(let i=0;i<8000;i++)testIcon.data.set(i%100<50?[27,91,76,255]:[245,163,60,255],4*i);
+      await logo.setInputFiles({name:'tile.png',mimeType:'image/png',buffer:TilePNG.sync.write(testIcon)});
+      const publish=page.getByRole('button',{name:'Publish logo'});
+      await publish.waitFor();
+      assert(await publish.isDisabled());
+      await page.getByLabel(/permission to publish/).check();
+      await publish.scrollIntoViewIfNeeded();
+      await shot('logo');
+      await publish.click();
+      await page.getByText('Logo published.').waitFor();
+      await click('Withdraw logo');
+      await page.getByText('Logo withdrawn.').waitFor();
+      await settings.press('Enter');
+    }
     await page.getByRole('button',{name:'Invite client',exact:true}).click();
     await page.fill('[name=email]', 'user1@example.invalid');
     await page.check('input[type=checkbox]');
@@ -482,6 +506,16 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.waitForURL('**/report/missing');
     await shot('lost');
     await page.goto(root + '/discover?category=Vets');
+    await page.getByLabel('Suburb or town').fill('Sherwood');
+    await page.getByRole('button',{name:/Sherwood.*Durban/}).click();
+    await page.getByLabel('Search places').fill('VetCare');
+    await page.getByText('VetCare Animal Clinic',{exact:true}).first().waitFor();
+    const maps=page.getByRole('link',{name:/Find reviews on Google Maps/}).first();
+    assert.match(new URL(await maps.getAttribute('href')).searchParams.get('query'), /VetCare Animal Clinic.*36 Jersey Road/);
+    await maps.scrollIntoViewIfNeeded();
+    await shot('sherwood');
+    await page.getByLabel('Search places').fill('');
+    await click('Change area');
     await page.getByLabel('Suburb or town').fill('Cape Town');
     await page
       .getByRole('button', { name: /Cape Town/i })
@@ -672,10 +706,46 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .click();
     await page.fill('input[name=name]', 'Juniper');
     await click('Photo and pet details');
+    const vet=page.locator('[name=clinic]');
+    await vet.fill('Chatsworth animal');
+    await page.getByRole('option',{name:/Chatsworth Animal Clinic/}).first().waitFor();
+    await vet.press('ArrowDown');
+    await vet.press('Enter');
+    assert.equal(await page.inputValue('[name=clinicId]'),'n10278577946');
+    await vet.fill('Vetcare Sherwood');
+    assert.equal(await page.inputValue('[name=clinicId]'),'');
+    const option=page.getByRole('option',{name:/VetCare Animal Clinic/});
+    await option.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await shot('clinics');
+    await option.click();
+    await click('No insurance');
+    assert.equal(await page.inputValue('[name=insurance]'),'No insurance');
+    await page.fill('[name=insurance]','medip');
+    await page.getByRole('option',{name:/MediPet/}).click();
+    const swatch=new PNG({width:100,height:100});
+    swatch.data.fill(255);
+    await page.locator('input[type=file]').last().setInputFiles({name:'swatch.png',mimeType:'image/png',buffer:PNG.sync.write(swatch)});
+    const sampler=page.getByRole('button',{name:/Sample coat/});
+    await sampler.press('Enter');
+    await shot('sample');
+    await click('Use White');
+    await page.fill('[name=colour]','White and grey');
+    await sampler.click();
+    await page.getByText(/Your colour is unchanged/).waitFor();
+    assert.equal(await page.inputValue('[name=colour]'),'White and grey');
+    await click('Dismiss');
     await page.fill('[name=birth]', '2021-05-10');
     await click('Save pet');
     await page.getByText('Juniper', { exact: true }).first().waitFor();
     await click('Edit ID');
+    await page.getByText('Delete profile',{exact:true}).waitFor({state:'hidden'});
+    assert.equal(await page.inputValue('[name=clinicId]'),'za-vetcare-sherwood');
+    assert.equal(await page.inputValue('[name=insurance]'),'MediPet');
+    await click('Manage pet');
+    let confirmation='';
+    page.once('dialog',async d=>{confirmation=d.message();await d.dismiss()});
+    await click('Delete profile');
+    assert.match(confirmation,/Juniper/);
     const warning=page.getByText('Before deleting a pet');
     await warning.scrollIntoViewIfNeeded();
     assert.equal(await page.getByText('Review and unlink providers').getAttribute('href'),'/providers');
