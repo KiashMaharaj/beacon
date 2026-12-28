@@ -22,10 +22,14 @@ export function clean(raw: Uint8Array) {
   if (!known || raw.length > 8 * 1024 * 1024) throw Error("format");
   const { width, height, orientation = 1, type } = imageSize(raw);
   const legacy = type === "jpg" && width * height > 5000000;
+  // This common 16 MP camera frame decodes at 1/4 to 867 × 1156.
+  // Keep every other input on its existing pixel and side limits.
+  const phone16 = legacy && Math.max(width, height) === 4624 &&
+    Math.min(width, height) === 3468;
   if (
     !["jpg", "jpeg", "png", "webp"].includes(type ?? "") || !width || !height ||
-    width * height > (legacy ? 12500000 : 5000000) ||
-    Math.max(width, height) > 4096
+    (!phone16 && (width * height > (legacy ? 12500000 : 5000000) ||
+      Math.max(width, height) > 4096))
   ) throw Error("dimensions");
   const scaled = legacy ? camera(raw, width, height) : null;
   let img = scaled?.image ?? PhotonImage.new_from_byteslice(raw);

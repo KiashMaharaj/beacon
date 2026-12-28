@@ -113,3 +113,16 @@ Deno.test('reject oversized, progressive and non-JPEG legacy inputs', () => {
   for(const name of ['over-pixels','over-width','large-png','progressive']) assert.throws(()=>clean(input(name)));
   assert.throws(()=>clean(new Uint8Array(8388609)));
 });
+
+Deno.test('16 MP baseline camera frames only, either orientation', () => {
+  for (const name of ['portrait16', 'landscape16']) {
+    const out = clean(input(name));
+    const {width,height,type} = imageSize(out);
+    assert.deepEqual([width,height], name === 'portrait16' ? [867,1156] : [1156,867]);
+    assert.equal(type,'jpg');
+    assert(!/Exif|private fixture|ICC_PROFILE/.test(new TextDecoder().decode(out)));
+  }
+  for (const name of ['near16','taller16','png16','progressive16']) {
+    assert.throws(() => clean(input(name)));
+  }
+});

@@ -23,5 +23,15 @@ const sharp = require('sharp'), fs = require('node:fs');
     const image = sharp({create:{width,height,channels:3,background:'green'}});
     await (name==='large-png'?image.png():image.jpeg({progressive:name==='progressive'})).toFile(root+'/'+name);
   }
+  const pixels = require('node:crypto').randomBytes(3468 * 4624 * 3);
+  for (const [name,width,height] of [['portrait16',3468,4624],['landscape16',4624,3468]]) {
+    await sharp(pixels,{raw:{width,height,channels:3}})
+      .withMetadata({orientation:1,exif:{IFD0:{Artist:'private fixture'}}})
+      .jpeg({quality:43}).toFile(root+'/'+name);
+  }
+  for (const [name,width,height] of [['near16',3469,4624],['taller16',3468,4625],['png16',3468,4624],['progressive16',3468,4624]]) {
+    const image=sharp({create:{width,height,channels:3,background:'green'}});
+    await (name==='png16'?image.png():image.jpeg({progressive:name==='progressive16'})).toFile(root+'/'+name);
+  }
   console.log(root);
 })();
