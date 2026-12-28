@@ -33,9 +33,9 @@ export function PhotoUpload({
   const galleryRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleFile = (file?: File) => {
+  const handleFile = async (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
       setError('Please choose an image file.');
       return;
     }
@@ -44,9 +44,17 @@ export function PhotoUpload({
       return;
     }
     setError(null);
-    const reader = new FileReader();
-    reader.onload = () => onChange(reader.result as string);
-    reader.readAsDataURL(file);
+    try{
+ const image=await createImageBitmap(file);
+ try {
+ if(image.width*image.height>40000000)throw Error();
+ const scale=Math.min(1,1600/Math.max(image.width,image.height));
+ const canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+ canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height);
+ onChange(canvas.toDataURL('image/jpeg',0.86));
+ } finally{image.close()}
+ }catch{setError('Choose a readable JPEG, PNG or WebP up to 40 megapixels.')}
   };
 
   const actionBtn =

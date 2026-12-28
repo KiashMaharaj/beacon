@@ -1,29 +1,9 @@
 // Standalone integration suite. No live connection or environment credentials.
-const { PGlite } = require('@electric-sql/pglite');
-const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 async function setup() {
-  const db = new PGlite();
+  const {db,ids,role:as}=await require('./privacy-db.cjs')(true);
   const sql = async (s) => (await db.query(s)).rows;
   const value = async (s) => Object.values((await sql(s))[0])[0];
-  const ids = [1, 2, 3, 4].map((i) => '00000000-0000-4000-8000-00000000000' + i);
-  await db.exec(`create role authenticated; create role anon; create schema auth;
- grant usage on schema auth to authenticated,anon;
- create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean default false,deleted_at timestamptz,banned_until timestamptz);
- create function auth.uid() returns uuid language sql stable as $$select current_setting('test.sub')::uuid$$;
- create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('email',current_setting('test.email'))$$;`);
-  for (const [i, id] of ids.entries())
-    await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,$3)', [
-      id,
-      'user' + i + '@example.invalid',
-      i === 3 ? null : new Date(),
-    ]);
-  for (const name of ['0014_pet_care', '0015_care_requests', '0016_provider_pilot', '0017_connected_care','0018_provider_followups'])
-    await db.exec(readFileSync('supabase/migrations/' + name + '.sql', 'utf8'));
-  const as = (i) =>
-    db.exec(
-      `reset role;set role authenticated;set test.sub='${ids[i]}';set test.email='user${i}@example.invalid'`,
-    );
   return { db, as, ids, sql, value };
 }
 module.exports = setup;
@@ -70,6 +50,31 @@ async function test() {
   await sql(`insert into pet_care(owner_id) values('${ids[1]}')`);
   assert.deepEqual(await submit(), [{ revisions: 1 }]);
   await assert.rejects(submit());
+  for(const i of [0,1]){
+    async function blocked(){
+      assert.equal(await visible(),false);
+      assert.equal(await value('select count(*) from pet_care'),0);
+      assert.equal(await value('select count(*) from provider_profiles'),0);
+      assert.deepEqual(await sql(`select packet from care_requests where id='${id}'`),[]);
+      assert.deepEqual(await sql(`update care_requests set feedback='Blocked' where id='${id}' returning id`),[]);
+      assert.deepEqual(await sql(`delete from care_requests where id='${id}' returning id`),[]);
+      const workspace=await value('select provider_workspace()');
+      assert.equal(workspace.matches,0);
+      assert.equal(JSON.stringify(workspace).includes('Maple'),false);
+      assert.equal(JSON.stringify(workspace).includes('user1@'),false);
+    }
+    await as(i);
+    await db.exec("set test.email='stale@example.invalid'");
+    await blocked();
+    for(const [field,bad,good] of [['banned_until',"now()+interval '1 hour'",'null'],['is_anonymous','true','false'],['email_confirmed_at','null','now()'],['deleted_at','now()','null']]){
+      await db.exec(`reset role;update auth.users set ${field}=${bad} where id='${ids[i]}'`);
+      await as(i);await blocked();
+      await db.exec(`reset role;update auth.users set ${field}=${good} where id='${ids[i]}'`);
+    }
+    await as(i);
+    assert.equal(await visible(),true);
+  }
+  console.log('PASS direct and workspace restrictions for stale, banned, anonymous, unconfirmed and deleted identities');
   await as(2);
   assert.equal(await visible(), false);
   assert.deepEqual(await submit(), []);
@@ -82,7 +87,7 @@ async function test() {
   await as(0);
   await sql(`update care_requests set stage='Reviewed' where id='${id}'`);
   await as(1);
-  await sql(`delete from care_requests where id='${id}'`);
+  assert.deepEqual(await sql(`delete from care_requests where id='${id}' returning id`),[{id}]);
   assert.equal(await accept(), false);
   await as(0);
   assert.equal(await visible(), false);

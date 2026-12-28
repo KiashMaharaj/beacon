@@ -12,7 +12,7 @@ async function load() {
 let model: ReturnType<typeof load> | undefined;
 async function embed(url: string, signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-  const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const response = await fetch(url, { signal, credentials: 'same-origin', referrerPolicy: 'no-referrer' });
   if (!response.ok) throw new Error('Image unavailable');
   const blob = await response.blob();
   if (blob.size > 10000000 || !blob.type.startsWith('image/')) throw new Error('Unsupported image');

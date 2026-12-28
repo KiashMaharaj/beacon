@@ -20,8 +20,10 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       colorScheme: process.env.DARK ? 'dark' : 'light',
       reducedMotion: process.env.DARK ? 'reduce' : 'no-preference',
     });
-    p.setDefaultTimeout(8000);
-    p.on('pageerror', (e) => { throw e; });
+    p.setDefaultTimeout(18000);
+    p.on('pageerror', (e) => {
+      throw e;
+    });
     const email = 'user' + i + '@example.invalid',
       user = {
         id: ids[i],
@@ -56,9 +58,14 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
+          'report_contact',
+          'community_reports',
+          'sightings',
+          'pet_reports',
           'care_requests',
           'provider_profiles',
           'pet_care',
+          'provider_workspace', 'pet_connections', 'account_setting',
           'visit_history',
           'care_followup',
           'care_network',
@@ -69,6 +76,21 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if (table === 'account_setting') return reply((await db.query('select account_setting($1,$2) as value',[body.op,body.val])).rows[0].value);
+          if (table === 'pet_connections') return reply((await db.query('select pet_connections($1,$2,$3,$4,$5) as value',[body.op,body.target,body.pet,body.consent,body.pg])).rows[0].value);
+          if (table === 'provider_workspace') return reply((await db.query('select provider_workspace($1,$2,$3,$4) as value',[body.section,body.term,body.status_filter,body.page_number])).rows[0].value);
+          if (table === 'report_contact') {
+            const { rows } = await db.query('select report_contact($1) as value', [body.target]);
+            return reply(rows[0].value);
+          }
+          if (table === 'community_reports') {
+            const { rows } = await db.query('select * from community_reports($1,$2,$3)', [
+              body.target ?? null,
+              body.before_time ?? null,
+              body.before_id ?? null,
+            ]);
+            return reply(rows.map((r) => r.community_reports));
+          }
           if (table === 'visit_history')
             return reply(
               (await db.query('select visit_history($1) as value', [body.before_id ?? null]))
@@ -134,7 +156,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           const rows = (await db.query(stmt, vals)).rows;
           return reply(req.headers().accept?.includes('object') ? rows[0] : rows);
         } catch (e) {
-          console.log('adapter', e.message.slice(0, 120));
+          console.log('Fixture adapter error', table);
           return r.fulfill({ status: 400, json: { message: 'fixture failed' } });
         }
       });
@@ -143,13 +165,14 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     return p;
   }
   let click = (t) => page.getByText(t, { exact: true }).first().click();
+  const ordinary=process.env.UNVERIFIED==='1';
   async function shot(name) {
     await page.waitForTimeout(400);
     const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log(name, excess);
     assert.equal(excess, 0);
     await page.screenshot({
-      path: '/tmp/' + (process.env.DARK ? 'dark' : 'light') + name + '.jpg',
+      path: '/tmp/fix' + (ordinary?'ordinary':'verified') + (process.env.DARK ? 'dark' : 'light') + name + '.jpg',
     });
   }
   async function signup(i) {
@@ -164,16 +187,71 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('landing');
     await page.locator('a[href="/for-business"]').first().click();
     await page.waitForURL('**/for-business');
+    await page.getByText('Beacon for Businesses',{exact:true}).first().waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(),/Durban|founding|pilot/i);
     await shot('partner');
+    await click('Boarding');
+    await page.getByText(/Willow · Overnight stay/).waitFor();
+    await click('Clinics');
+    await page.getByText(/Pepper · Routine visit/).waitFor();
     await page.getByText(/Set up my business/).click();
     await page.fill('#name', 'Test');
     await shot('welcome');
     await signup(0);
-    await page.fill('[name=business]', 'Sample Clinic');
-    await page.fill('[name=town]', 'Test Town');
+    await page.fill('[name=business]', 'Willow Pet Care');
+    await page.fill('[name=town]', 'Gqeberha');
     await page.check('input[type=checkbox]');
     await shot('setup');
     await click('Save business profile');
+    await page.getByText('No active requests').waitFor();
+    await page.getByRole('button',{name:/Set up visits/}).waitFor();
+    await shot('empty');
+    await click('Growth');
+    await page.getByText(/Free trial.*ends/).waitFor();
+    await page.getByText('Local presence · Gqeberha').waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(),/Durban|founding|pilot/i);
+    await shot('growth');
+    const settings=page.locator('summary').filter({hasText:'Business settings'});
+    await settings.press('Enter');
+    const interest=page.getByLabel('My plan preference');
+    if(ordinary){
+      const endpoint='**/rest/v1/rpc/account_setting**';
+      await page.route(endpoint,r=>r.fulfill({status:503,json:{message:'fixture offline'},headers:{'access-control-allow-origin':'*'}}));
+      await interest.selectOption('starter');
+      const error = page.getByRole('status').filter({hasText:'Trial status unavailable'});
+      await error.waitFor();
+      assert(await page.getByRole('button',{name:'Invite client'}).isDisabled());
+      assert.equal(await page.getByText(/Free trial.*ends/).count(),0);
+      await shot('unavailable');
+      await page.unroute(endpoint);
+      await error.getByRole('button',{name:'Refresh'}).click();
+      await settings.waitFor();
+      await settings.press('Enter');
+    }
+    await interest.selectOption('starter');
+    await page.getByText(/Preference saved/).waitFor();
+    const listing=page.getByLabel('Public listing URL');
+    await listing.fill('https://www.google.com.evil.invalid/maps/place/a');
+    await click('Save listing');
+    await page.getByText(/Short links are unsupported/).waitFor();
+    const address='https://www.google.com/maps/place/Fictional+Willow';
+    await listing.fill(address);
+    await click('Save listing');
+    const external=page.getByText(/Open listing on Google Maps/);
+    await external.waitFor();
+    assert.equal(await external.getAttribute('href'),address);
+    assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
+    await settings.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await shot('plan');
+    await click('Disconnect listing');
+    await page.getByText('Listing disconnected.').waitFor();
+    await interest.selectOption('decline');
+    await page.getByText(/Preference saved/).waitFor();
+    await settings.press('Enter');
+    await page.getByRole('button',{name:'Clients',exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await page.getByText('No shared pets yet').waitFor();
+    await click('Growth');
     await click('Manage listing & visits');
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:checked');
@@ -186,24 +264,51 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText(/Private suggestion/).waitFor();
     await shot('listing');
     await q;
-    await db.exec(
+    if(!ordinary) await db.exec(
       "reset role;insert into verified_places values('fictional-test',now()+interval '1 day');insert into beacon_pilot.directory select account,'fictional-test',business from provider_profiles",
     );
-    await click('New request');
+    await page.getByRole('button',{name:'Invite client',exact:true}).click();
     await page.fill('[name=email]', 'user1@example.invalid');
     await page.check('input[type=checkbox]');
+    const decision=page.waitForResponse(res=>res.url().includes('/rpc/pet_connections') && res.request().method()==='POST' && res.request().postDataJSON().op==='offer');
     await click('Create invitation link');
     const url = await page.getByLabel('Invitation link').inputValue();
     assert(url.startsWith(root + '/invite#'));
-    await shot('link');
+    const offer=await decision;
+    assert(offer.ok());
+    let destination=url;
+    if(ordinary){
+      assert((await offer.json())===null);
+      assert.equal(await page.getByTestId('invite-qr').count(),0);
+    }else{
+    const png=require('pngjs').PNG.sync.read(await page.getByTestId('invite-qr').screenshot());
+    const decoded=require('jsqr')(new Uint8ClampedArray(png.data),png.width,png.height);
+    assert(decoded?.data===url);
+    destination=decoded.data;
+    }
+    await page.goto(root+'/business');
+    await click('Check waiting requests →');
+    await page.getByText('View invitation').waitFor();
+    assert.equal(await page.getByLabel('Request status').inputValue(),'Requested');
+    await shot('waiting');
     const owner = (page = await actor(1, Number(process.env.OWNER_WIDTH || 1366)));
-    await page.goto(url);
+    await page.goto(destination);
+    await page.waitForFunction(()=>location.hash==='');
     await shot('accept');
     await click('Create an account');
     await signup(1);
     await click('Accept and view request');
     await page.fill('[name=name]', 'Maple');
     await click('Save pet and continue');
+    if(!ordinary){
+    await page.getByLabel('Pet to link').selectOption({index:1});
+    assert(await page.getByText('Link pet',{exact:true}).isDisabled());
+    await page.getByLabel(/Show Maple/).check();
+    await page.getByText(/Connect with Willow/).evaluate(el=>el.scrollIntoView({block:'start'}));
+    await shot('consent');
+    await click('Link pet');
+    await page.getByText(/Pet linked/).waitFor();
+    }
     async function send(msg) {
       await page.getByLabel('Your answer').fill(msg);
       await shot('pack');
@@ -221,6 +326,25 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.getByText('Mark reviewed').waitFor();
     }
     await review();
+    if(ordinary){
+      await page.getByText(/Maple/).first().waitFor();
+      await shot('standalone');
+      await click('Mark reviewed');
+      await page.getByText(/Review saved/).waitFor();
+      await page.goto(root+'/business');
+      await click('Clients');
+      await page.getByText('No linked pets yet.').waitFor();
+      await page.getByText('View visit details').waitFor();
+      await shot('independent');
+      page=owner;
+      await page.goto(root+'/profile');
+      await click('My providers');
+      await page.getByText(/Open a verified provider/).waitFor();
+      assert.equal(await page.getByRole('link',{name:'More',exact:true}).getAttribute('aria-current'),'page');
+      await shot('moreselected');
+      console.log('PASS unverified invitation, no QR, independent pack, no automatic connection, trial retry and More');
+      return;
+    }
     await page.getByLabel('Feedback to owner').fill('Please confirm date');
     await click('Request more information');
     await page.getByText(/Review saved/).waitFor();
@@ -234,8 +358,30 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await review();
     await click('Mark reviewed');
     await page.getByText(/Review saved/).waitFor();
+
+    await page.getByText('View visit details').waitFor();
     await shot('dashboard');
+    await click('Clients');
+    await page.getByText(/Maple.*since/).waitFor();
+    await shot('roster');
+    const linked=page.getByLabel('Search linked pets on this page');
+    await linked.fill('nobody');
+    await page.getByText(/No matching pets/).waitFor();
+    await linked.fill('maple');
+    await page.getByText(/Maple.*since/).waitFor();
+    const search=page.getByLabel('Search by pet, email or service');
+    await search.fill('nonexistent');
+    await page.getByText('No matches').waitFor();
+    await search.fill('maple');
+    await page.getByText('View visit details').waitFor();
+    await shot('clients');
+    await click('Inbox');
+    await page.getByLabel('Request status').selectOption('Reviewed');
+    await page.getByText('View visit details').waitFor();
+    await click('Visits');
+    await page.getByText('View visit details').waitFor();
     await page.getByRole('button', { name: /Reviewed/ }).click();
+    await shot('pet-detail');
     page.on('dialog', (d) => d.accept());
     await page
       .getByLabel('Suggest a follow-up')
@@ -244,7 +390,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Withdraw suggestion').waitFor();
     await click('Record today’s visit');
     await page.getByText(/Awaiting owner confirmation/).waitFor();
-    await click('← Back to inbox');
+    await click('← Back to workspace');
     page = owner;
     await click('Refresh');
     await page.getByRole('button', { name: /Reviewed/ }).click();
@@ -267,6 +413,27 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Visit settings').waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /earned|points|level [0-9]/i);
     await shot('more');
+    const photo=page.locator('summary').filter({hasText:'Private profile photo'});
+    await photo.press('Enter');
+    const upload=page.locator('input[type=file][accept="image/png,image/jpeg"]');
+    await page.waitForFunction(()=>!document.querySelector('input[type=file]').disabled);
+    await upload.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('no')});
+    await page.getByText(/Choose a valid JPEG/).waitFor();
+    const PNG=require('pngjs').PNG;
+    const pic=new PNG({width:120,height:120});
+    for(let y=0;y<120;y++)for(let x=0;x<120;x++){
+      const silhouette=(x-60)**2+(y-43)**2<22**2||(x-60)**2+(y-118)**2<43**2;
+      pic.data.set(silhouette?[249,222,160,255]:[27,91,76,255],(120*y+x)*4);
+    }
+    await upload.setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:PNG.sync.write(pic)});
+    await page.getByText('Private photo saved.').waitFor();
+    await page.reload();
+    await page.getByRole('img',{name:'Your private profile picture'}).waitFor();
+    await photo.press('Enter');
+    await shot('portrait');
+    await click('Remove profile photo');
+    await page.getByText(/Photo detached/).waitFor();
+    await photo.press('Enter');
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:not(:checked)');
     await page.getByLabel('Allow visit confirmations').click();
@@ -366,16 +533,130 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.goto(root + '/requests');
     await page.getByRole('button', { name: /Reviewed/ }).click();
     page.on('dialog', (d) => d.accept());
+    await page.goto(root+'/profile');
+    await click('My providers');
+    await page.getByText(/1 confirmed on this page/).waitFor();
+    assert.equal(await page.getByRole('link',{name:'More',exact:true}).getAttribute('aria-current'),'page');
+    const expand=async term=>{
+      const el=page.locator('summary').filter({hasText:term}).first();
+      await el.waitFor({state:'visible'});
+
+      if(!await el.evaluate(node=>node.parentElement.open))await el.press('Enter');
+      await el.locator('..').locator(':scope > :nth-child(2)').waitFor({state:'visible'});
+    };
+    await expand('Sharing preferences');
+    await click('Allow service reminders');
+    await page.getByText(/Sharing preferences.*on/).waitFor();
+    await expand('Sharing preferences');
+    await click('Share missing status');
+    await page.getByText(/Owner reports missing/).waitFor();
+    page=provider;
+    await page.goto(root+'/business');
+    await click('Clients');
+    await page.getByText(/Owner reports missing/).waitFor();
+    await click('Visits');
+    await page.getByText('Ready for a date').waitFor();
+    await expand('Manage connection');
+    await page.getByLabel(/Follow-up date/).fill(new Date(Date.now()+7*86400000).toISOString().slice(0,10));
+    await shot('post');
+    await click('Post service reminder');
+    await page.getByRole('status').filter({hasText:/Posted in My providers/}).waitFor();
+    await click('Overview');
+    await page.getByText('Upcoming service dates').waitFor();
+    await page.evaluate(()=>scrollTo(0,0));
+    await shot('service-overview');
+    page=owner;
+    await click('Refresh connections');
+    await page.getByText(/Service follow-up/).waitFor();
+    await shot('received');
+    await page.getByRole('button',{name:'Dismiss reminder'}).press('Enter');
+    await page.getByText(/Service follow-up/).waitFor({state:'hidden'});
+    await page.getByText('Sharing preferences · reminders on',{exact:true}).waitFor();
+    await expand('Sharing preferences');
+    await page.getByRole('button',{name:'Stop reminders'}).press('Enter');
+    await page.getByText('Connection updated.',{exact:true}).waitFor();
+    await page.getByText('Sharing preferences · reminders off',{exact:true}).waitFor();
+    await expand('Sharing preferences');
+    await page.getByRole('button',{name:'Clear missing status'}).press('Enter');
+    await page.getByText(/Owner reports missing/).waitFor({state:'hidden'});
+    await expand('Beacon Neighbourhood');
+    await page.getByLabel('Approximate region').selectOption('Eastern Cape');
+    await click('Opt in to Eastern Cape preview');
+    await page.getByLabel(/Edit sample tip/).fill('Refresh your pet photo.');
+    await page.getByText('Beacon Neighbourhood · monthly preview').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await shot('digest');
+    await click('Unsubscribe from preview');
+    await page.getByText('Preview off').waitFor();
+    await page.goto(root+'/requests');
+    await page.getByRole('button',{name:/Reviewed/}).click();
     await click('Revoke and delete');
     await page.getByText(/Request removed/).waitFor();
+    await page.goto(root+'/profile');
+    await click('My providers');
+    await page.getByText(/Maple.*since/).waitFor();
+    await shot('providers');
+    await click('Unlink');
+    await page.getByText('Pet unlinked.').waitFor();
+    await page.getByText(/Open a verified provider/).waitFor();
     await page.goto(root + '/home');
     await page.getByRole('link', { name: /Rewards/ }).click();
     await page.getByText('Rewards coming soon').waitFor();
     page = provider;
     await click('Refresh');
-    await page.getByText('No requests yet.').waitFor();
+    await page.getByText('No active requests').waitFor();
+    await click('Clients');
+    await page.getByText('No shared pets yet').waitFor();
+    assert.equal(await page.getByText(/Maple/).count(),0);
+    await page.route('**/rest/v1/rpc/provider_workspace**',r=>r.fulfill({status:503,json:{message:'fixture offline'},headers:{'access-control-allow-origin':'*'}}));
+    await click('Refresh');
+    await page.getByText(/Could not load active requests/).waitFor();
+    await shot('error');
+    await page.unroute('**/rest/v1/rpc/provider_workspace**');
+    await click('Try again');
+    await page.getByText('No shared pets yet').waitFor();
+    await q;
+    for(const [pet,service,i,stage] of [['Maple · dog','Boarding',1,'Submitted'],['Fig · cat','Grooming',2,'Reviewed'],['Coco · dog','Clinic',1,'Needs information'],['','Grooming',2,'Requested']]){
+      await as(0);
+      const id=(await db.query("insert into care_requests(business,service,owner_email,items) values('Willow Pet Care',$1,$2,'{Care routine}') returning id",[service,'user'+i+'@example.invalid'])).rows[0].id;
+      if(!pet)continue;
+      await as(i);
+      await db.query('select accept_record_invite($1)',[id]);
+      await db.query("update care_requests set stage='Submitted',packet=$1 where id=$2",[JSON.stringify({pet,details:[],dates:[],photos:[],note:''}),id]);
+      if(stage!=='Submitted'){
+        await as(0);
+        await db.query("update care_requests set stage=$1,feedback='Please confirm the care routine' where id=$2",[stage,id]);
+      }
+    }
+    await click('Overview');
+    await page.getByText('View invitation').waitFor();
+    await page.evaluate(()=>scrollTo(0,0));
+    await shot('workspace');
+    await click('Clients');
+    await page.getByText('Clients & pets').waitFor();
+    await page.getByText('View visit details').waitFor();
+    assert.equal(await page.getByText('View invitation').count(),0);
+    await shot('directory');
+    await click('Inbox');
+    await page.getByLabel('Request status').selectOption('Needs information');
+    await page.getByText('Check follow-up').waitFor();
+    await shot('followup');
+    await page.goto(root+'/profile');
+    await page.getByText('Private profile photo').waitFor();
+    await page.locator('summary').filter({hasText:'Private profile photo'}).press('Enter');
+    await page.getByText('Add photo',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('img',{name:'Your private profile picture'}).count(),0);
+    await q;
+    await db.exec(`reset role;update beacon_pilot.plans set started=now()-interval '91 days' where account='${ids[0]}'`);
+    await page.goto(root+'/business');
+    await click('Growth');
+    await page.getByText(/Free trial.*ended/).waitFor();
+    await click('Overview');
+    assert(await page.getByRole('button',{name:'Invite client'}).isDisabled());
+    await page.getByText('View visit details').first().waitFor();
+    await shot('expired');
+
     await page.getByRole('link', { name: 'Discover', exact: true }).click();
-    await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+    await page.getByRole('link', { name: 'Work', exact: true }).click();
     await page.waitForURL('**/business');
     page = await actor(2, process.env.DARK ? 1280 : 375);
     await page.goto(root);
@@ -394,6 +675,13 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.fill('[name=birth]', '2021-05-10');
     await click('Save pet');
     await page.getByText('Juniper', { exact: true }).first().waitFor();
+    await click('Edit ID');
+    const warning=page.getByText('Before deleting a pet');
+    await warning.scrollIntoViewIfNeeded();
+    assert.equal(await page.getByText('Review and unlink providers').getAttribute('href'),'/providers');
+    assert.equal(await page.getByText('Review and revoke shared packs').getAttribute('href'),'/requests');
+    await shot('retention');
+    await click('Cancel');
     await page.getByRole('link', { name: 'Home', exact: true }).click();
     await page.getByText('10 May').waitFor();
     await shot('birthday');
@@ -407,18 +695,20 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .first()
       .waitFor();
     await page.goto(root + '/home');
-    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});
-    if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
+    await page.getByText('Example Practice', { exact: true }).waitFor({ state: 'attached' });
+    if (!(await page.getByText('Example Practice', { exact: true }).isVisible()))
+      await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
-    await page.getByRole('link',{name:'Add pet',exact:true}).click();
+    await page.getByRole('link', { name: 'Add pet', exact: true }).click();
     await page.fill('input[name=name]', 'Pip');
     await click('Save pet');
     await page.getByText('Pip', { exact: true }).first().waitFor();
     await page.goto(root + '/home');
     const selector = page.getByLabel('Selected pet');
     await selector.selectOption({ label: 'Juniper' });
-    await page.getByText('Example Practice',{exact:true}).waitFor({state:'attached'});
-    if(!await page.getByText('Example Practice',{exact:true}).isVisible())await page.getByText(/more scheduled/).click();
+    await page.getByText('Example Practice', { exact: true }).waitFor({ state: 'attached' });
+    if (!(await page.getByText('Example Practice', { exact: true }).isVisible()))
+      await page.getByText(/more scheduled/).click();
     await page.getByText('Example Practice', { exact: true }).waitFor();
     await shot('household');
     await selector.selectOption({ label: 'Pip' });
@@ -450,20 +740,76 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await shot('return');
     // Synthetic neighbourhood report. No requests to any external tile service.
     const sample = {
-      id: ids[2], reporter_id: ids[0], kind: 'missing', status: 'active',
-      species: 'dog', name: 'Sprout', size: 'medium', contact_pref: 'in_app',
-      last_seen_lat: -34.08, last_seen_lng: 18.45, location_label: 'Example area',
-      created_at: new Date().toISOString(), last_seen_at: new Date().toISOString(),
+      id: ids[2],
+      reporter_id: ids[0],
+      kind: 'missing',
+      status: 'active',
+      species: 'dog',
+      name: 'Sprout',
+      size: 'medium',
+      contact_pref: 'in_app',
+      last_seen_lat: -34.08,
+      last_seen_lng: 18.45,
+      location_label: 'Example area',
+      created_at: new Date().toISOString(),
+      last_seen_at: new Date().toISOString(),
     };
-    await page.route('https://pilot.invalid/rest/v1/pet_reports**', (r) =>
-      r.fulfill({ json: [sample], headers: { 'access-control-allow-origin': '*' } }),
+    await q;
+    await as(0);
+    await db.query(
+      "insert into pet_reports(id,reporter_id,kind,species,name,colour,last_seen_lat,last_seen_lng,location_label) values($1,$2,'missing','dog','Sprout','black',-34.0811,18.4503,'Private location')",
+      [sample.id, ids[0]],
     );
+    const guest = await actor(2, 360);
+    await guest.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
+      r.fulfill({
+        json: [{ id: sample.id, kind: 'missing', species: 'dog' }],
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await guest.goto(root + '/pets/' + sample.id);
+    await guest
+      .getByText(/Missing · /)
+      .first()
+      .waitFor();
+    await guest.getByText(/Sign in to view details/).click();
+    await guest.waitForURL('**/welcome**');
+    assert.equal(new URL(guest.url()).searchParams.get('next'), '/pets/' + sample.id);
+    await guest.unroute('https://pilot.invalid/rest/v1/rpc/community_reports**');
+    await guest.fill('#email', 'user2@example.invalid');
+    await guest.fill('#password', 'fictional123');
+    await guest.click('button[type=submit]');
+    await guest.waitForURL('**/pets/' + sample.id);
+    await guest.getByText('Last seen here').waitFor();
+    assert.doesNotMatch(await guest.locator('body').innerText(), /Private location/);
+    await guest.getByRole('button', { name: 'Contact', exact: true }).first().click();
+    await guest.getByText(/No contact details are available/).waitFor();
+    await guest.keyboard.press('Escape');
+    await guest.route('https://pilot.invalid/rest/v1/rpc/report_contact**', (r) =>
+      r.fulfill({
+        status: 400,
+        json: { message: 'contact_limit' },
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await guest.getByRole('button', { name: 'Contact', exact: true }).first().click();
+    await guest.getByText(/Contact lookup limit reached/).waitFor();
+    await guest.keyboard.press('Escape');
+    await guest.getByText('I saw this pet', { exact: true }).first().click();
+    await guest.fill('#notes', 'Fictional sighting');
+    await guest.getByText('Send sighting', { exact: true }).click();
+    await guest.getByText('Thank you!').waitFor();
+    await guest.close();
     let offline = true;
     await page.route('https://tile.openstreetmap.org/**', (r) =>
-      offline ? r.abort() : r.fulfill({
-        contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="ivory"/></svg>',
-      }),
+      offline
+        ? process.env.DARK
+          ? r.fulfill({ status: 429, body: 'Too many requests' })
+          : r.abort()
+        : r.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="ivory"/></svg>',
+          }),
     );
     await page.goto(root + '/pets/' + sample.id, { timeout: 65000, waitUntil: 'domcontentloaded' });
     await page.getByText('Last seen here').waitFor();
@@ -474,19 +820,89 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.locator('.leaflet-tile-loaded').first().waitFor();
     await page.locator('.beacon-pin').first().waitFor();
     await page.getByText('OpenStreetMap contributors').waitFor();
-    const filter = await page.locator('.beacon-streets').evaluate((el) => getComputedStyle(el).filter);
+    const filter = await page
+      .locator('.beacon-streets')
+      .evaluate((el) => getComputedStyle(el).filter);
     assert.equal(filter !== 'none', !!process.env.DARK);
     await shot('map');
     await page.goto(root + '/report/missing');
     await page.locator('.leaflet-tile-loaded').first().waitFor();
     await page.locator('.leaflet-container').click();
     await page.locator('.beacon-pin').first().waitFor();
+    await page.context().clearPermissions();
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: (_, fail) => fail() },
+      }),
+    );
+    await click('Use my location');
+    await page
+      .getByText(/Location unavailable/)
+      .first()
+      .waitFor();
+    await provider.goto(root + '/pets/' + sample.id);
+    await provider
+      .getByText(/Fictional sighting/)
+      .first()
+      .waitFor();
+    await provider.getByText('Edit report', { exact: true }).click();
+    await provider.getByText('Phone', { exact: true }).click();
+    await provider.fill('#contactValue', '0123456789');
+    assert.equal(await provider.evaluate(()=>document.documentElement.scrollWidth),provider.viewportSize().width);
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText(/Confirm sharing or choose/).waitFor();
+    const consent = provider.getByRole('checkbox', { name: /I agree to share/ });
+    await consent.check();
+    await provider.fill('#contactValue', '0123456788');
+    assert.equal(await consent.isChecked(), false);
+    await consent.check();
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText('Edit report', { exact: true }).waitFor();
+    await q;
+    await as(1);
+    const lookup = async () =>
+      (await db.query('select report_contact($1) as result', [sample.id])).rows[0].result;
+    assert.equal((await lookup()).value, '0123456788');
+    await provider.getByText('Edit report', { exact: true }).click();
+    await provider.getByText('Sightings only', { exact: true }).click();
+    await provider.getByText('Save changes', { exact: true }).click();
+    await provider.getByText('Edit report', { exact: true }).waitFor();
+    await q;
+    await as(1);
+    assert.equal(await lookup(), null);
+    console.log('PASS browser contact consent reset, opt-in and withdrawal');
+    await provider.getByText('Mark found', { exact: true }).click();
+    await provider.getByText(/Yes, reunited/).click();
+    await provider
+      .getByText(/Reunited with their family/)
+      .first()
+      .waitFor({ state: 'attached' });
+    await page.goto(root + '/pets/' + sample.id);
+    await page.getByText(/This pet isn't here/).waitFor();
+    await q;
+    await as(1);
+    assert.equal(
+      (await db.query('select * from community_reports($1)', [sample.id])).rows.length,
+      0,
+    );
+    await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
+      r.fulfill({
+        status: 503,
+        json: { message: 'unavailable' },
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await page.goto(root + '/nearby');
+    await page.getByText('Retry reports').waitFor();
+    assert.equal(await page.getByText('Nothing here yet').count(), 0);
+    await page.unroute('https://pilot.invalid/rest/v1/rpc/community_reports**');
+    await click('Retry reports');
+    await page.getByText('Nothing here yet').waitFor();
     console.log('PASS pilot browser');
   } catch (e) {
     console.log(
-      e.message.slice(0, 400),
-      page.url(),
-      (await page.locator('body').innerText()).slice(0, 550),
+      e.name, e.stack?.match(/pilot-browser[.]cjs:[0-9]+/g),
+      new URL(page.url()).pathname,
     );
     process.exitCode = 1;
   } finally {

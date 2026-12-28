@@ -175,6 +175,14 @@ function ProfileForm({
         <Button fullWidth type="submit">
           Save pet
         </Button>
+        {remove && (
+          <div className="space-y-2 rounded-xl border border-current/15 p-3 text-sm">
+            <strong>Before deleting a pet</strong>
+            <p>Deleting this profile and its care history leaves published reports, linked provider snapshots and separately shared packs in place. Unlink and revoke separately before deleting.</p>
+            <Link className="block py-3 font-bold underline" href="/providers">Review and unlink providers</Link>
+            <Link className="block py-3 font-bold underline" href="/requests">Review and revoke shared packs</Link>
+          </div>
+        )}
         <div className="flex justify-between">
           {cancel && (
             <Button type="button" variant="outline" onClick={cancel}>
@@ -630,7 +638,7 @@ function Care({ owner }: { owner: string }) {
                     ? () => {
                         if (
                           confirm(
-                            'Delete this profile and its care history? Published missing reports stay separate.',
+                            'Delete this profile and its care history? Published reports, provider links and shared packs may remain. Cancel to review access first.',
                           )
                         )
                           void save(

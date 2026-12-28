@@ -1,6 +1,8 @@
 'use client';
-import {Followup} from './Followup';
-import { NetworkSettings, Visit } from './Network';
+import { Offer } from './Connections';
+import { Followup } from './Followup';
+import { Workspace, type View } from './Workspace';
+import { Visit } from './Network';
 import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Guard } from '@/components/layout/Guard';
@@ -8,7 +10,6 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select, Textarea } from '@/components/ui/Field';
-import { firstReview } from '@/lib/intake';
 import { useBeacon } from '@/lib/store';
 import { getBrowserClient } from '@/lib/supabase/client';
 import { writeBook, readBook, type Pet } from '@/lib/care';
@@ -54,8 +55,12 @@ function Setup({
         });
       }}
     >
-      <h2 className={title}>Set up your inbox</h2>
-      <p>1. Save your details · 2. Choose a checklist · 3. Send a private link</p>
+      <h2 className={title}>{profile ? 'Edit business profile' : 'Set up your workspace'}</h2>
+      <p className={muted}>
+        {profile
+          ? 'Keep your details recognisable to clients.'
+          : 'Use the business name your clients know. You can invite your first family after saving. Your free 90 days start then. No card or automatic renewal.'}
+      </p>
       <label className="block font-bold">
         Business name
         <Input required name="business" maxLength={90} defaultValue={profile?.business} />
@@ -82,11 +87,11 @@ function Setup({
       </label>
       <label className="flex gap-3">
         <input required type="checkbox" />I am authorised to manage records for this business. Only
-        my account can access this inbox.
+        my account can manage this workspace.
       </label>
       <p className={muted}>
-        Confirm your account email before requesting records. This does not verify a directory
-        listing or change past requests.
+        Confirm your email to invite owners by private link. QR codes and ongoing connections need
+        separate business verification.
       </p>
       <Button fullWidth loading={busy} type="submit">
         Save business profile
@@ -134,7 +139,11 @@ function NewRequest({
         });
       }}
     >
-      <h2 className={title}>Request a pet record</h2>
+      <h2 className={title}>Invite a client</h2>
+      <p className={muted}>
+        Tailor the checklist for this visit. Share the private link yourself. Verified businesses
+        can also show a QR code so the owner can choose to stay connected.
+      </p>
       <label className="block font-bold">
         Business name
         <Input readOnly value={profile.business} name="business" maxLength={90} required />
@@ -187,6 +196,7 @@ function NewRequest({
 
 function Inbox({ business, owner }: { business: boolean; owner: string }) {
   const [profile, setProfile] = useState<Profile>();
+  const [view, setView] = useState<View>('Overview');
   const [editing, setEditing] = useState(false);
   const [invite, setInvite] = useState('');
   const [adding, setAdding] = useState(false);
@@ -223,6 +233,8 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           if (result.error) throw result.error;
           if (n !== seq.current) return;
           setProfile(result.data ?? undefined);
+          setLoaded(true);
+          return;
         }
         const query = client
           .from('care_requests')
@@ -230,12 +242,10 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
           .order('created_at', { ascending: false })
           .order('id')
           .range(page * 25, page * 25 + 25);
-        const { data, error } = await (business
-          ? query.eq('provider_id', owner)
-          : query.neq('provider_id', owner));
+        const { data, error } = await query.neq('provider_id', owner);
         if (n !== seq.current) return;
         if (error) throw error;
-        if (!business && client.rpc && data?.length) {
+        if (client.rpc && data?.length) {
           const res = await client.rpc('care_network', {
             op: 'inbox',
             choice: data
@@ -272,25 +282,35 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
   useEffect(() => {
     if (!active || !business) return;
     let stopped = false;
-    const close = async () => {
-      const state = await client
-        ?.from('care_requests')
-        .select('stage,revisions')
-        .eq('id', active.id)
-        .maybeSingle();
+    const dismiss = () => {
       if (stopped) return;
-      if (
-        expiry(active) ||
-        !state?.data ||
-        state.data.revisions !== active.revisions ||
-        state.data.stage !== active.stage
-      ) {
-        setActive(undefined);
-        setMode('list');
-        void load();
+      setActive(undefined);
+      setMode('list');
+      void load();
+    };
+    const close = async () => {
+      if (expiry(active)) return dismiss();
+      try {
+        const state = await client
+          ?.from('care_requests')
+          .select('stage,revisions')
+          .eq('provider_id', owner)
+          .eq('id', active.id)
+          .maybeSingle();
+        if (stopped) return;
+        if (
+          expiry(active) ||
+          !state?.data ||
+          state.data.revisions !== active.revisions ||
+          state.data.stage !== active.stage
+        ) {
+          dismiss();
+        }
+      } catch {
+        dismiss();
       }
     };
-    const timer = setTimeout(close, Math.max(0, Date.parse(active.expires_at) - Date.now() + 100));
+    const timer = setTimeout(dismiss, Math.max(0, Date.parse(active.expires_at) - Date.now()));
     const poll = setInterval(close, 30000);
     window.addEventListener('focus', close);
     return () => {
@@ -299,7 +319,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
       clearTimeout(timer);
       window.removeEventListener('focus', close);
     };
-  }, [active, business, load, client]);
+  }, [active, business, load, client, owner]);
   useEffect(() => {
     if (!loaded || business || !rows.length || mode !== 'list') return;
     const id = location.hash.slice(1);
@@ -346,8 +366,10 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
   }
   function open(id: string) {
     void run(async () => {
-      const { data, error } = await client!.from('care_requests').select('*').eq('id', id).single();
-      if (error || !data) throw error;
+      const query = client!.from('care_requests').select('*').eq('id', id);
+      const { data, error } = await (business ? query.eq('provider_id', owner) : query).single();
+      if (error || !data || (business && (expiry(data) || data.provider_id !== owner)))
+        throw Error();
       setActive(data);
       setFeedback('');
       setMode('detail');
@@ -393,11 +415,15 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
     }, 'Request removed.');
   }
   const snapshot = packetSchema.safeParse(active?.packet);
-  const stats = firstReview(rows);
-  const review = rows.filter((r) => r.stage === 'Submitted');
+
   const list = rows.filter((r) => filter === 'All' || r.stage === filter);
   return (
-    <div className="space-y-4 break-words pb-4">
+    <div
+      className={
+        'space-y-4 break-words pb-4 ' +
+        (business && (mode !== 'list' || editing || !profile) ? 'mx-auto max-w-xl' : '')
+      }
+    >
       {mode !== 'list' && (
         <Button
           variant="ghost"
@@ -407,7 +433,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             void load();
           }}
         >
-          ← Back to inbox
+          {business ? '← Back to workspace' : '← Back to inbox'}
         </Button>
       )}
       {message && (
@@ -433,85 +459,68 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
                 .select()
                 .single();
               if (error) throw error;
-            }, 'Profile saved. Choose New request to customise your first checklist.')
+            }, 'Business profile saved.')
           }
         />
       )}
-      {business && profile && mode === 'list' && !editing && (
-        <Card className="p-4">
-          <strong>
-            {profile.business} · {profile.town}
-          </strong>
-          <p>
-            {profile.sector} · {profile.role}
-          </p>
-          <button className="py-3 font-bold underline" onClick={() => setEditing(true)}>
-            Edit business profile
-          </button>
-
-          <p>
-            {rows.length} active on this page ·{' '}
-            {new Set(rows.map((r) => r.owner_id).filter(Boolean)).size} submitting owners
-          </p>
-        </Card>
+      {business &&
+        mode === 'list' &&
+        !loaded &&
+        (error ? (
+          <Button
+            onClick={() => {
+              setError('');
+              void load();
+            }}
+          >
+            Retry setup
+          </Button>
+        ) : (
+          <p role="status">Opening workspace…</p>
+        ))}
+      {business && !client && <p>Sign in to use the business workspace.</p>}
+      {business && editing && (
+        <Button variant="ghost" onClick={() => setEditing(false)}>
+          Cancel editing
+        </Button>
       )}
-      {mode === 'list' && (
+      {business && profile && loaded && mode === 'list' && !editing && (
+        <Workspace
+          profile={profile}
+          view={view}
+          setView={setView}
+          busy={busy}
+          open={open}
+          edit={() => setEditing(true)}
+          create={() => {
+            setMessage('');
+            setError('');
+            setMode('new');
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {!business && mode === 'list' && (
         <>
-          {(!business || (profile && !editing)) && (
-            <section className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 dark:border-stone-700">
-              <h2 className={title}>{business ? 'Visit preparation' : 'Personal records'}</h2>
-              <Button
-                variant="secondary"
-                disabled={busy || (business && (!client || !profile || editing))}
-                onClick={() => {
-                  setMode('new');
-                  setMessage('');
-                  setError('');
-                  setPurpose(undefined);
-                  setPet('');
-                }}
-              >
-                {business ? 'New request' : 'Create a record pack →'}
-              </Button>
-            </section>
-          )}
+          <section className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 dark:border-stone-700">
+            <h2 className={title}>Personal records</h2>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setMode('new');
+                setMessage('');
+                setError('');
+                setPurpose(undefined);
+                setPet('');
+              }}
+            >
+              Create a record pack →
+            </Button>
+          </section>
           {!client && <p>Demo mode · Sign in on the live site to exchange records.</p>}
-          {business && profile && !editing && (
-            <div className="grid grid-cols-3 divide-x rounded-xl border py-3 text-center dark:divide-stone-700 dark:border-stone-700">
-              {[
-                ['To review', review.length],
-                ['Reviewed', rows.filter((r) => r.stage === 'Reviewed').length],
-                ['Resubmitted', rows.filter((r) => r.revisions > 1).length],
-              ].map(([label, n]) => (
-                <div className="px-1" key={label}>
-                  <strong className="block text-2xl">{n}</strong>
-                  <span className="text-[13px]">{label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {business && profile && !editing && (
-            <details>
-              <summary className="font-bold">Manage listing &amp; visits</summary>
-              <NetworkSettings business />
-            </details>
-          )}
-          {business && profile && stats.total > 0 && !editing && (
-            <details className="border-t dark:border-stone-700">
-              <summary className="font-bold">
-                First review{' '}
-                {stats.total > 0
-                  ? '· ' + stats.complete + ' of ' + stats.total + ' complete'
-                  : '· Awaiting reviews'}
-              </summary>
-              <p className="pb-4 text-sm">
-                {stats.followUps} required a follow-up. Counts only displayed active requests that
-                reached a review. Expired and revoked requests drop out.
-              </p>
-            </details>
-          )}
           <div className="flex items-center justify-between">
-            <h2 className={title}>{business ? 'Active requests' : 'My requests'}</h2>
+            <h2 className={title}>My requests</h2>
             <Button
               size="sm"
               variant="outline"
@@ -525,10 +534,8 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             </Button>
           </div>
           <p className={muted}>
-            In-app only. No emails are sent. Provider access lasts seven days from creation.{' '}
-            {business
-              ? 'Open a pending request to copy its invitation. Send only to the agreed address.'
-              : 'Ignore unexpected requests. Check the sender independently before sharing.'}
+            In-app only. No emails are sent. Provider access lasts seven days from creation. Ignore
+            unexpected requests. Check the sender independently before sharing.
           </p>
           {(page > 0 || more) && (
             <div className="flex items-center justify-between">
@@ -590,15 +597,12 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               <strong className="mt-2 block">
                 {r.business} · {r.service}
               </strong>
-              <span className="block">{business ? r.owner_email : r.provider_email}</span>
+              <span className="block">{r.provider_email}</span>
               <span className={muted}>Requested {date(r.created_at)} · Open →</span>
             </button>
           ))}
-          <Link
-            href={business ? '/requests' : '/business'}
-            className="block py-3 font-bold underline"
-          >
-            {business ? 'Open my personal requests' : 'Open the business inbox'}
+          <Link href="/business" className="block py-3 font-bold underline">
+            Open business workspace
           </Link>
         </>
       )}
@@ -639,13 +643,23 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             <p className={muted}>
               {active.service} · {active.stage}
             </p>
-            <h2 className={title}>{active.business}</h2>
+            <h2 className={title}>
+              {business && snapshot.success ? snapshot.data.pet : active.business}
+            </h2>
+            {business && (
+              <p className={muted}>
+                Requested {date(active.created_at)} · Access ends {date(active.expires_at)}
+              </p>
+            )}
             <p>{business ? active.owner_email : active.provider_email}</p>
             <Visit key={active.id} business={business} request={active} />
-            {active.stage==="Reviewed"&&!expiry(active)&&active.service!=="Insurance"&&<Followup key={"date"+active.id} business={business} request={active} pets={pets}/> }
+            {active.stage === 'Reviewed' && !expiry(active) && active.service !== 'Insurance' && (
+              <Followup key={'date' + active.id} business={business} request={active} pets={pets} />
+            )}
             {business && active.stage === 'Requested' && (
               <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
                 <h3 className="font-extrabold">Send the invitation</h3>
+                <Offer key={'offer' + active.id} id={active.id} />
                 <p>
                   Copy this link into a private message to the address above. They can register or
                   log in using that email. No email has been sent. Once accepted, use My requests
@@ -675,11 +689,12 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             )}
             {!business && (
               <p className="rounded-2xl bg-orange-100 p-3 text-sm text-orange-950">
-                Businesses enter their own names. Confirm the recipient’s
-                email directly before sharing.
+                Businesses enter their own names. Confirm the recipient’s email directly before
+                sharing.
               </p>
             )}
-            <p className={muted}>Provider access ends {date(active.expires_at)}</p>
+            {!business && <p className={muted}>Record access ends {date(active.expires_at)}</p>}
+            {!business && <Offer key={'offer' + active.id} id={active.id} pets={pets} />}
             {business && active.submitted_at && (
               <p className={muted}>
                 Submission {active.revisions} · {date(active.submitted_at)}
@@ -698,7 +713,9 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             )}
             {active.stage === 'Reviewed' && (
               <p>
-                Review complete. Contact the business directly for any booking or claim decision.
+                {business
+                  ? 'Review complete. Arrange bookings directly with the owner.'
+                  : 'Review complete. Contact the business directly for any booking or claim decision.'}
               </p>
             )}
           </Card>
@@ -834,7 +851,7 @@ export function Exchange({ business = false }: { business?: boolean }) {
   const { user, isLive } = useBeacon();
   return (
     <Guard>
-      <AppShell title={business ? 'Business inbox' : 'My record requests'}>
+      <AppShell wide={business} title={business ? 'Beacon for Businesses' : 'My record requests'}>
         {(!isLive || user.id !== 'demo-user') && (
           <Inbox key={user.id} business={business} owner={user.id} />
         )}
