@@ -13,5 +13,15 @@ const sharp = require('sharp'), fs = require('node:fs');
       })
       .toFormat(format).toFile(root + '/' + format);
   }
+  const phone = require('node:crypto').randomBytes(4032*3024*3);
+  for (const [name,quality] of [['camera-low',9],['camera-high',62]]) {
+    await sharp(phone,{raw:{width:4032,height:3024,channels:3}})
+      .withMetadata({orientation:6,exif:{IFD0:{Artist:'private fixture'}}})
+      .jpeg({quality}).toFile(root+'/'+name);
+  }
+  for (const [name,width,height] of [['over-pixels',4096,3200],['over-width',4200,1600],['large-png',3000,2000],['progressive',4032,3024]]) {
+    const image = sharp({create:{width,height,channels:3,background:'green'}});
+    await (name==='large-png'?image.png():image.jpeg({progressive:name==='progressive'})).toFile(root+'/'+name);
+  }
   console.log(root);
 })();

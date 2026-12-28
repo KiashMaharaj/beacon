@@ -98,3 +98,18 @@ for (const kind of ['report', 'sighting']) {
     });
   }
 }
+for (const fixture of ['camera-low','camera-high']) {
+  Deno.test('legacy phone JPEG ' + fixture, () => {
+    const raw = input(fixture);
+    assert(raw.length < 8388608);
+    const result = clean(raw);
+    const { width, height, type } = imageSize(result);
+    assert.deepEqual([width,height,type],[756,1008,'jpg']);
+    assert(!/Exif|private fixture|ICC_PROFILE|http:\/\/ns.adobe/.test(new TextDecoder().decode(result)));
+    assert.throws(() => clean(raw.slice(0,raw.length/2)));
+  });
+}
+Deno.test('reject oversized, progressive and non-JPEG legacy inputs', () => {
+  for(const name of ['over-pixels','over-width','large-png','progressive']) assert.throws(()=>clean(input(name)));
+  assert.throws(()=>clean(new Uint8Array(8388609)));
+});
