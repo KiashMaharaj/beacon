@@ -1,3 +1,4 @@
+import { camera } from "./camera.ts";
 import {
   fliph,
   flipv,
@@ -6,31 +7,39 @@ import {
   resize,
   rotate,
   SamplingFilter,
-} from 'npm:@silvia-odwyer/photon@0.3.3/photon_rs.js';
-import { imageSize } from 'npm:image-size@2.4.0';
-const path = import.meta.resolve('npm:@silvia-odwyer/photon@0.3.3/photon_rs_bg.wasm');
+} from "npm:@silvia-odwyer/photon@0.3.3/photon_rs.js";
+import { imageSize } from "npm:image-size@2.4.0";
+const path = import.meta.resolve(
+  "npm:@silvia-odwyer/photon@0.3.3/photon_rs_bg.wasm",
+);
 initSync({ module: await Deno.readFile(new URL(path)) });
 
 export function clean(raw: Uint8Array) {
   const known = raw[0] === 255 && raw[1] === 216 && raw[2] === 255 ||
     raw[0] === 137 && raw[1] === 80 && raw[2] === 78 && raw[3] === 71 ||
-    String.fromCharCode(...raw.slice(0, 4)) === 'RIFF' &&
-      String.fromCharCode(...raw.slice(8, 12)) === 'WEBP';
-  if (!known) throw Error('format');
+    String.fromCharCode(...raw.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...raw.slice(8, 12)) === "WEBP";
+  if (!known || raw.length > 8 * 1024 * 1024) throw Error("format");
   const { width, height, orientation = 1, type } = imageSize(raw);
+  const legacy = type === "jpg" && width * height > 5000000;
   if (
-    !['jpg', 'jpeg', 'png', 'webp'].includes(type ?? '') || !width || !height ||
-    width * height > 5000000 || Math.max(width, height) > 4096
-  ) throw Error('dimensions');
-  let img = PhotonImage.new_from_byteslice(raw);
+    !["jpg", "jpeg", "png", "webp"].includes(type ?? "") || !width || !height ||
+    width * height > (legacy ? 12500000 : 5000000) ||
+    Math.max(width, height) > 4096
+  ) throw Error("dimensions");
+  const scaled = legacy ? camera(raw, width, height) : null;
+  let img = scaled?.image ?? PhotonImage.new_from_byteslice(raw);
   function replace(next: PhotonImage) {
     img.free();
     img = next;
   }
   try {
-    if (img.get_width() !== width || img.get_height() !== height) throw Error('dimensions');
+    if (
+      img.get_width() !== (scaled?.x ?? width) ||
+      img.get_height() !== (scaled?.y ?? height)
+    ) throw Error("dimensions");
     const scale = 1200 / Math.max(width, height);
-    if (scale < 1) {
+    if (!scaled && scale < 1) {
       replace(
         resize(
           img,
