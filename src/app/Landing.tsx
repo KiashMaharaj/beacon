@@ -3,13 +3,7 @@ import Link from 'next/link';
 import { Wordmark } from '@/components/brand/Logo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useBeacon } from '@/lib/store';
-import {
-  CalendarIcon,
-  PetIDIcon,
-  ShareIcon,
-  MapPinIcon,
-  SearchIcon,
-} from '@/components/ui/icons';
+import { CalendarIcon, PetIDIcon, ShareIcon, MapPinIcon, SearchIcon } from '@/components/ui/icons';
 import styles from './landing.module.css';
 
 export default function Landing() {
@@ -36,8 +30,8 @@ export default function Landing() {
             <p className={styles.kicker}>Free for pet owners · South Africa</p>
             <h1>A digital home for your pet’s whole life.</h1>
             <p>
-              Keep track of care, save favourite moments and find places to go together.
-              If a pet goes missing, neighbours can help look.
+              Keep track of care, save favourite moments and find places to go together. If a pet
+              goes missing, neighbours can help look.
             </p>
             <div className={styles.actions}>
               <Link href={owner}>{signedIn ? 'Open my pets' : 'Start free'} →</Link>
@@ -74,21 +68,21 @@ export default function Landing() {
           </div>
           <div>
             <h2>For pet businesses</h2>
-            <Row icon={<ShareIcon />} title="Prepare before arrival">
-              Send a checklist for a visit or stay. Owners choose what to share.
+            <Row icon={<ShareIcon />} title="Bring your clients with you">
+              Invite existing families and get to know each pet before they arrive.
             </Row>
-            <Row icon={<CalendarIcon />} title="Keep follow-ups together">
-              Review replies, ask for missing details and leave an in-app reminder.
+            <Row icon={<CalendarIcon />} title="Keep in touch between visits">
+              Confirm visits together and post in-app service dates with permission.
             </Row>
-            <Link href="/for-business">See the free business pilot →</Link>
+            <Link href="/for-business">Explore Beacon for Businesses →</Link>
           </div>
         </section>
         <section className={styles.local}>
           <div>
             <h2>Why neighbours matter</h2>
             <p>
-              Beacon started with lost pets. The more neighbours who use it for everyday care,
-              the more people there are to recognise a missing pet on their usual walk.
+              Beacon started with lost pets. The more neighbours who use it for everyday care, the
+              more people there are to recognise a missing pet on their usual walk.
             </p>
           </div>
           <div>
@@ -107,8 +101,8 @@ export default function Landing() {
           </p>
         )}
         <p className={styles.note}>
-          Business requests expire after seven days. Owners can revoke access sooner.
-          Saved copies can’t be recalled.
+          Business requests expire after seven days. Owners can revoke access sooner. Saved copies
+          can’t be recalled.
         </p>
       </main>
       <footer>

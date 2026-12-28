@@ -58,7 +58,9 @@ export function BusinessPlan({
     [access],
   );
   useEffect(() => {
-    const invalidate = () => { sequence.current += 1; };
+    const invalidate = () => {
+      sequence.current += 1;
+    };
     update('plan');
     return invalidate;
   }, [update]);
@@ -80,6 +82,12 @@ export function BusinessPlan({
       document.removeEventListener('visibilitychange', check);
     };
   }, [plan, update]);
+  const remaining = plan?.active
+    ? Math.min(
+        90,
+        Math.max(0, Math.ceil((Date.parse(plan.ends) - Date.now()) / 86400000)),
+      )
+    : 0;
   const href = plan?.listing && mapsListing(plan.listing);
   return (
     <section className="rounded-2xl border border-current/15 px-4 py-2 text-sm">
@@ -99,6 +107,15 @@ export function BusinessPlan({
         !message && <p role="status">Checking trial…</p>
       ) : (
         <>
+          <div className="flex items-center gap-3 pt-2">
+            <progress
+              className="h-2 min-w-0 flex-1 accent-harbor-700"
+              max={90}
+              value={90 - remaining}
+              aria-label="Trial days elapsed"
+            />
+            <span className="text-xs font-bold">{remaining} days left</span>
+          </div>
           <details>
             <summary className="cursor-pointer py-3 font-bold">
               Founding trial · {plan.active ? 'ends' : 'ended'}{' '}

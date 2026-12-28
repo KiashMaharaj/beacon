@@ -23,12 +23,9 @@ const summary = z.object({
   missing: z.string().nullable(),
   due: z.string().nullable(),
 });
-const mine = summary
-  .merge(details)
-  .extend({ id: z.string(), active: z.boolean() });
+const mine = summary.merge(details).extend({ id: z.string(), active: z.boolean() });
 type Row = z.infer<typeof mine> | z.infer<typeof summary>;
-const panel =
-  'my-4 rounded-2xl border border-current/15 p-4 space-y-3 text-sm break-words';
+const panel = 'my-4 rounded-2xl border border-current/15 p-4 space-y-3 text-sm break-words';
 async function call(
   op: string,
   target: string | null = null,
@@ -65,11 +62,7 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
     };
   }, [id, pets]);
   if (state === 'offline')
-    return (
-      <p role="status">
-        Connections unavailable. Reopen this request to retry.
-      </p>
-    );
+    return <p role="status">Connections unavailable. Reopen this request to retry.</p>;
   if (!info) return null;
   if (!pets)
     return (
@@ -84,8 +77,8 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
           value={location.origin + '/invite#' + id}
         />
         <p>
-          Private invitation · {info.business}. Only the invited email can
-          accept, once, before expiry. Scanning shares nothing.
+          Private invitation · {info.business}. Only the invited email can accept, once, before
+          expiry. Scanning shares nothing.
         </p>
       </div>
     );
@@ -103,9 +96,9 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
     <div className={panel}>
       <h3 className="font-bold">Connect with {info.business} · optional</h3>
       <p>
-        Verified listing · {info.sector}. Link one pet per invitation. Linking
-        shares only a snapshot of their name and species until you unlink in My
-        providers. Record packs expire separately.
+        Verified listing · {info.sector}. Link one pet per invitation. Linking shares only a
+        snapshot of their name and species until you unlink in My providers. Record packs expire
+        separately.
       </p>
       {!pets.length ? (
         <p>Save a pet below to connect.</p>
@@ -138,8 +131,7 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
                   checked={checked}
                   onChange={(e) => check(e.target.checked)}
                 />
-                Show {pet.name} ({pet.species}) to {info.business} until I
-                unlink.
+                Show {pet.name} ({pet.species}) to {info.business} until I unlink.
               </label>
               <Button
                 type="button"
@@ -168,8 +160,7 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
           )}
           {state === 'failed' && (
             <p role="alert">
-              Could not link. Check My providers for an existing link or reopen
-              the request.
+              Could not link. Check My providers for an existing link or reopen the request.
             </p>
           )}
         </>
@@ -178,12 +169,17 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
   );
 }
 export function Connections({
+  snapshot,
   provider = false,
+  followups = false,
   canPost = true,
 }: {
+  snapshot?: () => void;
   provider?: boolean;
+  followups?: boolean;
   canPost?: boolean;
 }) {
+  const [query, find] = useState('');
   const [rows, set] = useState<Row[]>([]);
   const [page, go] = useState(0);
   const [count, refresh] = useState(0);
@@ -196,16 +192,8 @@ export function Connections({
       if (busy) return;
       busy = true;
       try {
-        const data = await call(
-          provider ? 'roster' : 'mine',
-          null,
-          null,
-          null,
-          page,
-        );
-        const list = provider
-          ? summary.array().parse(data)
-          : mine.array().parse(data);
+        const data = await call(provider ? 'roster' : 'mine', null, null, null, page);
+        const list = provider ? summary.array().parse(data) : mine.array().parse(data);
         if (current) {
           set(list);
           status('ready');
@@ -236,35 +224,99 @@ export function Connections({
     status('loading');
     refresh((x) => x + 1);
   }
+  if (provider && snapshot) {
+    if (phase === 'error')
+      return (
+        <button className="min-h-11 text-left underline" onClick={() => reload(0)}>
+          Connections unavailable · Retry
+        </button>
+      );
+    if (!rows.length) return null;
+    const recent = rows.slice(0, 25);
+    const dates = recent.filter((r) => r.due).sort((a, b) => a.due!.localeCompare(b.due!));
+    const focus = dates.length ? dates : recent;
+    return (
+      <section className="space-y-2 rounded-2xl border border-current/15 p-4">
+        <h3 className="font-bold">
+          {dates.length ? 'Upcoming service dates' : 'Recently linked pets'}
+        </h3>
+        {rows.length > 25 && <p>From the latest 25 connections</p>}
+        {focus.slice(0, 3).map((r) => (
+          <div
+            key={r.id}
+            className="flex flex-wrap justify-between gap-1 border-t border-current/10 pt-2"
+          >
+            <strong className="break-all">{r.name}</strong>
+            <span>{r.due || (r.service ? 'Reminders on' : 'Connected')}</span>
+          </div>
+        ))}
+        <button className="min-h-11 font-bold underline" onClick={snapshot}>
+          Manage service dates →
+        </button>
+      </section>
+    );
+  }
   const groups = new Map<string, Row[]>();
   for (const row of rows.slice(0, 25)) {
-    const key = 'sector' in row ? row.sector : 'Linked pets';
+    if (
+      provider &&
+      ![row.name, row.species].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    )
+      continue;
+    if (followups && !row.service && !row.due) continue;
+    const key =
+      'sector' in row
+        ? row.sector
+        : followups
+          ? row.due
+            ? 'Scheduled service dates'
+            : 'Ready for a date'
+          : 'Linked pets';
     groups.set(key, [...(groups.get(key) || []), row]);
   }
   return (
     <section className={panel}>
       <h2 className="text-base font-bold">
-        {provider ? 'Ongoing connections' : 'Connected pets'}
+        {followups ? 'Service reminders' : provider ? 'Ongoing connections' : 'Connected pets'}
       </h2>
-      <p>
-        Connections share a saved name and species. Service reminders and
-        missing status require separate permission.{' '}
-        {provider ? (
-          'Record access is separate.'
-        ) : (
-          <>
-            Unlinking leaves timed shares unchanged.{' '}
-            <Link href="/requests" className="underline">
-              Review expiry or revoke record packs
-            </Link>
-          </>
-        )}
-      </p>
+      {provider && rows.length > 0 && (
+        <input
+          type="search"
+          aria-label="Search linked pets on this page"
+          className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-3"
+          placeholder="Search linked pets on this page"
+          value={query}
+          onChange={(e) => find(e.target.value)}
+        />
+      )}
+      {followups ? (
+        <p>
+          Only owners who opted in appear here. Agree a date first. Owners can stop reminders in My
+          providers.
+        </p>
+      ) : (
+        <p>
+          Connections share a saved name and species. Service reminders and missing status require
+          separate permission.{' '}
+          {provider ? (
+            'Record access is separate.'
+          ) : (
+            <>
+              Unlinking leaves timed shares unchanged.{' '}
+              <Link href="/requests" className="underline">
+                Review expiry or revoke record packs
+              </Link>
+            </>
+          )}
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
       {phase === 'loading' ? (
         <p role="status">Loading connections…</p>
       ) : phase === 'error' ? (
         <p role="alert">Connections unavailable.</p>
+      ) : rows.length && !groups.size ? (
+        <p>{query ? 'No matching pets on this page.' : 'No opted-in pets on this page.'}</p>
       ) : !rows.length ? (
         <p>
           {page
@@ -290,8 +342,7 @@ export function Connections({
                     </p>
                   )}
                   <p>
-                    {r.name} · {r.species} · since{' '}
-                    {new Date(r.since).toLocaleDateString('en-ZA')}
+                    {r.name} · {r.species} · since {new Date(r.since).toLocaleDateString('en-ZA')}
                   </p>
                 </div>
                 <Controls
@@ -318,13 +369,10 @@ export function Connections({
                       )
                         return;
                       try {
-                        if ((await call('unlink', r.id)) !== true)
-                          throw Error();
+                        if ((await call('unlink', r.id)) !== true) throw Error();
                         say('Pet unlinked.');
                       } catch {
-                        say(
-                          'Could not confirm unlinking. Check the list and retry.',
-                        );
+                        say('Could not confirm unlinking. Check the list and retry.');
                       }
                       reload(0);
                     }}
@@ -394,9 +442,7 @@ function Controls({
           : 'Connection updated.',
       );
     } catch {
-      done(
-        'Unable to update. Check the latest permissions, date and reminder limits.',
-      );
+      done('Unable to update. Check the latest permissions, date and reminder limits.');
     } finally {
       wait(false);
     }
@@ -405,14 +451,16 @@ function Controls({
     <div className="w-full space-y-2">
       {row.missing && (
         <p className="font-bold text-orange-800 dark:text-orange-200">
-          Owner reports missing · until{' '}
-          {new Date(row.missing).toLocaleDateString('en-ZA')}
+          Owner reports missing · until {new Date(row.missing).toLocaleDateString('en-ZA')}
         </p>
       )}
       {row.due && (
         <div className="rounded-xl bg-harbor-50 px-3 py-2 text-harbor-900">
           <strong>Service follow-up · {row.due}</strong>
-          <p>Check in with the business. No appointment is booked.</p>
+          <p>
+            {owner ? 'Check in with the business.' : 'Posted in My providers.'} No appointment is
+            booked.
+          </p>
           <Button
             size="sm"
             variant="ghost"
@@ -432,8 +480,8 @@ function Controls({
           {owner ? (
             <>
               <p>
-                Allow in-app service dates here only. No offers or emails.
-                Turning this off clears any pending date.
+                Allow in-app service dates here only. No offers or emails. Turning this off clears
+                any pending date.
               </p>
               <Button
                 size="sm"
@@ -443,8 +491,8 @@ function Controls({
                 {row.service ? 'Stop reminders' : 'Allow service reminders'}
               </Button>
               <p>
-                Share a temporary missing status with this provider only. No
-                address, contact details or public post.
+                Share a temporary missing status with this provider only. No address, contact
+                details or public post.
               </p>
               <Button
                 size="sm"
@@ -470,27 +518,17 @@ function Controls({
                     />
                   </label>
                   <p>
-                    Appears in My providers. Choose a date within 90 days. One
-                    per pet each week, up to 20 per business per day.
+                    Appears in My providers. Choose a date within 90 days. One per pet each week, up
+                    to 20 per business per day.
                   </p>
-                  <Button
-                    size="sm"
-                    disabled={!date || date < today}
-                    onClick={() => act('send')}
-                  >
+                  <Button size="sm" disabled={!date || date < today} onClick={() => act('send')}>
                     Post service reminder
                   </Button>
                 </>
               ) : (
-                !row.service && (
-                  <p>The owner has not enabled service reminders.</p>
-                )
+                !row.service && <p>The owner has not enabled service reminders.</p>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => act('disconnect')}
-              >
+              <Button size="sm" variant="ghost" onClick={() => act('disconnect')}>
                 End connection
               </Button>
             </>

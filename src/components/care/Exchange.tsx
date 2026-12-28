@@ -56,7 +56,11 @@ function Setup({
       }}
     >
       <h2 className={title}>{profile ? 'Edit business profile' : 'Set up your workspace'}</h2>
-      <p>1. Save your details · 2. Choose a checklist · 3. Send a private link</p>
+      <p className={muted}>
+        {profile
+          ? 'Keep your details recognisable to clients.'
+          : 'Your 90 free days start when you save. Invite a family you already serve, prepare for their visit and agree on a follow-up. No card or automatic renewal.'}
+      </p>
       <label className="block font-bold">
         Business name
         <Input required name="business" maxLength={90} defaultValue={profile?.business} />
@@ -83,11 +87,11 @@ function Setup({
       </label>
       <label className="flex gap-3">
         <input required type="checkbox" />I am authorised to manage records for this business. Only
-        my account can access this inbox.
+        my account can manage this workspace.
       </label>
       <p className={muted}>
-        Confirm your account email before requesting records. This does not verify a directory
-        listing or change past requests.
+        Confirm your email to invite owners by private link. QR codes and ongoing connections need
+        separate business verification.
       </p>
       <Button fullWidth loading={busy} type="submit">
         Save business profile
@@ -135,7 +139,11 @@ function NewRequest({
         });
       }}
     >
-      <h2 className={title}>Request a pet record</h2>
+      <h2 className={title}>Invite a client</h2>
+      <p className={muted}>
+        Tailor the checklist for this visit. Share the private link yourself. Verified businesses
+        can also show a QR code so the owner can choose to stay connected.
+      </p>
       <label className="block font-bold">
         Business name
         <Input readOnly value={profile.business} name="business" maxLength={90} required />
@@ -275,30 +283,32 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
     if (!active || !business) return;
     let stopped = false;
     const dismiss = () => {
-      if(stopped)return;
+      if (stopped) return;
       setActive(undefined);
       setMode('list');
       void load();
     };
     const close = async () => {
-      if(expiry(active))return dismiss();
+      if (expiry(active)) return dismiss();
       try {
-      const state = await client
-        ?.from('care_requests')
-        .select('stage,revisions')
-        .eq('provider_id', owner)
-        .eq('id', active.id)
-        .maybeSingle();
-      if (stopped) return;
-      if (
-        expiry(active) ||
-        !state?.data ||
-        state.data.revisions !== active.revisions ||
-        state.data.stage !== active.stage
-      ) {
+        const state = await client
+          ?.from('care_requests')
+          .select('stage,revisions')
+          .eq('provider_id', owner)
+          .eq('id', active.id)
+          .maybeSingle();
+        if (stopped) return;
+        if (
+          expiry(active) ||
+          !state?.data ||
+          state.data.revisions !== active.revisions ||
+          state.data.stage !== active.stage
+        ) {
+          dismiss();
+        }
+      } catch {
         dismiss();
       }
-      } catch { dismiss(); }
     };
     const timer = setTimeout(dismiss, Math.max(0, Date.parse(active.expires_at) - Date.now()));
     const poll = setInterval(close, 30000);
@@ -649,7 +659,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             {business && active.stage === 'Requested' && (
               <div className="space-y-3 rounded-2xl bg-harbor-50 p-4 text-harbor-900">
                 <h3 className="font-extrabold">Send the invitation</h3>
-                <Offer key={'offer'+active.id} id={active.id} />
+                <Offer key={'offer' + active.id} id={active.id} />
                 <p>
                   Copy this link into a private message to the address above. They can register or
                   log in using that email. No email has been sent. Once accepted, use My requests
@@ -684,7 +694,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
               </p>
             )}
             {!business && <p className={muted}>Record access ends {date(active.expires_at)}</p>}
-            {!business && <Offer key={'offer'+active.id} id={active.id} pets={pets} />}
+            {!business && <Offer key={'offer' + active.id} id={active.id} pets={pets} />}
             {business && active.submitted_at && (
               <p className={muted}>
                 Submission {active.revisions} · {date(active.submitted_at)}
@@ -703,7 +713,9 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
             )}
             {active.stage === 'Reviewed' && (
               <p>
-                {business ? 'Review complete. Arrange bookings directly with the owner.' : 'Review complete. Contact the business directly for any booking or claim decision.'}
+                {business
+                  ? 'Review complete. Arrange bookings directly with the owner.'
+                  : 'Review complete. Contact the business directly for any booking or claim decision.'}
               </p>
             )}
           </Card>
@@ -839,7 +851,7 @@ export function Exchange({ business = false }: { business?: boolean }) {
   const { user, isLive } = useBeacon();
   return (
     <Guard>
-      <AppShell wide={business} title={business ? 'Workspace' : 'My record requests'}>
+      <AppShell wide={business} title={business ? 'Beacon for Businesses' : 'My record requests'}>
         {(!isLive || user.id !== 'demo-user') && (
           <Inbox key={user.id} business={business} owner={user.id} />
         )}
