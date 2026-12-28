@@ -10,7 +10,7 @@ const kinds: Partial<Record<Venue[4], Provider['kind']>> = {
   Shelters: 'Shelter',
 };
 let cached: Promise<Venue[]> | undefined;
-function directory() {
+export function directory() {
   return (cached ??= fetch('/places.json')
     .then((r) => r.json())
     .then((rows: Venue[]) => rows.filter((p) => kinds[p[4]]))

@@ -1,4 +1,6 @@
 'use client';
+import { sampleCoat } from '@/lib/coat';
+import { ProfileSearch } from '@/components/care/ProfileSearch';
 import { Picker, Details, resolveProvider, type Provider } from '@/components/care/Provider';
 
 import { useEffect, useState, useRef, type FormEvent } from 'react';
@@ -63,6 +65,8 @@ function ProfileForm({
   remove?: () => void;
 }) {
   const [photo, setPhoto] = useState(pet?.photo);
+  const [colour, setColour] = useState(pet?.colour ?? '');
+  const [suggestion, suggest] = useState<string | null>();
   const [error, setError] = useState('');
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -80,6 +84,7 @@ function ProfileForm({
         colour: value('colour'),
         chip: value('chip'),
         clinic: value('clinic'),
+        clinicId: value('clinicId') || undefined,
         weight: value('weight'),
         allergies: value('allergies'),
         medication: value('medication'),
@@ -125,15 +130,23 @@ function ProfileForm({
           className="space-y-3 rounded-2xl bg-harbor-50 p-4 dark:bg-stone-800"
         >
           <summary className="font-bold">Photo and pet details</summary>
-          <PhotoUpload value={photo} onChange={(v) => setPhoto(v ?? undefined)} />
+          <PhotoUpload value={photo} onChange={(v) => {setPhoto(v ?? undefined);suggest(undefined);}}
+            sample={(img,x,y)=>{try {suggest(sampleCoat(img,x,y));}catch {suggest(null);}}} />
+          {suggestion !== undefined && <div className="rounded-xl border p-3">
+            <p role="status">{suggestion ? 'Possible coat colour · '+suggestion : 'Try another spot in natural light or enter the colour yourself.'}</p>
+            {suggestion && !colour.trim() && <button className={link+' min-h-11 mr-4'} type="button"
+              onClick={()=>{setColour(suggestion);suggest(undefined);}}>Use {suggestion}</button>}
+            {suggestion && colour.trim() && <p className={subtle}>Your colour is unchanged. Edit it below if needed.</p>}
+            <button type="button" className={link+' min-h-11'} onClick={()=>suggest(undefined)}>Dismiss</button>
+          </div>}
           <div className="grid grid-cols-2 gap-3">
             <label>
               Breed
-              <Input name="breed" defaultValue={pet?.breed} maxLength={80} />
+              <Input name="breed" placeholder="Mixed or unknown" defaultValue={pet?.breed} maxLength={80} />
             </label>
             <label>
               Colour
-              <Input name="colour" defaultValue={pet?.colour} maxLength={60} />
+              <Input name="colour" value={colour} onChange={e=>setColour(e.target.value)} maxLength={60} />
             </label>
           </div>
           <label className="block">
@@ -144,14 +157,8 @@ function ProfileForm({
             Microchip number
             <Input name="chip" defaultValue={pet?.chip} maxLength={40} />
           </label>
-          <label className="block">
-            Usual vet or clinic
-            <Input name="clinic" defaultValue={pet?.clinic} maxLength={90} />
-          </label>
-          <label className="block">
-            Insurance provider and policy reference
-            <Input name="insurance" maxLength={120} defaultValue={pet?.insurance} />
-          </label>
+          <ProfileSearch field="clinic" initial={pet?.clinic} initialId={pet?.clinicId} />
+          <ProfileSearch field="insurance" initial={pet?.insurance} />
           <label className="block">
             Last recorded weight (kg)
             <Input
@@ -176,23 +183,22 @@ function ProfileForm({
           Save pet
         </Button>
         {remove && (
-          <div className="space-y-2 rounded-xl border border-current/15 p-3 text-sm">
+          <details className="space-y-2 rounded-xl border border-current/15 p-3 text-sm">
+            <summary className="cursor-pointer py-3 font-bold">Manage pet</summary>
             <strong>Before deleting a pet</strong>
             <p>Deleting this profile and its care history leaves published reports, linked provider snapshots and separately shared packs in place. Unlink and revoke separately before deleting.</p>
             <Link className="block py-3 font-bold underline" href="/providers">Review and unlink providers</Link>
             <Link className="block py-3 font-bold underline" href="/requests">Review and revoke shared packs</Link>
-          </div>
+            <button type="button" className="min-h-11 font-bold text-rose-700 dark:text-rose-300" onClick={remove}>
+              Delete profile
+            </button>
+          </details>
         )}
         <div className="flex justify-between">
           {cancel && (
             <Button type="button" variant="outline" onClick={cancel}>
               Cancel
             </Button>
-          )}
-          {remove && (
-            <button type="button" className="text-rose-600" onClick={remove}>
-              Delete profile
-            </button>
           )}
         </div>
       </form>
@@ -638,7 +644,7 @@ function Care({ owner }: { owner: string }) {
                     ? () => {
                         if (
                           confirm(
-                            'Delete this profile and its care history? Published reports, provider links and shared packs may remain. Cancel to review access first.',
+                            `Permanently delete ${pet.name}’s profile and care history? Published reports, provider links and shared packs may remain. Cancel to review access first.`,
                           )
                         )
                           void save(

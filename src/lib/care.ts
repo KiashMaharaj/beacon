@@ -23,6 +23,7 @@ const pets = z.array(
     colour: z.string().max(60),
     birth: z.union([z.literal(''), z.string().date()]),
     chip: z.string().max(40),
+    clinicId: z.string().max(100).optional(),
     clinic: z.string().max(90),
     weight:z.string().max(12).optional(),
     allergies:z.string().max(300).optional(),
