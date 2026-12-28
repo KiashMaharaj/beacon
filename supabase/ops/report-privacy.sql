@@ -1,6 +1,27 @@
 set local lock_timeout='3s';
 revoke all on function public.admin_list_users(),public.is_admin() from public,anon;
 grant execute on function public.admin_list_users(),public.is_admin() to authenticated;
+-- Check the live account even when a JWT still names a former moderator.
+create or replace function public.is_admin() returns boolean language sql stable
+security definer set search_path='' as $$
+ select beacon_pilot.email() is not null and exists(
+   select 1 from public.profiles p where p.id=auth.uid() and p.is_admin);
+$$;
+create policy current_profiles on public.profiles as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_pet_reports on public.pet_reports as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_sightings on public.sightings as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_flags on public.flags as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
+create policy current_matches on public.matches as restrictive for all to authenticated
+ using ((select beacon_pilot.email()) is not null)
+ with check ((select beacon_pilot.email()) is not null);
 -- Profile creation is handled by the auth trigger. Admin status is operator-only.
 revoke insert,update,delete,truncate on public.profiles from public,anon,authenticated;
 grant update(full_name,avatar_url,phone) on public.profiles to authenticated;
@@ -169,6 +190,6 @@ begin
    where n.nspname='public' and p.proname in ('nearby_push_targets','report_owner_targets')
    and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute')))
  or exists(select from pg_policies where schemaname='public' and tablename='pet_reports'
-   and cmd in ('SELECT','ALL') and policyname not in ('own_report','reports_admin_all'))
+   and cmd in ('SELECT','ALL') and permissive='PERMISSIVE' and policyname not in ('own_report','reports_admin_all'))
  then raise exception 'Report privacy checks failed'; end if;
 end $$;
