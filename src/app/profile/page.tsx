@@ -9,7 +9,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
+import { PrivateAvatar } from '@/components/care/PrivateAvatar';
 import { EmptyState } from '@/components/ui/Feedback';
 import { PetCard } from '@/components/pets/PetCard';
 import { PawPrint } from '@/components/illustrations/Pets';
@@ -66,13 +66,7 @@ function ProfileContent() {
   return (
     <AppShell title="More" wide>
       <div className="mx-auto max-w-4xl pb-5">
-        <div className="flex items-center gap-4 py-3">
-          <Avatar name={user.name} size={56} />
-          <div className="min-w-0">
-            <h2 className="break-words text-2xl font-bold">{user.name}</h2>
-            <p className="text-sm text-ink-muted dark:text-stone-300">Beacon member</p>
-          </div>
-        </div>
+        <PrivateAvatar key={user.id} name={user.name} />
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 md:items-start">
           {groups.map(([title, links]) => (
             <section key={title} className="min-w-0">

@@ -1,4 +1,5 @@
 'use client';
+import {BusinessPlan} from './BusinessPlan';
 import { Connections } from './Connections';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -68,6 +69,7 @@ export function Workspace({
   view: View;
   setView: (v: View) => void;
 }) {
+  const [activeTrial,trial]=useState(false);
   const [client] = useState(() => getBrowserClient());
   const [term, search] = useState('');
   const [status, filter] = useState('All');
@@ -160,11 +162,12 @@ export function Workspace({
             {profile.sector} · {profile.town} · {profile.role}
           </p>
         </div>
-        <Button disabled={busy} onClick={create}>
+        <Button disabled={busy||!activeTrial} onClick={create}>
           <PlusIcon className="h-4 w-4" />
           New request
         </Button>
       </div>
+      <BusinessPlan access={trial}/>
       <nav
         aria-label="Business workspace"
         className="flex gap-1 border-b border-harbor-100 dark:border-stone-700"
@@ -207,7 +210,7 @@ export function Workspace({
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0">
-          {directory && <Connections provider />}
+          {directory && <Connections provider canPost={activeTrial} />}
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold">
               {overview ? 'Visit preparation' : directory ? 'Clients & pets' : 'All requests'}

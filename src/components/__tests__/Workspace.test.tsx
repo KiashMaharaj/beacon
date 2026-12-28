@@ -4,6 +4,7 @@ import { getBrowserClient } from '@/lib/supabase/client';
 
 jest.mock('@/lib/supabase/client', () => ({ getBrowserClient: jest.fn() }));
 jest.mock('../care/Network', () => ({ NetworkSettings: () => null }));
+jest.mock('../care/BusinessPlan', () => ({ BusinessPlan: () => null }));
 jest.mock('../care/Connections', () => ({ Connections: () => null }));
 
 function mount(rpc: jest.Mock) {

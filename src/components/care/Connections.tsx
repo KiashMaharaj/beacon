@@ -177,7 +177,13 @@ export function Offer({ id, pets }: { id: string; pets?: Pet[] }) {
     </div>
   );
 }
-export function Connections({ provider = false }: { provider?: boolean }) {
+export function Connections({
+  provider = false,
+  canPost = true,
+}: {
+  provider?: boolean;
+  canPost?: boolean;
+}) {
   const [rows, set] = useState<Row[]>([]);
   const [page, go] = useState(0);
   const [count, refresh] = useState(0);
@@ -290,6 +296,7 @@ export function Connections({ provider = false }: { provider?: boolean }) {
                 </div>
                 <Controls
                   row={r}
+                  canPost={canPost}
                   done={(message) => {
                     say(message);
                     reload(page);
@@ -349,7 +356,15 @@ export function Connections({ provider = false }: { provider?: boolean }) {
   );
 }
 
-function Controls({ row, done }: { row: Row; done: (m: string) => void }) {
+function Controls({
+  row,
+  done,
+  canPost,
+}: {
+  row: Row;
+  canPost: boolean;
+  done: (m: string) => void;
+}) {
   const [date, set] = useState('');
   const [busy, wait] = useState(false);
   const owner = 'business' in row;
@@ -442,7 +457,7 @@ function Controls({ row, done }: { row: Row; done: (m: string) => void }) {
             </>
           ) : (
             <>
-              {row.service && !row.due ? (
+              {canPost && row.service && !row.due ? (
                 <>
                   <label className="block">
                     Follow-up date (South Africa)
