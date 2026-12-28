@@ -8,11 +8,11 @@ Read-only project metadata checked on 28 December 2026. Recheck before any write
 
 * Test only, xfhfbuaubyxxazasrghi. History 20261227162237 fictional_fresh_install_no_admin_seed and 20261227164957 isolated_private_image_fixture. report-photo v1 and isolated-photo-check v1 list JWT verification. isolated-bootstrap v1 lists no gateway JWT check. Review its own access controls and restrict the test surface before hosted exercises. Never promote test helpers.
 * Production, lecazegxgmjzolkvtbyf. 20261224055900 pet_care, 20261224082702 care_requests, 20261224115512 provider_pilot, 20261224125028 connected_care and 20261224173124 provider_followups correspond to 0014–18. Preserve 20261227120206 restrict_delivery_rpc_execution, 20261227120357 scope_profile_and_sighting_access and 20261227120529 scope_pet_photo_listing. Do not infer earlier migrations are missing. No report-photo deployment listed. Existing notify-nearby v11 and send-welcome v1 list no gateway JWT verification.
-* No new hosted migration number has been assigned. Never push the filesystem history wholesale. The test fixture uses scripts/checkpoint.sql only to reproduce the production guards in memory. Before any hosted operation compare grants, functions, policies, publication, bucket, existing object compatibility and triggers by metadata. Stop on drift. Do not recreate missing prerequisites without separate review.
+* Test has 20261228064121 connected_private_reports_and_claims_v2. On that baseline apply only supabase/ops/launch-permissions.sql as launch_permissions_v3. Never push the filesystem history wholesale. The test fixture uses scripts/checkpoint.sql only to reproduce the production guards in memory. Before any hosted operation compare grants, functions, policies, publication, bucket, existing object compatibility and triggers by metadata. Stop on drift. Do not recreate missing prerequisites without separate review.
 
 ## Candidate database transaction followed by a separate signed sender cutover
 
-Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository root. This command only assembles SQL. Inspect the body. SHA256 must be `b477292047e9827e25913e2e8470a524f458569cf24ad99d958edc939a9dcdfc`. End the rehearsal on any mismatch. The script removes only the standalone transaction wrapper of provider_connections.sql. Apply the entire body in **one** migration transaction named connected_private_reports_and_claims_v2. Record the actual version returned on each project. Do not separately apply any of these files.
+Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository root. This command only assembles SQL. Inspect the body. SHA256 must be `a44b9ed274cd6f7024392fa7aeaa8de14086d29560a9bc529b55cb4448fcc2ed`. End the rehearsal on any mismatch. The script removes only the standalone transaction wrapper of provider_connections.sql. Only on the original pre-v2 baseline, apply the entire body in **one** migration transaction named connected_private_reports_and_claims_v3. Record the actual version returned on each project. Do not separately apply any of these files.
 
 1. supabase/ops/report-privacy.sql narrows grants, restricts realtime and photos, and adds safe projection and consent controls.
 2. supabase/ops/provider_workspace.sql defines the caller-scoped workspace read.
@@ -20,6 +20,8 @@ Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository 
 4. supabase/ops/account_settings.sql adds private fixed-size portraits, preferences and trial guards.
 
 5. supabase/ops/delivery-claims.sql adds the private claim ledger and service-only RPC. There is no purge. Monitor ledger growth and review retention before scaling.
+
+6. supabase/ops/launch-permissions.sql requires current identity for original photo access and restricts match delivery to opted-in owners of active missing reports.
 
 ## Hosted gates in order
 
@@ -31,7 +33,7 @@ Run `node scripts/release-sql.cjs > /tmp/beacon-review.sql` from the repository 
 
 ## Signed webhook prerequisite
 
-This revision includes both signed handlers and the service-only claim ledger. The sender is deliberately separate from the first transaction. Do not apply the older numbered patches 0019–22. Before promoting the frontend, complete the signed delivery steps below under the same write hold. A claim is at most once. A transport failure after claim is not retried automatically. Do not infer actual delivery from a claim.
+This revision includes both signed handlers and the service-only claim ledger. The sender is deliberately separate from the first transaction. Do not apply the older numbered patches 0019–22. Before promoting the frontend, complete the signed delivery steps below under the same write hold. A claim is at most once. A transport failure after claim is not retried automatically. Do not infer actual delivery from a claim. Monitor enqueue warnings, pg_net failures, transport exceptions, mail errors and push sent versus targeted counts separately. Never replay a failed claim.
 
 * Confirm all three trigger bindings, pg_net, Vault, HMAC support and queue privileges. Keep credentials and personal data out of queued bodies and logs. Configure separate signing material per environment using protected Vault and Edge fields only. Never expose secrets to clients.
 * Quiesce writes. Verify timestamped, signed minimal insert events with a five-minute validity window before claiming a committed row. Reject invalid, unsigned, stale, mismatched and replayed events. Test profile welcome, nearby and match branches with a synthetic sink and aggregate-only monitoring. Verify rate limits, claim isolation and fail-closed rollback without replay. Never resume unsigned delivery.

@@ -135,6 +135,36 @@ assert.deepEqual(sends, [
   'https://app.invalid/pets/' + ids[1],
 ]);
 await exec('reset role');
+// SQL claims survive downstream errors. A replay must never call the provider twice.
+const transport=globalThis.fetch;
+for(const kind of ['mail','push']) for(const failure of [400,503,'offline']){
+  const event=crypto.randomUUID();
+  if(kind==='mail') await db.query("insert into auth.users(id,email) values($1,$2)",[event,event+'@example.invalid']);
+  else await db.query("insert into pet_reports(id,reporter_id,kind,species,last_seen_lat,last_seen_lng) values($1,$2,'missing','dog',1,2)",[event,ids[2]]);
+  const {url,headers,body}=(await db.query('select * from net.queue order by seq desc limit 1')).rows[0];
+  assert.equal(body.record.id,event);
+  let attempts=0;
+  globalThis.fetch=async(endpoint,init)=>{
+    if(endpoint==='https://pilot.invalid/auth/v1/admin/users/'+event) return Response.json({email:'fixture@example.invalid'});
+    if(endpoint.endsWith('/rpc/nearby_push_targets')) return Response.json([{push_token:'fixture'}]);
+    if(endpoint==='https://api.resend.com/emails'||endpoint.startsWith('https://fcm.googleapis.com/')){
+      attempts++;
+      if(failure==='offline') throw Error('synthetic transport outage');
+      return new Response(null,{status:failure});
+    }
+    return transport(endpoint,init);
+  };
+  await role('service_role');
+  const send=()=> (kind==='mail'?welcome:handler)(new Request(url,{method:'POST',headers,body:JSON.stringify(body)}));
+  if(failure==='offline') await assert.rejects(send(),/synthetic transport outage/);
+  else if(kind==='mail') assert.equal((await send()).status,502);
+  else assert.equal((await (await send()).json()).sent,0);
+  assert.equal((await send()).status,204);
+  assert.equal(attempts,1);
+  await exec('reset role');
+}
+globalThis.fetch=transport;
+console.log('PASS mail and push 400/503/network failures with no retry on replay');
 for(let i=0;i<5;i++){
  const key='00000000-0000-4000-8000-00000000008'+i;
  await db.query("insert into pet_reports(id,reporter_id,kind,species,last_seen_lat,last_seen_lng) values ($1,$2,'missing','dog',1,2)",[key,ids[0]]);

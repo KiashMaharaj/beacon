@@ -1,26 +1,27 @@
 'use client';
 import { useEffect, useState } from 'react';
-const editions = {
-  Queensburgh: [
+const samples = [
+  [
     'Willow Grooming',
     'A terrier left with two matching bows and came home with one on his tail.',
     'Maple followed a familiar whistle back to the garden gate.',
   ],
-  Westville: [
+  [
     'Fern Pet Lodge',
     'A cat packed herself into the boarding bag before anyone could pack her toys.',
     'Fig came home after a neighbour checked an open garage.',
   ],
-  'Durban North': [
+  [
     'Dune Pet Care',
     'A spaniel brought a spare lead to invite the neighbour’s dog.',
     'Scout was reunited after a walker recognised his collar.',
   ],
-};
-type Area = keyof typeof editions;
+];
+const regions = ['South Africa', 'Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal',
+  'Limpopo', 'Mpumalanga', 'Northern Cape', 'North West', 'Western Cape'];
 export function Neighbourhood({ account }: { account: string }) {
   const key = 'beacon.digest.preview.' + account;
-  const [area, choose] = useState<Area>('Queensburgh');
+  const [area, choose] = useState(regions[0]);
   const [saved, save] = useState('');
   const [error, fail] = useState(false);
   const [tip, edit] = useState(
@@ -29,8 +30,8 @@ export function Neighbourhood({ account }: { account: string }) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(key);
-      if (stored && Object.prototype.hasOwnProperty.call(editions, stored)) {
-        choose(stored as Area);
+      if (stored && regions.includes(stored)) {
+        choose(stored);
         save(stored);
       }
     } catch {
@@ -46,7 +47,7 @@ export function Neighbourhood({ account }: { account: string }) {
       fail(true);
     }
   }
-  const [provider, story, reunion] = editions[area];
+  const [provider, story, reunion] = samples[regions.indexOf(area) % samples.length];
   return (
     <details className="my-4 space-y-3 rounded-2xl border border-current/15 p-4 text-sm">
       <summary className="cursor-pointer py-2 font-bold">
@@ -60,10 +61,10 @@ export function Neighbourhood({ account }: { account: string }) {
         Approximate region
         <select
           value={area}
-          onChange={(e) => choose(e.target.value as Area)}
+          onChange={(e) => choose(e.target.value)}
           className="block min-h-11 w-full rounded-lg border border-current/20 bg-transparent px-2"
         >
-          {Object.keys(editions).map((a) => (
+          {regions.map((a) => (
             <option key={a}>{a}</option>
           ))}
         </select>

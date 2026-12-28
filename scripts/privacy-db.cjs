@@ -36,7 +36,7 @@ async function fixture(pilot = false) {
     }
   }
   await exec(fs.readFileSync("scripts/checkpoint.sql","utf8"));
-  const cutover=pilot ? require('./release-sql.cjs')() : fs.readFileSync("supabase/ops/report-privacy.sql","utf8");
+  const cutover=pilot ? require('./release-sql.cjs')() : fs.readFileSync("supabase/ops/report-privacy.sql","utf8")+"\n"+fs.readFileSync("supabase/ops/launch-permissions.sql","utf8");
   const key = ids[0] + '/' + ids[1] + '.png';
   const url = 'https://pilot.invalid/storage/v1/object/public/pet-photos/' + key;
   await exec('begin');
@@ -123,6 +123,22 @@ if (require.main === module)
     await assert.rejects(photo(ids[0], rid + '.svg'));
     await assert.rejects(photo(ids[1], rid + '.jpg'));
     assert.equal(await val('select count(*) from storage.objects'), 1);
+    for (const stale of [true,false]) {
+      if(stale) await exec("set test.email='stale@example.invalid'");
+      else {
+        await exec(`reset role;update auth.users set banned_until=now()+interval '1 hour' where id='${ids[0]}'`);
+        await role(0);
+      }
+      assert.equal(await val('select count(*) from storage.objects'),0);
+      await assert.rejects(photo(ids[0],ids[4]+'.jpg'), /row-level security/);
+      assert.equal((await db.query('delete from storage.objects returning name')).rows.length,0);
+      await exec(`reset role;update auth.users set banned_until=null where id='${ids[0]}'`);
+      await role(0);
+    }
+    await photo(ids[0],ids[4]+'.jpg');
+    assert.equal((await db.query('delete from storage.objects where name=$1 returning name',[ids[0]+'/'+ids[4]+'.jpg'])).rows.length,1);
+    assert.equal(await val('select count(*) from storage.objects'),1);
+    console.log('PASS isolated photo owner read, upload and removal with stale and banned denials');
     const preview = () => val('select * from community_reports($1)', [rid]);
     await role('anon');
     await assert.rejects(exec('select * from pet_reports'));
@@ -242,7 +258,21 @@ if (require.main === module)
     await exec('update pet_reports set contact_consent=false');
     assert.equal(await val('select contact_value from pet_reports'), null);
     console.log('PASS fresh consent, no carryover, moderator restriction and revocation');
+    const recipients=async expected=>{
+      await role('service_role');
+      assert.equal(await val('select count(*) from report_owner_targets($1)',[rid]),expected);
+      await role(0);
+    };
+    await exec("update notification_prefs set alerts_enabled=true,push_token=null");
+    await recipients(0);
+    await exec("update notification_prefs set alerts_enabled=false,push_token='fixture-only'");
+    await recipients(0);
+    await exec("update notification_prefs set alerts_enabled=true");
+    await recipients(1);
     await exec("update pet_reports set status='reunited'");
+    await recipients(0);
+    console.log('PASS no token, opt-out, opted-in active missing and closed report');
+
     await role(1);
     assert.equal(await val('select count(*) from community_reports()'), 0);
     await assert.rejects(
