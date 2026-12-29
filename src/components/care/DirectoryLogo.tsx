@@ -146,7 +146,7 @@ async function normalize(file: File) {
 }
 
 export function LogoSettings() {
-  const [status, set] = useState<{ eligible: boolean; published: boolean }>();
+  const [status, set] = useState<{ eligible: boolean; published: boolean; visible: boolean }>();
   const [busy, wait] = useState(false),
     [pixels, preview] = useState<string>(),
     [msg, say] = useState('');
@@ -156,6 +156,7 @@ export function LogoSettings() {
     set({
       eligible: data.eligible === true,
       published: data.published === true,
+      visible: data.visible === true,
     });
   }
   useEffect(() => {
@@ -181,17 +182,20 @@ export function LogoSettings() {
   return (
     <section className="space-y-2 border-t border-current/15 pt-3">
       <h3 className="font-bold">Discover logo</h3>
+      {status?.published && (
+        <p>{status.visible ? 'Logo visible in Discover.' : 'Your logo is hidden. Withdraw it here or publish again once eligible.'}</p>
+      )}
       {status && !status.eligible && (
-        <p>Available after Beacon verifies your business and listing.</p>
+        <p>Only approved owners and managers with a verified listing can publish.</p>
       )}
       {status?.eligible && (
         <>
           <p>
             Use a logo you own. Only the square thumbnail is published to
-            signed-in Discover users.
+            signed-in Discover users. Publish again after verification renews.
           </p>
           <label className="block">
-            Choose logo · JPEG, PNG or WebP up to 2 MB
+            Choose logo · JPEG, PNG or WebP up to 2 MB and 8 megapixels
             <input
               className="block w-full py-3"
               type="file"
