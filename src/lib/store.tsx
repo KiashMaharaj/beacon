@@ -55,6 +55,7 @@ function defaultPrefs(userId: string): NotificationPrefs {
 }
 
 export interface SignUpInput {
+  welcomeJourney?: 'owner' | 'business';
   name: string;
   email: string;
   password: string;
@@ -298,7 +299,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUpWithEmail = useCallback(
-    async ({ name, email, password }: SignUpInput) => {
+    async ({ name, email, password, welcomeJourney }: SignUpInput) => {
       if (!client) {
         signInDemo(name);
         return { needsConfirmation: false };
@@ -307,7 +308,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
         email,
         password,
         options: {
-          data: { full_name: name },
+          data: { full_name: name, welcome_journey: welcomeJourney },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
