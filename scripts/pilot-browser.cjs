@@ -510,8 +510,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByRole('button',{name:/Sherwood.*Durban/}).click();
     await page.getByLabel('Search places').fill('VetCare');
     await page.getByText('VetCare Animal Clinic',{exact:true}).first().waitFor();
-    const maps=page.getByRole('link',{name:/Find reviews on Google Maps/}).first();
-    assert.match(new URL(await maps.getAttribute('href')).searchParams.get('query'), /VetCare Animal Clinic.*36 Jersey Road/);
+    assert.equal(await page.getByRole('link',{name:/reviews on Google/i}).count(),0);
+    const maps=page.getByRole('link',{name:/Directions/}).first();
+    assert.match(new URL(await maps.getAttribute('href')).searchParams.get('destination'), /VetCare Animal Clinic.*36 Jersey Road/);
     await maps.scrollIntoViewIfNeeded();
     await shot('sherwood');
     await page.getByLabel('Search places').fill('');
@@ -521,13 +522,15 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .getByRole('button', { name: /Cape Town/i })
       .first()
       .click();
-    await page.getByText('Add to pet timeline →').first().waitFor();
+    await page.locator('summary').filter({hasText:'Care actions'}).first().waitFor();
     await page
       .getByRole('button', { name: /^Save / })
       .first()
       .click();
     await shot('results');
     await page.getByRole('button', { name: /Saved · 1/ }).click();
+    const actions=page.locator('summary').filter({hasText:'Care actions'}).first();
+    if(!await actions.evaluate(el=>el.parentElement.open)) await actions.click();
     await page.getByText('Add to pet timeline →').first().click();
     await page
       .getByText(/ · Discover$/)

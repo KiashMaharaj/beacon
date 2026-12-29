@@ -1,3 +1,5 @@
+'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import type { PetReport } from '@/lib/types';
@@ -8,8 +10,22 @@ import { StatusBadge } from './StatusBadge';
 import { ShareButton } from './ShareButton';
 import { ClockIcon, MapPinIcon } from '@/components/ui/icons';
 
-export function PetCard({ report, className }: { report: PetReport; className?: string }) {
-  const title = report.name ?? (report.kind === 'found' ? `Found ${speciesLabel(report.species).toLowerCase()}` : 'Unnamed pet');
+export function PetCard({
+  report,
+  className,
+  priority,
+}: {
+  priority?: boolean;
+  report: PetReport;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const title =
+    report.name ??
+    (report.kind === 'found'
+      ? `Found ${speciesLabel(report.species).toLowerCase()}`
+      : 'Unnamed pet');
   return (
     <div className={cn('relative h-full', className)}>
       <Link
@@ -22,6 +38,9 @@ export function PetCard({ report, className }: { report: PetReport; className?: 
       >
         <div className="relative aspect-[4/3] shrink-0 overflow-hidden">
           <PetPhoto
+            key={attempt}
+            priority={priority}
+            onFailure={() => setFailed(true)}
             photoUrl={report.photoUrl}
             species={report.species}
             alt={title}
@@ -68,6 +87,19 @@ export function PetCard({ report, className }: { report: PetReport; className?: 
           </div>
         </div>
       </Link>
+      {failed && report.photoUrl && (
+        <button
+          type="button"
+          aria-label={'Retry photo for ' + title}
+          className="absolute left-1/2 top-9 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-3 text-xs font-bold text-harbor-900 shadow"
+          onClick={() => {
+            setFailed(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Retry photo
+        </button>
+      )}
 
       {/* Overlay share control (sibling of the link so it isn't nested interactive) */}
       <ShareButton report={report} className="absolute right-2.5 top-2.5 z-10" />

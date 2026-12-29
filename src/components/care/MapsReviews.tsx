@@ -75,14 +75,6 @@ export function MapsReviews({ place }: { place: Venue }) {
   }
   return (
     <>
-      <a
-        className="inline-flex items-center min-h-11 text-sm underline"
-        target="_blank"
-        rel="noopener noreferrer"
-        href={mapsSearch(place, id)}
-      >
-        {id ? 'Reviews on Google Maps' : 'Find reviews on Google Maps'} ↗
-      </a>
       {key && id && (
         <div className="w-full min-w-0">
           {!status ? (
