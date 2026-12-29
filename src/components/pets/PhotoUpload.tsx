@@ -24,7 +24,9 @@ export function PhotoUpload({
   value,
   onChange,
   className,
+  sample,
 }: {
+  sample?: (img: HTMLImageElement, x: number, y: number) => void;
   value?: string | null;
   onChange: (dataUrl: string | null) => void;
   className?: string;
@@ -71,8 +73,22 @@ export function PhotoUpload({
         )}
       >
         {value ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="Selected pet" className="h-full w-full object-cover" />
+          sample ? (
+            <button type="button" className="relative h-full w-full cursor-crosshair focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-beacon-500"
+              aria-label="Sample coat colour. Tap the coat or press Enter for the centre."
+              onClick={e=>{
+                const img=e.currentTarget.querySelector('img')!;
+                const rect=img.getBoundingClientRect();
+                sample(img,e.detail?(e.clientX-rect.left)/rect.width:0.5,e.detail?(e.clientY-rect.top)/rect.height:0.5);
+              }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={value} alt="Selected pet" className="h-full w-full object-cover" />
+              <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/75 px-3 py-2 text-xs text-white">Tap coat to suggest colour</span>
+            </button>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value} alt="Selected pet" className="h-full w-full object-cover" />
+          )
         ) : (
           <div className="flex flex-col items-center gap-2 px-4 text-center text-harbor-700 dark:text-harbor-300">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-harbor-100 text-harbor-700 dark:bg-harbor-500/15">

@@ -1,4 +1,5 @@
 'use client';
+import {LogoSettings} from './DirectoryLogo';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { z } from 'zod';
 import { setting, mapsListing } from '@/lib/account';
@@ -216,6 +217,7 @@ export function BusinessPlan({
                 </form>
               )}
             </div>
+              {plan.manage && <LogoSettings />}
           </details>
           {!plan.active && (
             <p className="pb-2">
