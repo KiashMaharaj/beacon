@@ -170,7 +170,21 @@ function Dashboard({ owner }: { owner: string }) {
             </button>
           </p>
         ) : !book ? (
-          <p role="status">Loading pets…</p>
+          <div role="status" className="space-y-4 motion-safe:animate-pulse">
+            <span className="sr-only">Loading pets…</span>
+            <div className="h-11 w-44 rounded-xl bg-harbor-100 dark:bg-stone-800" />
+            <div className="rounded-3xl bg-harbor-100 p-4 dark:bg-stone-800">
+              <div className="flex gap-4 items-center">
+                <div className="h-28 w-24 rounded-2xl bg-white/40" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-6 w-2/3 rounded bg-white/40" />
+                  <div className="h-4 rounded bg-white/30" />
+                </div>
+              </div>
+              <div className="mt-4 h-16 rounded-xl bg-white/30" />
+            </div>
+            <div className="h-40 rounded-2xl bg-harbor-100 dark:bg-stone-800" />
+          </div>
         ) : current && facts ? (
           <>
             <div className="flex items-center justify-between gap-2">
@@ -194,62 +208,85 @@ function Dashboard({ owner }: { owner: string }) {
             </div>
             <section
               aria-label="Pet overview"
-              className="rounded-3xl bg-harbor-900 text-cream-50 dark:bg-harbor-900"
+              className="overflow-hidden rounded-3xl bg-gradient-to-br from-harbor-800 to-harbor-900 text-white shadow-card"
             >
-              <div className="flex items-center gap-3 min-w-0 p-3 sm:p-5 sm:gap-5">
-                <div className="h-[76px] w-[76px] shrink-0 rounded-2xl ring-1 ring-white/30 sm:h-24 sm:w-24">
+              <div className="flex items-stretch gap-4 p-3 sm:gap-6 sm:p-5">
+                <div className="relative w-[34%] max-w-[180px] min-h-32 shrink-0 overflow-hidden rounded-2xl">
                   <PetPhoto
+                    priority
                     species={current.species}
                     photoUrl={current.photo}
                     alt={current.name}
                     rounded="rounded-2xl"
-                    className="bg-cream-50"
+                    className="absolute inset-0"
                   />
                 </div>
-                <div className="min-w-0 flex-1 break-words">
-                  {pets.length > 1 ? (
-                    <select
-                      aria-label="Selected pet"
-                      className="max-w-full min-h-11 rounded-xl border border-white/40 bg-harbor-900 px-2 font-bold text-white"
-                      value={current.id}
-                      onChange={(e) => {
-                        setSelected(e.target.value);
-                        try {
-                          sessionStorage.setItem('beacon.selected.' + owner, e.target.value);
-                        } catch {}
-                      }}
+                <div className="min-w-0 flex-1 self-center break-words">
+                  <div className="flex items-center justify-between gap-2">
+                    {pets.length > 1 ? (
+                      <label className="relative flex min-h-11 items-center text-xs font-semibold text-harbor-100 rounded-lg focus-within:ring-2">
+                        Switch pet ▾
+                        <select
+                          aria-label="Selected pet"
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          value={current.id}
+                          onChange={(e) => {
+                            setSelected(e.target.value);
+                            try {
+                              sessionStorage.setItem('beacon.selected.' + owner, e.target.value);
+                            } catch {}
+                          }}
+                        >
+                          {pets.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <span className="text-xs text-harbor-100">My pet</span>
+                    )}
+                    <Link
+                      aria-label="Add pet"
+                      href="/care?action=new"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 text-xs font-semibold"
                     >
-                      {pets.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <h2 className="text-[1.45rem] font-bold tracking-tight">{current.name}</h2>
-                  )}
-                  <p className="text-sm text-harbor-100">
-                    <span className="capitalize">{current.breed || current.species}</span>
-                    {current.birth ? ' · ' + facts.age : ''}
+                      <PlusIcon aria-hidden className="h-4 w-4" />
+                      Add pet
+                    </Link>
+                  </div>
+                  <h2 className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                    {current.name}
+                  </h2>
+                  <p className="mt-1 text-sm text-harbor-100">
+                    {current.breed || current.species}
+                    {current.birth && ' · ' + facts.age}
                   </p>
+                  {current.birth && (
+                    <p className="text-xs text-harbor-100">Birthday · {facts.birthday}</p>
+                  )}
                   <Link
                     href={care}
-                    className="inline-flex min-h-11 items-center gap-1 text-sm font-bold"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold"
                   >
-                    <PetIDIcon aria-hidden className="h-4 w-4" /> Pet ID &amp; documents
-                    {current.documents?.length ? ' (' + current.documents.length + ')' : ''}
-                    <ChevronRightIcon className="h-4 w-4" aria-hidden />
+                    <PetIDIcon aria-hidden className="h-4 w-4" />
+                    Pet ID &amp; documents
+                    <ChevronRightIcon aria-hidden className="h-4 w-4 shrink-0" />
                   </Link>
                 </div>
-                <Link
-                  href="/care?action=new"
-                  className="hidden min-h-11 items-center gap-1 rounded-full border border-white/30 px-4 text-sm font-semibold sm:inline-flex"
-                >
-                  <PlusIcon className="h-4 w-4" aria-hidden />
-                  Add pet
-                </Link>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-b-2xl bg-harbor-100 px-3 py-2 text-sm text-harbor-900 sm:justify-start sm:gap-x-14 sm:px-5 dark:bg-stone-800 dark:text-cream-50">
+              <div className="mx-4 grid grid-cols-2 gap-3 border-t border-white/20 py-3 text-sm sm:mx-5">
+                <Link
+                  className="min-w-0 break-words"
+                  href={care + (next ? '#entry-' + next.id : '&action=task')}
+                >
+                  <span className="block text-xs text-harbor-100">
+                    {next && next.date < today ? 'Overdue' : 'Next care'}
+                  </span>
+                  <strong>{next ? displayDay(next.date) : 'Add reminder →'}</strong>
+                  {next && <span className="block truncate">{next.title}</span>}
+                </Link>
                 <Link
                   className="flex min-h-11 flex-col justify-center break-words min-w-0 max-w-full"
                   href={care + (visit ? '#entry-' + visit.id : '&action=history')}
@@ -257,19 +294,6 @@ function Dashboard({ owner }: { owner: string }) {
                   <span className="text-xs opacity-80">Last visit</span>
                   <strong>{visit?.done ? displayDay(visit.done) : 'Log a visit →'}</strong>
                   {visit && <span>{visit.provider?.name || visit.title}</span>}
-                </Link>
-                {current.birth && (
-                  <div>
-                    <p className="text-xs opacity-80">Birthday</p>
-                    <strong>{facts.birthday}</strong>
-                  </div>
-                )}
-                <Link
-                  href="/care?action=new"
-                  className="inline-flex min-h-11 items-center gap-1 font-bold sm:hidden"
-                >
-                  <PlusIcon className="h-4 w-4" aria-hidden />
-                  Add pet
                 </Link>
               </div>
             </section>
@@ -283,159 +307,167 @@ function Dashboard({ owner }: { owner: string }) {
             </Link>
           </section>
         )}
-        <Pending key={owner} />
-        {waiting > 0 && (
-          <Link className={link + ' block'} href="/requests">
-            {waiting} record {waiting === 1 ? 'request' : 'requests'} to review →
-          </Link>
-        )}
-        {book?.pending && (
-          <Link href="/care" className={link}>
-            Review profiles saved on this device →
-          </Link>
-        )}
-        <div className="grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12">
-          <div className="min-w-0">
-            {current && (
-              <section className="rounded-2xl border border-harbor-100 bg-white px-3 pb-3 dark:border-stone-700 dark:bg-stone-900 sm:px-5">
-                <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
-                  <h2 className={heading}>
-                    {next?.date === today ? 'Today' : due.length ? 'Due now' : 'Up next'}
-                  </h2>
-                  <Link className={link} href="/planner">
-                    All pets · Planner <ChevronRightIcon className="h-4 w-4" aria-hidden />
-                  </Link>
-                </div>
-                {entries.slice(0, 1).map(row)}
-                {entries.length > 1 && (
-                  <details>
-                    <summary className="cursor-pointer text-sm font-semibold">
-                      {entries.length - 1} more scheduled
-                    </summary>
-                    {entries.slice(1, 4).map(row)}
-                  </details>
-                )}
-                {!next && (
-                  <p className="break-words py-3 text-sm text-ink-muted dark:text-stone-300">
-                    Nothing scheduled for {current.name}. Add a date when you have one.
-                  </p>
-                )}
-                {entries.length > 4 && (
-                  <Link className={link} href={care + '#upcoming'}>
-                    View all {entries.length} dates →
-                  </Link>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-x-2 pt-3">
-                  <Link
-                    href={care + '&action=task'}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-harbor-800 px-3 text-sm font-bold text-white dark:bg-harbor-100 dark:text-harbor-900"
-                  >
-                    <CalendarIcon aria-hidden className="h-4 w-4" />
-                    Add reminder
-                  </Link>
-                  <Link className={link} href={care + '&action=history'}>
-                    <ClockIcon aria-hidden className="mr-1 h-4 w-4" />
-                    Add history
-                  </Link>
-                </div>
-              </section>
+        {(book || error) && (
+          <>
+            <Pending key={owner} />
+            {waiting > 0 && (
+              <Link className={link + ' block'} href="/requests">
+                {waiting} record {waiting === 1 ? 'request' : 'requests'} to review →
+              </Link>
             )}
-            {current && (
-              <section className="mt-2">
-                <div className="flex flex-wrap gap-x-6">
-                  <Link className={link} href={care + '&action=scan'}>
-                    <CameraIcon aria-hidden className="mr-2 h-4 w-4" />
-                    Scan vet note
-                  </Link>
-                  <Link className={link} href="/discover?category=Vets">
-                    <MapPinIcon aria-hidden className="mr-2 h-4 w-4" />
-                    Find a vet
-                  </Link>
-                </div>
-                <details className="text-base">
-                  <summary className={link + ' cursor-pointer'}>
-                    <SparkleIcon className="mr-1 inline h-4 w-4" />
-                    Care assistant
-                  </summary>
-                  <div className="mt-3 space-y-2 break-words">
-                    <p>What’s next for {current.name}?</p>
-                    {latest?.done && (
-                      <p>
-                        Last recorded · {latest.title} {latest.provider?.name} on{' '}
-                        {displayDay(latest.done)}
+            {book?.pending && (
+              <Link href="/care" className={link}>
+                Review profiles saved on this device →
+              </Link>
+            )}
+            <div className="grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12">
+              <div className="min-w-0">
+                {current && (
+                  <section className="rounded-2xl border border-harbor-100 bg-white px-3 pb-3 dark:border-stone-700 dark:bg-stone-900 sm:px-5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
+                      <h2 className={heading}>
+                        {next?.date === today ? 'Today' : due.length ? 'Due now' : 'Up next'}
+                      </h2>
+                      <Link className={link} href="/planner">
+                        All pets · Planner <ChevronRightIcon className="h-4 w-4" aria-hidden />
+                      </Link>
+                    </div>
+                    {entries.slice(0, 1).map(row)}
+                    {entries.length > 1 && (
+                      <details>
+                        <summary className="cursor-pointer text-sm font-semibold">
+                          {entries.length - 1} more scheduled
+                        </summary>
+                        {entries.slice(1, 4).map(row)}
+                      </details>
+                    )}
+                    {!next && (
+                      <p className="break-words py-3 text-sm text-ink-muted dark:text-stone-300">
+                        Nothing scheduled for {current.name}. Add a date when you have one.
                       </p>
                     )}
-                    {next ? (
-                      <Link className={link + ' block'} href={care + '#entry-' + next.id}>
-                        {next.date < today ? 'Overdue' : 'Next'} · {next.title}{' '}
-                        {next.provider?.name} on {displayDay(next.date)}
-                        {next.time ? ' at ' + next.time : ''} →
+                    {entries.length > 4 && (
+                      <Link className={link} href={care + '#upcoming'}>
+                        View all {entries.length} dates →
                       </Link>
-                    ) : (
-                      <p>No reminders scheduled.</p>
                     )}
-                    <Link
-                      className={link + ' block'}
-                      href={'/care?pet=' + current.id + '&action=scan'}
-                    >
-                      Find follow-up dates in a printed vet note →
-                    </Link>
-                  </div>
-                </details>
-              </section>
-            )}
-          </div>
-          <section className="min-w-0">
-            <h2 className={heading + ' min-h-11 py-2 break-words'}>
-              {current ? `Life with ${current.name}` : 'Explore Beacon'}
-            </h2>
-            {(
-              [
-                [
-                  current ? '/care?pet=' + current.id + '#history' : '/care',
-                  'Health & milestones',
-                  latest
-                    ? [latest.title, latest.done && displayDay(latest.done), latest.provider?.name]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'Visits, treatments and family memories',
-                  ClockIcon,
-                ],
-                ['/discover', 'Discover', 'Local care and pet-friendly places', MapPinIcon],
-                [
-                  current ? care + '&action=history&moment=1' : '/care?action=history&moment=1',
-                  'Save a moment',
-                  'Keep a private memory',
-                  HeartIcon,
-                ],
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 pt-3">
+                      <Link
+                        href={care + '&action=task'}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-harbor-800 px-3 text-sm font-bold text-white dark:bg-harbor-100 dark:text-harbor-900"
+                      >
+                        <CalendarIcon aria-hidden className="h-4 w-4" />
+                        Add reminder
+                      </Link>
+                      <Link className={link} href={care + '&action=history'}>
+                        <ClockIcon aria-hidden className="mr-1 h-4 w-4" />
+                        Add history
+                      </Link>
+                    </div>
+                  </section>
+                )}
+                {current && (
+                  <section className="mt-2">
+                    <div className="flex flex-wrap gap-x-6">
+                      <Link className={link} href={care + '&action=scan'}>
+                        <CameraIcon aria-hidden className="mr-2 h-4 w-4" />
+                        Scan vet note
+                      </Link>
+                      <Link className={link} href="/discover?category=Vets">
+                        <MapPinIcon aria-hidden className="mr-2 h-4 w-4" />
+                        Find a vet
+                      </Link>
+                    </div>
+                    <details className="text-base">
+                      <summary className={link + ' cursor-pointer'}>
+                        <SparkleIcon className="mr-1 inline h-4 w-4" />
+                        Care assistant
+                      </summary>
+                      <div className="mt-3 space-y-2 break-words">
+                        <p>What’s next for {current.name}?</p>
+                        {latest?.done && (
+                          <p>
+                            Last recorded · {latest.title} {latest.provider?.name} on{' '}
+                            {displayDay(latest.done)}
+                          </p>
+                        )}
+                        {next ? (
+                          <Link className={link + ' block'} href={care + '#entry-' + next.id}>
+                            {next.date < today ? 'Overdue' : 'Next'} · {next.title}{' '}
+                            {next.provider?.name} on {displayDay(next.date)}
+                            {next.time ? ' at ' + next.time : ''} →
+                          </Link>
+                        ) : (
+                          <p>No reminders scheduled.</p>
+                        )}
+                        <Link
+                          className={link + ' block'}
+                          href={'/care?pet=' + current.id + '&action=scan'}
+                        >
+                          Find follow-up dates in a printed vet note →
+                        </Link>
+                      </div>
+                    </details>
+                  </section>
+                )}
+              </div>
+              <section className="min-w-0">
+                <h2 className={heading + ' min-h-11 py-2 break-words'}>
+                  {current ? `Life with ${current.name}` : 'Explore Beacon'}
+                </h2>
+                {(
+                  [
+                    [
+                      current ? '/care?pet=' + current.id + '#history' : '/care',
+                      'Health & milestones',
+                      latest
+                        ? [
+                            latest.title,
+                            latest.done && displayDay(latest.done),
+                            latest.provider?.name,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : 'Visits, treatments and family memories',
+                      ClockIcon,
+                    ],
+                    ['/discover', 'Discover', 'Local care and pet-friendly places', MapPinIcon],
+                    [
+                      current ? care + '&action=history&moment=1' : '/care?action=history&moment=1',
+                      'Save a moment',
+                      'Keep a private memory',
+                      HeartIcon,
+                    ],
 
-                ['/community', 'Community', 'Lost & found, questions and reunions', PetIDIcon],
-                [
-                  current ? '/requests?pet=' + current.id : '/requests?create=1',
-                  'Share selected details',
-                  'Prepare a PDF for a visit or stay',
-                  ShareIcon,
-                ],
-              ] as const
-            ).map(([url, title, copy, Icon]) => (
-              <Link
-                href={String(url)}
-                key={String(title)}
-                className="flex items-center gap-3 border-b border-harbor-100 py-3 text-sm dark:border-stone-700"
-              >
-                <span className="rounded-xl bg-harbor-100 p-2 text-harbor-900 dark:bg-stone-800 dark:text-harbor-100">
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1 break-words">
-                  <strong>{String(title)}</strong>
-                  <p className="opacity-75">{String(copy)}</p>
-                </div>
-                <ChevronRightIcon className="h-4 w-4" />
-              </Link>
-            ))}
-            <RewardsLink />
-          </section>
-        </div>
+                    ['/community', 'Community', 'Lost & found, questions and reunions', PetIDIcon],
+                    [
+                      current ? '/requests?pet=' + current.id : '/requests?create=1',
+                      'Share selected details',
+                      'Prepare a PDF for a visit or stay',
+                      ShareIcon,
+                    ],
+                  ] as const
+                ).map(([url, title, copy, Icon]) => (
+                  <Link
+                    href={String(url)}
+                    key={String(title)}
+                    className="flex items-center gap-3 border-b border-harbor-100 py-3 text-sm dark:border-stone-700"
+                  >
+                    <span className="rounded-xl bg-harbor-100 p-2 text-harbor-900 dark:bg-stone-800 dark:text-harbor-100">
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1 break-words">
+                      <strong>{String(title)}</strong>
+                      <p className="opacity-75">{String(copy)}</p>
+                    </div>
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </Link>
+                ))}
+                <RewardsLink />
+              </section>
+            </div>
+          </>
+        )}
       </div>
     </AppShell>
   );

@@ -64,7 +64,7 @@ export interface SignUpInput {
 interface BeaconContextValue {
   ready: boolean;
   isLive: boolean;
-  feedError:boolean; moreReports:boolean; refreshFeed:(more?:boolean)=>Promise<void>; pushError:string;
+  feedLoading:boolean; feedError:boolean; moreReports:boolean; refreshFeed:(more?:boolean)=>Promise<void>; pushError:string;
   user: Viewer;
   signedIn: boolean;
   isAdmin: boolean;
@@ -126,6 +126,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
 
   const epoch=useRef(0);
  const cursor=useRef<PetReport>();
+ const [feedLoading,setFeedLoading]=useState(isLive);
  const [feedError,setFeedError]=useState(false);
  const [moreReports,setMoreReports]=useState(false);
  const [pushError,setPushError]=useState('');
@@ -133,6 +134,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
  if(!client)return;
  const generation=++epoch.current;
  try {
+ setFeedLoading(true);
  const page=await repo.fetchReports(client,more?cursor.current:undefined);
  const id=location.pathname.match(/^\/pets\/([a-f0-9-]{36})(?:\/|$)/i)?.[1];
  const extra=!more&&id&&!page.some(r=>r.id===id)?await repo.fetchReports(client,undefined,id):[];
@@ -141,7 +143,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
  setMoreReports(page.length===25);
  setFeedError(false);
  setReports(prev=>more?[...prev,...page.filter(r=>!prev.some(x=>x.id===r.id))]:[...extra,...page]);
- } catch {if(generation===epoch.current)setFeedError(true)}
+ } catch {if(generation===epoch.current)setFeedError(true)} finally {if(generation===epoch.current)setFeedLoading(false)}
  },[client]);
   const [reports, setReports] = useState<PetReport[]>(isLive ? [] : demoReports);
   const [areas, setAreas] = useState<AlertArea[]>(isLive ? [] : demoAreas);
@@ -166,8 +168,14 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       const generation=++epoch.current;
       setReports([]);setMoreReports(false);setFeedError(false);setPushError('');
       setAreas([]);setPrefs(defaultPrefs(userId));setViewer({...DEMO_USER,id:userId,isAdmin:false});
-      const profile = await repo.fetchProfile(client, userId);
-      if(generation!==epoch.current)return;
+      // Independent reads run together. refreshFeed increments the epoch once.
+      const [profile, , ar, pr] = await Promise.all([
+        repo.fetchProfile(client, userId),
+        refreshFeed(),
+        repo.fetchAreas(client, userId),
+        repo.fetchPrefs(client, userId),
+      ]);
+      if (epoch.current !== generation + 1) return;
       setViewer({
         id: userId,
         name:
@@ -180,12 +188,6 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
         email: s.user.email,
         isAdmin: profile?.is_admin ?? false,
       });
-      const [, ar, pr] = await Promise.all([
-        refreshFeed(),
-        repo.fetchAreas(client, userId),
-        repo.fetchPrefs(client, userId),
-      ]);
-      if(epoch.current!==generation+1)return;
       setAreas(ar);
       setPrefs(pr ?? defaultPrefs(userId));
     },
@@ -249,7 +251,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       if (s) {
         await loadOnce(s);
       } else {
-        loadedFor = null; epoch.current++;setPrefs(defaultPrefs(""));
+        loadedFor = null; epoch.current++; setFeedLoading(false);setPrefs(defaultPrefs(""));
         setReports([]);
         setAreas([]);
         setViewer(DEMO_USER);
@@ -745,7 +747,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       signedIn,
       isAdmin: viewer.isAdmin === true,
       onboarded,
-      reports,feedError,moreReports,refreshFeed,pushError,
+      reports,feedLoading,feedError,moreReports,refreshFeed,pushError,
       areas,
       prefs,
       viewerLocation,
@@ -786,7 +788,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       viewer,
       signedIn,
       onboarded,
-      reports,feedError,moreReports,refreshFeed,pushError,
+      reports,feedLoading,feedError,moreReports,refreshFeed,pushError,
       areas,
       prefs,
       viewerLocation,

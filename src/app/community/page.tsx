@@ -45,7 +45,8 @@ const tips = [
   ],
 ] as const;
 function HomeContent() {
-  const { feedError, refreshFeed, moreReports, reports, withDistance, prefs } = useBeacon();
+  const { feedLoading, feedError, refreshFeed, moreReports, reports, withDistance, prefs } =
+    useBeacon();
   useViewerLocation();
   const [tab, select] = useState('Lost & found');
 
@@ -84,23 +85,20 @@ function HomeContent() {
         </Link>
       }
     >
-      <div className="grid grid-cols-2 gap-2 text-sm font-bold text-center mb-4">
-        <Link href="/report/missing" className="py-3 rounded-xl bg-orange-100 text-orange-950">
-          Report missing
-        </Link>
-        <Link href="/report/found" className="py-3 rounded-xl bg-harbor-800 text-white">
-          Found a pet
-        </Link>
-      </div>
       <div
         role="group"
         aria-label="Community sections"
-        className="flex justify-between border-b text-sm"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
       >
-        {['Lost & found', 'Questions', 'Moments'].map((k) => (
+        {['Lost & found', 'Care guides', 'Questions', 'Moments'].map((k) => (
           <button
             key={k}
-            className={'min-h-11 px-1 ' + (tab === k ? 'font-bold border-b-2 border-current' : '')}
+            className={
+              'min-h-11 px-1 rounded-xl ' +
+              (tab === k
+                ? 'font-bold bg-white text-harbor-900 shadow-sm dark:bg-harbor-800 dark:text-white'
+                : '')
+            }
             aria-pressed={tab === k}
             onClick={() => select(k)}
           >
@@ -110,21 +108,37 @@ function HomeContent() {
       </div>
       {tab === 'Lost & found' && (
         <>
-          <p className="mt-4 text-sm">
-            {moreReports && 'Loaded reports · '}
-            {activeMissing} missing ·{' '}
-            {reports.filter((r) => r.kind === 'found' && r.status === 'active').length} found
-            {!prefs.alertsEnabled && (
-              <Link className="ml-3 underline font-bold" href="/alerts">
-                Set nearby alerts
-              </Link>
-            )}
-          </p>
+          <div className="grid grid-cols-2 gap-2 text-sm font-bold text-center mt-4">
+            <Link href="/report/missing" className="py-3 rounded-xl bg-orange-100 text-orange-950">
+              Report missing
+            </Link>
+            <Link href="/report/found" className="py-3 rounded-xl bg-harbor-800 text-white">
+              Found a pet
+            </Link>
+          </div>
+          {feedLoading && !reports.length ? (
+            <p className="mt-4 text-sm" role="status">
+              Loading reports…
+            </p>
+          ) : (
+            !feedError && (
+              <p className="mt-4 text-sm">
+                {moreReports && 'Loaded reports · '}
+                {activeMissing} missing ·{' '}
+                {reports.filter((r) => r.kind === 'found' && r.status === 'active').length} found
+                {!prefs.alertsEnabled && (
+                  <Link className="ml-3 underline font-bold" href="/alerts">
+                    Set nearby alerts
+                  </Link>
+                )}
+              </p>
+            )
+          )}
           {/* Nearby missing pets */}
           <section className="mt-3">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-ink dark:text-cream-50">
-                Nearby pets
+                Active reports
               </h2>
               <Link
                 href="/nearby"
@@ -135,7 +149,7 @@ function HomeContent() {
             </div>
 
             {nearby.length === 0 ? (
-              feedError ? null : (
+              feedError || feedLoading ? null : (
                 <Card className="p-4 text-sm">
                   No active reports to show.{' '}
                   <Link href="/alerts" className="underline">
@@ -145,8 +159,8 @@ function HomeContent() {
               )
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                {nearby.map((r) => (
-                  <PetCard key={r.id} report={r} />
+                {nearby.map((r, i) => (
+                  <PetCard key={r.id} report={r} priority={i < 2} />
                 ))}
               </div>
             )}
@@ -188,6 +202,7 @@ function HomeContent() {
           )}
         </>
       )}
+      {tab === 'Care guides' && <Guides />}
       {tab === 'Questions' && (
         <section className="mt-5 text-sm">
           <h2 className="text-base font-bold">Common questions</h2>
@@ -203,7 +218,9 @@ function HomeContent() {
           ))}
         </section>
       )}
-      {feedError && <p role="alert">Reports could not refresh. The list may be incomplete.</p>}
+      {tab === 'Lost & found' && feedError && (
+        <p role="alert">Reports could not refresh. The list may be incomplete.</p>
+      )}
       {tab === 'Lost & found' && (moreReports || feedError) && (
         <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
           {feedError ? 'Retry reports' : 'Load more reports'}
@@ -218,5 +235,89 @@ export default function HomePage() {
     <Guard>
       <HomeContent />
     </Guard>
+  );
+}
+
+const pdsa = 'https://www.pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/';
+const wellness = 'https://wsava.org/wp-content/uploads/2025/05/Principles-of-Wellness-FINAL.pdf';
+const guides = [
+  [
+    'New owners',
+    'The first few days',
+    'Set up a quiet retreat and fresh water before arrival. Keep familiar food at first and introduce family members one at a time.',
+    'Save a recent photo and check that any microchip details are current. Find a local vet and save the after-hours number.',
+    pdsa + 'all-pets/getting-a-pet',
+  ],
+  [
+    'Dogs',
+    'A routine for your puppy or dog',
+    'Make time for short sniff walks, play and rest. Use rewards to teach recall in a secure space and check gates and ID tags.',
+    'Choose food for their life stage. For puppies, discuss safe socialisation and infection risks with your vet before visiting busy parks.',
+    wellness,
+  ],
+  [
+    'Cats',
+    'Helping a kitten or cat settle',
+    'Start with one quiet room. Separate food, water and litter areas, and offer a hiding place, a scratcher and a high perch.',
+    'Secure windows and balconies. Use short play sessions and let your cat choose when to approach. Ask your vet about kitten nutrition.',
+    wellness,
+  ],
+  [
+    'Rabbits',
+    'Space to forage and hide',
+    'Keep grass hay and clean water available. Provide shade, room to stretch and hop, and secure hiding places.',
+    'Ask a rabbit-savvy vet about compatible companions and diet. A rabbit that stops eating needs urgent veterinary attention.',
+    pdsa + 'rabbits',
+  ],
+  [
+    'Birds',
+    'A safer space for your bird',
+    'Keep the enclosure away from kitchens, fumes and direct heat. Offer safe perches and foraging activities suited to the species.',
+    'Refresh water daily. Ask an avian vet about diet, social needs and safe exercise for your particular bird.',
+    pdsa + 'birds-fish-and-other-pets',
+  ],
+] as const;
+function Guides() {
+  const [index, choose] = useState(0);
+  const [category, title, first, second, source] = guides[index];
+  return (
+    <section className="mt-5">
+      <h2 className="font-display text-xl font-bold">Everyday care</h2>
+      <div role="group" aria-label="Choose a guide" className="my-3 flex flex-wrap gap-2">
+        {guides.map(([label], i) => (
+          <button
+            key={label}
+            aria-pressed={index === i}
+            onClick={() => choose(i)}
+            className={
+              'min-h-11 rounded-full px-3 text-sm font-semibold ' +
+              (i === index
+                ? 'bg-harbor-800 text-white'
+                : 'border border-harbor-200 dark:border-stone-600')
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <Card className="space-y-3 p-4 text-sm leading-relaxed">
+        <h3 aria-live="polite" className="text-lg font-bold">
+          {title}
+        </h3>
+        <p>{first}</p>
+        <p>{second}</p>
+        <a
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          target="_blank"
+          rel="noreferrer"
+          href={source}
+        >
+          {source === wellness ? 'WSAVA wellness guide (PDF)' : 'PDSA guidance · ' + category} <ChevronRightIcon aria-hidden className="ml-1 h-4 w-4" />
+        </a>
+      </Card>
+      <p className="mt-3 text-sm">
+        General guidance only. Contact a local vet for advice about your pet.
+      </p>
+    </section>
   );
 }

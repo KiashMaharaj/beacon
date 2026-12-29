@@ -71,13 +71,20 @@ function Place({
   return (
     <Card className="flex min-w-0 flex-col gap-2 p-3">
       <div className="flex items-center gap-3">
-        {park ? <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-100 text-orange-900">
-          <Icon />
-        </span> : <Tile name={name} pixels={logo} />}
+        {park ? (
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-100 text-orange-900">
+            <Icon />
+          </span>
+        ) : (
+          <Tile name={name} pixels={logo} />
+        )}
         <div className="flex-1 min-w-0 break-words text-sm">
           <h3 className="text-base font-bold leading-tight">{name}</h3>
           <p className={muted}>
-            {kind} · {place[0]==='za-vetcare-sherwood'?'Sherwood area · approximate':formatDistance(km)}
+            {kind} ·{' '}
+            {place[0] === 'za-vetcare-sherwood'
+              ? 'Sherwood area · approximate'
+              : formatDistance(km)}
           </p>
         </div>
         <button
@@ -85,16 +92,16 @@ function Place({
           aria-pressed={saved}
           onClick={toggle}
           className={
-            'grid h-11 w-11 place-items-center rounded-full ' +
+            'grid h-11 w-11 shrink-0 place-items-center rounded-full ' +
             (saved ? 'bg-rose-100 text-rose-700' : 'bg-stone-100 text-stone-700')
           }
         >
           <HeartIcon fill={saved ? 'currentColor' : 'none'} />
         </button>
       </div>
-      <div className="flex-1 break-words">
+      <div className="break-words">
         {purpose && (
-          <p className="mt-1 text-xs font-bold">
+          <p className="inline-block rounded-md bg-harbor-100 px-2 py-1 text-xs font-semibold text-harbor-900 dark:bg-white/10 dark:text-harbor-100">
             {member !== undefined
               ? 'Verified Beacon'
               : verified
@@ -121,15 +128,9 @@ function Place({
           </p>
         ) : null}
       </div>
-      {hours && hours !== '24/7' && (
-        <details className={muted}>
-          <summary className="cursor-pointer py-2 font-bold">Listed hours</summary>
-          <p className="break-words">{hours}</p>
-        </details>
-      )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex gap-2">
         {phone && (
-          <a className={action} href={'tel:' + phone}>
+          <a className={action + ' flex-1'} href={'tel:' + phone}>
             <PhoneIcon />
             Call
           </a>
@@ -143,33 +144,45 @@ function Place({
           }
           target="_blank"
           rel="noreferrer"
-          className={action}
+          className="inline-flex flex-1 items-center justify-center min-h-11 rounded-xl bg-harbor-800 text-sm font-bold text-white"
         >
-          Directions ↗
+          <MapPinIcon aria-hidden className="mr-1 h-4 w-4" /> Directions
         </a>
-        {!park && <MapsReviews place={place} />}
-        {purpose && (
-          <Link
-            className="text-sm font-bold underline min-h-11 inline-flex items-center"
-            href={'/care?action=task&provider=' + encodeURIComponent(place[0])}
-          >
-            Add to pet timeline →
-          </Link>
-        )}
       </div>
-      {purpose && (
-        <Link
-          className="flex min-h-11 items-center border-t border-stone-200 pt-2 text-sm font-bold text-harbor-800 dark:text-harbor-200"
-          href={'/requests?create=1&purpose=' + purpose}
-        >
-          Prepare{' '}
-          {kind === 'Shelters'
-            ? 'care handover'
-            : purpose === 'Clinic'
-              ? 'vet visit'
-              : purpose.toLowerCase()}{' '}
-          records →
-        </Link>
+      {!park && <MapsReviews place={place} />}
+      {(purpose || (hours && hours !== '24/7')) && (
+        <details className="border-t border-stone-200 dark:border-white/10">
+          <summary className="cursor-pointer py-3 text-sm font-semibold">
+            {purpose ? 'Care actions' : ''}
+            {purpose && hours && hours !== '24/7' ? ' & ' : ''}
+            {hours && hours !== '24/7' ? 'Listed hours' : ''}
+          </summary>
+          {hours && hours !== '24/7' && <p className={muted + ' break-words'}>{hours}</p>}
+          <div>
+            {purpose && (
+              <Link
+                className="text-sm font-bold underline min-h-11 inline-flex items-center"
+                href={'/care?action=task&provider=' + encodeURIComponent(place[0])}
+              >
+                Add to pet timeline →
+              </Link>
+            )}
+          </div>
+          {purpose && (
+            <Link
+              className="flex min-h-11 items-center border-t border-stone-200 pt-2 text-sm font-bold text-harbor-800 dark:text-harbor-200"
+              href={'/requests?create=1&purpose=' + purpose}
+            >
+              Prepare{' '}
+              {kind === 'Shelters'
+                ? 'care handover'
+                : purpose === 'Clinic'
+                  ? 'vet visit'
+                  : purpose.toLowerCase()}{' '}
+              records →
+            </Link>
+          )}
+        </details>
       )}
     </Card>
   );
@@ -304,7 +317,12 @@ function Directory({ owner }: { owner: string }) {
     saved,
     term,
   );
-  const logos = useLogos(list.slice(0, limit).map(({place})=>place[0]).filter(id=>members.has(id)));
+  const logos = useLogos(
+    list
+      .slice(0, limit)
+      .map(({ place }) => place[0])
+      .filter((id) => members.has(id)),
+  );
   const show = !!origin || filter === 'Saved';
   return (
     <div className="space-y-3">
@@ -519,7 +537,7 @@ function Directory({ owner }: { owner: string }) {
               )}
             </Card>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
               {list.slice(0, limit).map(({ place, km }) => (
                 <Place
                   logo={logos[place[0]]}
