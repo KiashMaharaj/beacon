@@ -217,7 +217,7 @@ export function BusinessPlan({
                 </form>
               )}
             </div>
-              {plan.manage && <LogoSettings />}
+            <LogoSettings />
           </details>
           {!plan.active && (
             <p className="pb-2">
