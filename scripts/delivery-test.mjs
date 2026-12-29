@@ -61,7 +61,7 @@ subtle.sign = async () => new ArrayBuffer(1);
 globalThis.fetch = async (url, init) => {
   if (url === 'https://login.invalid') return Response.json({ access_token: 'fixture' });
   if (url === 'https://pilot.invalid/auth/v1/admin/users/' + id)
-    return Response.json({ email: 'owner@example.invalid' });
+    return Response.json({ id, email: 'owner@example.invalid', user_metadata:{welcome_journey:'owner',full_name:'UNTRUSTED'} });
   const payload = JSON.parse(init.body);
   if (url === 'https://pilot.invalid/rest/v1/rpc/claim_delivery') {
     claims++;
@@ -82,6 +82,8 @@ globalThis.fetch = async (url, init) => {
   if (url === 'https://api.resend.com/emails') {
     assert.deepEqual(payload.to, ['owner@example.invalid']);
     assert(!payload.html.includes('UNTRUSTED'));
+    assert.match(payload.text,/https:\/\/app.invalid\/care/);
+    assert.match(payload.html,/Set up my pet/);
     sends.push('welcome');
     return Response.json({});
   }
@@ -135,6 +137,37 @@ assert.deepEqual(sends, [
   'https://app.invalid/pets/' + ids[1],
 ]);
 await exec('reset role');
+// Send several profile events only into a local sink, never to an external recipient.
+for (const [journey, path] of [['business','/business'],['explore','/'],[null,'/'],['<script>','/']]) {
+  const event=crypto.randomUUID();
+  await db.query("insert into auth.users(id,email) values($1,$2)",[event,event+'@example.invalid']);
+  const {url,headers,body}=(await db.query('select * from net.queue order by seq desc limit 1')).rows[0];
+  assert.deepEqual(body.record,{id:event});
+  let attempts=0;
+  const prev=globalThis.fetch;
+  globalThis.fetch=async (endpoint,init)=>{
+    if(endpoint==='https://pilot.invalid/auth/v1/admin/users/'+event)
+      return Response.json({id:event,email:'test@example.invalid',email_confirmed_at:'2026-01-01',user_metadata:{welcome_journey:journey,full_name:'<script>UNTRUSTED</script>'}});
+    if(endpoint==='https://api.resend.com/emails'){
+      attempts++;
+      const mail=JSON.parse(init.body);
+      assert.deepEqual(mail.to,['test@example.invalid']);
+      assert.equal(mail.html.match(/href="/g).length,1);
+      assert(mail.html.includes('href="https://app.invalid'+path+'"'));
+      assert(mail.text.includes('https://app.invalid'+path+'\n'));
+      assert.doesNotMatch(JSON.stringify(mail),/UNTRUSTED|<script>|First, confirm|welcome_journey/);
+      return Response.json({});
+    }
+    return prev(endpoint,init);
+  };
+  await role('service_role');
+  const run=()=>welcome(new Request(url,{method:'POST',headers,body:JSON.stringify(body)}));
+  assert.equal((await run()).status,200);
+  assert.equal((await run()).status,204);
+  assert.equal(attempts,1);
+  await exec('reset role');
+  globalThis.fetch=prev;
+}
 // SQL claims survive downstream errors. A replay must never call the provider twice.
 const transport=globalThis.fetch;
 for(const kind of ['mail','push']) for(const failure of [400,503,'offline']){
@@ -145,7 +178,7 @@ for(const kind of ['mail','push']) for(const failure of [400,503,'offline']){
   assert.equal(body.record.id,event);
   let attempts=0;
   globalThis.fetch=async(endpoint,init)=>{
-    if(endpoint==='https://pilot.invalid/auth/v1/admin/users/'+event) return Response.json({email:'fixture@example.invalid'});
+    if(endpoint==='https://pilot.invalid/auth/v1/admin/users/'+event) return Response.json({id:event,email:'fixture@example.invalid'});
     if(endpoint.endsWith('/rpc/nearby_push_targets')) return Response.json([{push_token:'fixture'}]);
     if(endpoint==='https://api.resend.com/emails'||endpoint.startsWith('https://fcm.googleapis.com/')){
       attempts++;

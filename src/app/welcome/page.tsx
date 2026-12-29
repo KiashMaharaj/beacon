@@ -105,7 +105,12 @@ export default function WelcomePage() {
     setBusy(true);
     try {
       if (mode === 'signup') {
-        const { needsConfirmation } = await signUpWithEmail({ name, email, password });
+        const { needsConfirmation } = await signUpWithEmail({
+          name, email, password,
+          // Copy preference only. Never infer permissions from user metadata.
+          welcomeJourney: destination === '/business' ? 'business'
+            : destination === '/home' || destination === '/care' ? 'owner' : undefined,
+        });
         // Record the marketing opt-in (only when they ticked the box).
         if (marketing) void subscribeNewsletter(email, 'signup');
         if (needsConfirmation) {
