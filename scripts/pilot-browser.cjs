@@ -340,8 +340,23 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await click('Create private link');
       const repeat=await page.getByLabel('Private connection link').inputValue();
       assert.notEqual(repeat,url);
-      page=family;
-      await page.goto(repeat);
+      if(process.env.RELOGIN==='1'){
+        for(const index of [2,1]){
+          page=await actor(index,390);
+          await page.goto(repeat);
+          await page.getByRole('link',{name:'Sign in',exact:true}).click();
+          await page.fill('#email','user'+index+'@example.invalid');
+          await page.fill('#password','fictional123');
+          await page.click('button[type=submit]');
+          await page.waitForURL('**/connect');
+          if(index===2) await page.getByText(/This link is unavailable/).waitFor();
+        }
+        console.log('Login target and wrong-account check passed');
+        page.on('dialog',d=>d.accept());
+      }else{
+        page=family;
+        await page.goto(repeat);
+      }
       await page.locator('select option').filter({hasText:'Juniper'}).waitFor({state:'attached'});
       await click('Decline invitation');
       await page.getByText('Invitation declined').waitFor();
@@ -734,6 +749,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.unroute('**/rest/v1/rpc/provider_workspace**');
     await click('Try again');
     await page.getByText('No shared pets yet').waitFor();
+    await click('Hide record shares');
     await q;
     for(const [pet,service,i,stage] of [['Maple · dog','Boarding',1,'Submitted'],['Fig · cat','Grooming',2,'Reviewed'],['Coco · dog','Clinic',1,'Needs information'],['','Grooming',2,'Requested']]){
       await as(0);
