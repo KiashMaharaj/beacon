@@ -127,14 +127,10 @@ export default function Partners() {
         </section>
         <section className="grid gap-6 px-2 py-9 text-sm leading-relaxed md:grid-cols-3 sm:px-6">
           <div>
-            <h2 className="mb-2 text-lg font-bold">Invite your first client</h2>Share a private link
-            directly. Owners can join free and choose what to share for up to seven days. You can
-            start even if nobody nearby uses Beacon yet.
+            <h2 className="mb-2 text-lg font-bold">Invite your first client</h2>Verified businesses can share a private QR code or link with an existing client. They join free, choose a pet and approve what you see.
           </div>
           <div>
-            <h2 className="mb-2 text-lg font-bold">Build a client list</h2>Once independently
-            verified, offer a QR invitation too. Owners can keep a pet connected, allow service
-            dates or unlink. The link never extends record access.
+            <h2 className="mb-2 text-lg font-bold">Build a client list</h2>Search by pet or owner, log a visit and check the next agreed date. Clients can unlink any time. Ask separately for records only when needed.
           </div>
           <div>
             <h2 className="mb-2 text-lg font-bold">Keep the next date visible</h2>Open Visits to see which owners allow reminders. Post an agreed date in My providers or withdraw it if plans change. Arrange bookings directly.

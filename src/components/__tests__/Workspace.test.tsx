@@ -8,7 +8,9 @@ jest.mock('../care/BusinessPlan', () => ({ BusinessPlan: () => null }));
 jest.mock('../care/Connections', () => ({ Connections: () => null }));
 
 function mount(rpc: jest.Mock) {
-  (getBrowserClient as jest.Mock).mockReturnValue({ rpc });
+  (getBrowserClient as jest.Mock).mockReturnValue({
+    rpc: (name: string) => (name === 'client_desk' ? Promise.resolve({ data: null }) : rpc()),
+  });
   render(
     <Workspace
       profile={{ business: 'Willow', town: 'Queensburgh', role: 'Owner', sector: 'Grooming' }}
@@ -43,7 +45,7 @@ it('clears results after access fails and allows retry', async () => {
     .mockRejectedValueOnce(Error())
     .mockResolvedValue({ data: { rows: [], matches: 0 } });
   mount(rpc);
-  expect(screen.getByRole('status')).toHaveTextContent('Checking access');
+  expect(screen.getByText(/Checking access/)).toHaveTextContent('Checking access');
   await screen.findByText('Maple');
   fireEvent.click(screen.getByText('Refresh'));
   await screen.findByRole('alert');

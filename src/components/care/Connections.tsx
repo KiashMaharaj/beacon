@@ -23,7 +23,7 @@ const summary = z.object({
   missing: z.string().nullable(),
   due: z.string().nullable(),
 });
-const mine = summary.merge(details).extend({ id: z.string(), active: z.boolean() });
+const mine = summary.merge(details).extend({ id: z.string(), client:z.string().optional(),shared_photo:z.boolean().optional(), active: z.boolean() });
 type Row = z.infer<typeof mine> | z.infer<typeof summary>;
 const panel = 'my-4 rounded-2xl border border-current/15 p-4 space-y-3 text-sm break-words';
 async function call(
@@ -296,7 +296,7 @@ export function Connections({
         </p>
       ) : (
         <p>
-          Connections share a saved name and species. Service reminders and missing status require
+          Connections share a saved pet name and species. Direct links also share your chosen display name and any approved thumbnail. Service reminders and missing status require
           separate permission.{' '}
           {provider ? (
             'Record access is separate.'
@@ -345,6 +345,7 @@ export function Connections({
                     {r.name} · {r.species} · since {new Date(r.since).toLocaleDateString('en-ZA')}
                   </p>
                 </div>
+                {'client' in r && r.client && <p>Also shared: {r.client}{r.shared_photo?' and a small photo':''}. Unlink to stop access.</p>}
                 <Controls
                   row={r}
                   canPost={canPost}
@@ -404,7 +405,7 @@ export function Connections({
   );
 }
 
-function Controls({
+export function Controls({
   row,
   done,
   canPost,
@@ -465,6 +466,7 @@ function Controls({
             size="sm"
             variant="ghost"
             disabled={busy}
+            className="!text-harbor-900 hover:!bg-harbor-100"
             onClick={() => act(owner ? 'dismiss' : 'withdraw')}
           >
             {owner ? 'Dismiss reminder' : 'Withdraw reminder'}
