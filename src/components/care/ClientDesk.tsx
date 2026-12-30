@@ -28,7 +28,7 @@ const patient = z.object({
   history: z.array(z.object({ visited: z.string(), service: z.string() })).nullable(),
 });
 type Pet = z.infer<typeof patient>;
-const quiet = 'text-xs text-ink-soft dark:text-stone-300';
+const quiet = 'text-sm text-stone-600 dark:text-stone-300';
 
 const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Johannesburg' }).format(new Date());
@@ -110,24 +110,20 @@ function Detail({
           {pet.species} · {pet.client || 'Owner name not shared'}
         </div>
       </div>
-      <p>
-        Connected since {localDay(pet.since)}. Identity as shared by the owner. No medical access
-        through this connection.
-      </p>
-      <section className="rounded-2xl border border-current/15 p-4">
-        <h3 className="font-bold">Visits at this business</h3>
-        <p className="my-2">
-          Latest 20 staff entries for this connection. These do not confirm attendance for rewards
-          or update the owner’s care record.
-        </p>
+      <p>Connected {localDay(pet.since)} · Identity only</p>
+      <section className="rounded-2xl bg-white dark:bg-stone-900 p-4">
+        <h3 className="text-lg font-bold">Visits at this business</h3>
+        <p className={quiet}>Latest 20 staff entries · Private to this business</p>
         {pet.history?.length ? (
           pet.history.map((v) => (
             <div
-              className="flex justify-between border-t border-current/10 py-2"
+              className="flex justify-between border-t border-stone-200 dark:border-stone-700 py-2"
               key={v.visited + v.service}
             >
               <strong>{v.service}</strong>
-              {localDay(v.visited)}
+              <time className="font-semibold text-base" dateTime={v.visited}>
+                {localDay(v.visited)}
+              </time>
             </div>
           ))
         ) : (
@@ -164,6 +160,7 @@ function Detail({
               <input
                 name="date"
                 type="date"
+                lang="en-ZA"
                 required
                 className={field}
                 defaultValue={today()}
@@ -280,7 +277,7 @@ export function ClientDesk({
   }, [query, selected, term, filter, sort, page, batch, onAccess]);
   const pending = queue?.filter((i) => i.state === 'Pending') ?? [];
   return (
-    <section aria-label="Client directory" className="min-w-0 space-y-4 text-sm">
+    <section aria-label="Client directory" className="min-w-0 space-y-2 text-sm sm:space-y-3">
       {msg && (
         <p className="break-words font-semibold" role="status">
           {msg}
@@ -364,7 +361,7 @@ export function ClientDesk({
             <details
               key={newId}
               open={!!newId}
-              className="rounded-xl border border-current/15 px-4"
+              className="rounded-xl bg-white shadow-sm dark:bg-stone-900 px-4"
             >
               <summary className="cursor-pointer py-3 font-semibold">
                 Invitations ·{' '}
@@ -375,7 +372,10 @@ export function ClientDesk({
                   : 'View status'}
               </summary>
               {queue.slice(0, 20).map((inv) => (
-                <div key={inv.id} className="break-words border-t border-current/10 py-2">
+                <div
+                  key={inv.id}
+                  className="break-words border-t border-stone-200 dark:border-stone-700 py-2"
+                >
                   {inv.email ? (
                     <details open={newId === inv.id}>
                       <summary className="cursor-pointer py-3">
@@ -433,7 +433,7 @@ export function ClientDesk({
                 </button>
               </div>
               {!overview && (
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-[2fr_1fr_1fr]">
+                <div className="grid grid-cols-2 gap-2 font-semibold md:grid-cols-[2fr_1fr_1fr]">
                   <label className="col-span-2 md:col-span-1">
                     Search
                     <input
@@ -461,7 +461,7 @@ export function ClientDesk({
                       <option value="">All pets</option>
                       <option value="new">No visits</option>
                       <option value="due">Date set</option>
-                      <option value="eligible">Reminders on · no date</option>
+                      <option value="eligible">No date yet</option>
                     </select>
                   </label>
                   <label>
@@ -493,7 +493,7 @@ export function ClientDesk({
                 </p>
               ) : (
                 <>
-                  <div className="overflow-hidden rounded-2xl border border-current/15">
+                  <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-stone-900">
                     <div
                       aria-hidden
                       className="hidden grid-cols-[2fr_1fr_1fr] gap-3 bg-harbor-50 px-4 py-3 font-semibold text-harbor-900 sm:grid dark:bg-harbor-900 dark:text-white"
@@ -509,12 +509,12 @@ export function ClientDesk({
                           pick(r.id);
                           say('');
                         }}
-                        className="grid w-full grid-cols-2 items-center gap-3 border-b border-current/10 p-4 text-left last:border-0 hover:bg-harbor-100/40 focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[2fr_1fr_1fr] dark:hover:bg-white/10"
+                        className="grid w-full grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-stone-200 dark:border-stone-700 px-4 py-3 text-left last:border-0 hover:bg-harbor-100/40 focus-visible:ring-2 focus-visible:ring-harbor-800 dark:focus-visible:ring-harbor-100 focus-visible:ring-inset sm:grid-cols-[2fr_1fr_1fr] dark:hover:bg-white/10"
                       >
                         <span className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
                           <Tile pixels={r.portrait ?? undefined} name={r.name} />
                           <span className="min-w-0 break-words">
-                            <strong className="block text-base">{r.name}</strong>
+                            <strong className="block text-lg leading-snug">{r.name}</strong>
                             {r.species} · {r.client || 'Owner not shared'}
                             {r.missing && (
                               <span className="block font-semibold">Owner reports missing</span>
@@ -523,11 +523,31 @@ export function ClientDesk({
                         </span>
                         <span>
                           <span className={'block sm:sr-only ' + quiet}>Last visit</span>
-                          {r.last_visit ? localDay(r.last_visit) : 'None logged'}
+                          {r.last_visit ? (
+                            <time
+                              dateTime={r.last_visit}
+                              className="text-base font-bold tabular-nums"
+                            >
+                              {localDay(r.last_visit)}
+                            </time>
+                          ) : (
+                            'None logged'
+                          )}
                         </span>
                         <span>
                           <span className={'block sm:sr-only ' + quiet}>Next service</span>
-                          {r.due ? localDay(r.due) : r.service ? 'No date set' : 'Reminders off'}
+                          {r.due ? (
+                            <time
+                              dateTime={r.due}
+                              className="text-base font-bold tabular-nums text-harbor-800 dark:text-harbor-100"
+                            >
+                              {localDay(r.due)}
+                            </time>
+                          ) : r.service ? (
+                            'No date set'
+                          ) : (
+                            'Reminders off'
+                          )}
                         </span>
                       </button>
                     ))}

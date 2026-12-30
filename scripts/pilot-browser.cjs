@@ -370,6 +370,39 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await q;
       await db.exec('reset role');
       assert.equal((await db.query('select count(*)::int n from care_requests')).rows[0].n,0);
+      if(process.env.ROSTER==='1'){
+        // Isolated fictional clients spanning two pages, using the same consent API.
+        for(let n=0;n<23;n++){
+          await as(0);
+          const call=async(op,args)=>(await db.query('select client_desk($1,$2) as v',[op,args])).rows[0].v;
+          const id=await call('create',{email:'user1@example.invalid'});
+          await as(1);
+          const {expires,...identity}=await call('preview',{id});
+          const name=['Arlo','Bella','Charlie','Daisy','Enzo','Finn','Ginger','Honey','Indigo','Jasper','Kiki','Lola','Milo','Nala','Olive','Poppy','Quinn','Ruby','Sunny','Toby','Uma','Violet','Willow'][n];
+          const pet={id:crypto.randomUUID(),name,species:n%2?'cat':'dog'};
+          await db.query("update pet_care set pets=pets || $1::jsonb where owner_id=auth.uid()",[JSON.stringify([pet])]);
+          const client=['Alex Example','Lindi Sample','Casey Test','Sam Example'][n%4];
+          assert(await call('accept',{id,identity:{...identity,name,species:pet.species},pet:pet.id,client,agree:true}));
+        }
+        await db.exec(`reset role;
+          with ranked as (select id,row_number() over(order by snapshot->>'name')::int n from beacon_pilot.pet_links where revoked_at is null)
+          update beacon_pilot.pet_links l set linked_at=now()-interval '90 days',service_allowed=true,due=case when n%3<>0 then current_date+n end from ranked where l.id=ranked.id;
+          insert into beacon_pilot.client_visits(link_id,visited,service)
+          select id,current_date-row_number() over(order by snapshot->>'name')::int,'Consultation' from beacon_pilot.pet_links where revoked_at is null;`);
+        page=provider;
+        await page.goto(root+'/business');
+        await click('Clients');
+        await page.getByRole('button',{name:/Arlo/}).waitFor();
+        await checkPrimary();
+        const width=page.viewportSize().width;
+        await shot('many'+width);
+        await page.getByRole('button',{name:/Willow/}).count().then(n=>assert.equal(n,0));
+        await page.getByPlaceholder('Pet, owner or species').fill('Willow');
+        await page.getByRole('button',{name:/Willow/}).press('Enter');
+        await page.getByText('Log visit').waitFor();
+        await shot('detail'+width);
+        console.log('PASS 23 pets, search beyond page one, keyboard selection',width);
+      }
       console.log('PASS direct QR, signup, consent, visit, reminders, directory, unlink, replay, zero packs');
       return;
     }

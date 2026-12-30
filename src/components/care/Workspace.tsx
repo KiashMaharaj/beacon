@@ -164,10 +164,10 @@ export function Workspace({
     setView(v);
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div className="min-w-0">
-          <h2 className="text-2xl font-extrabold tracking-tight">{profile.business}</h2>
+          <h2 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{profile.business}</h2>
           <p className={muted}>
             {profile.sector} · {profile.town} · {profile.role}
           </p>
@@ -200,7 +200,7 @@ export function Workspace({
               onClick={() => choose(v)}
               className={
                 focus +
-                ' min-h-11 flex-1 border-b-2 px-0 text-xs font-bold sm:text-sm sm:flex-none sm:px-5 ' +
+                ' min-h-11 flex-1 border-b-2 px-0 text-sm font-bold sm:text-base sm:flex-none sm:px-5 ' +
                 ((view === 'Inbox' ? 'Growth' : view) === v
                   ? 'border-harbor-700 text-harbor-800 dark:border-harbor-100 dark:text-harbor-100'
                   : 'border-transparent text-ink-muted dark:text-stone-300')
@@ -309,7 +309,6 @@ export function Workspace({
               close={() => invite(false)}
               openDirectory={() => choose('Clients')}
               settings={() => choose('Growth')}
-
               onAccess={access}
             />
           )}
