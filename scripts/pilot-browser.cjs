@@ -364,8 +364,14 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.goto(root+'/community');
       await click('Events');
       if(Date.now()<Date.parse('2027-01-23T20:00:00+02:00')){
+        const poster=page.getByRole('img',{name:/Padel Paws poster/});
+        await poster.waitFor();
+        await poster.evaluate(image=>image.decode());
+        assert.equal(await page.getByRole('link',{name:/Open full Padel Paws/}).getAttribute('href'),'/padel-paws-jan-2027.jpg');
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await shot('poster');
         await page.getByText('Family activities and entry').click();
-        await page.getByText('Padel Paws charity tournament').evaluate(el=>el.parentElement.scrollIntoView({block:'center'}));
+        await page.getByText('Venue details').waitFor();
         await shot('padel');
         await page.getByText('Family activities and entry').click();
       }
