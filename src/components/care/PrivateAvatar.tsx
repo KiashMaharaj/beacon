@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { CameraIcon } from '@/components/ui/icons';
 import { Avatar } from '@/components/ui/Avatar';
 import { setting } from '@/lib/account';
 const side = 128;
@@ -57,6 +58,11 @@ export function PrivateAvatar({ name }: { name: string }) {
   const [pixels, show] = useState<string | null>(null);
   const [message, say] = useState('');
   const [busy, wait] = useState(true);
+  const [draft, preview] = useState<string | null>(null);
+  const [removing, confirmRemoval] = useState(false);
+  const visible = draft ?? pixels;
+  const panel = useRef<HTMLDetailsElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -79,8 +85,8 @@ export function PrivateAvatar({ name }: { name: string }) {
   }, [attempt]);
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
-    if (!pixels || !ctx) return;
-    const rgb = atob(pixels),
+    if (!visible || !ctx) return;
+    const rgb = atob(visible),
       image = ctx.createImageData(side, side);
     for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
       image.data[j] = rgb.charCodeAt(i);
@@ -89,97 +95,173 @@ export function PrivateAvatar({ name }: { name: string }) {
       image.data[j + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
-  }, [pixels]);
-  async function change(file?: File) {
+  }, [visible]);
+  async function choose(file: File) {
+    wait(true);
+    say('');
+    preview(null);
+    confirmRemoval(false);
+    try {
+      preview(await portrait(file));
+    } catch {
+      say('Choose a valid JPEG or PNG up to 4 MB and 16 megapixels.');
+    } finally {
+      wait(false);
+    }
+  }
+  async function change() {
+    if (!draft && !removing) return;
     wait(true);
     say('');
     try {
-      let value = null;
-      if (file) {
-        try {
-          value = await portrait(file);
-        } catch {
-          say('Choose a valid JPEG or PNG up to 4 MB and 16 megapixels.');
-          return;
-        }
-      }
-      show(result.parse(await setting(file ? 'save' : 'detach', value)).pixels);
-      say(
-        file
-          ? 'Private photo saved.'
-          : 'Photo detached. Stored copies are retained.',
+      show(
+        result.parse(await setting(draft ? 'save' : 'detach', draft)).pixels,
       );
+      preview(null);
+      confirmRemoval(false);
+      say(draft ? 'Private photo saved.' : 'Photo removed from your profile.');
     } catch {
-      say('Change unconfirmed. Retry to check. Limit five uploads per day.');
+      say('Change unconfirmed. Reload to check your photo.');
     } finally {
       wait(false);
     }
   }
   return (
-    <div className="py-3">
+    <div className="my-3 rounded-3xl bg-harbor-50 p-4 dark:bg-white/5">
       <div className="flex items-center gap-4">
-        {pixels ? (
-          <canvas
-            ref={canvas}
-            role="img"
-            aria-label="Your private profile picture"
-            width={side}
-            height={side}
-            className="h-14 w-14 shrink-0 rounded-full"
-          />
-        ) : (
-          <Avatar name={name} size={56} />
-        )}
+        <div className="relative shrink-0">
+          {visible ? (
+            <canvas
+              ref={canvas}
+              role="img"
+              aria-label={
+                draft ? 'Unsaved photo preview' : 'Your private profile picture'
+              }
+              width={side}
+              height={side}
+              className="h-20 w-20 rounded-full"
+            />
+          ) : (
+            <Avatar name={name} size={80} />
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Change profile photo"
+            className="absolute inset-0 flex items-end justify-end rounded-full focus-visible:ring-2 focus-visible:ring-harbor-600"
+            onClick={() => {
+              if (panel.current) panel.current.open = true;
+              picker.current?.click();
+            }}
+          >
+            <span className="rounded-full border-2 border-white bg-harbor-900 p-1.5 text-white">
+              <CameraIcon className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
+        </div>
         <div className="min-w-0">
-          <h2 className="break-words text-2xl font-bold">{name}</h2>
+          <h2 className="break-words text-xl font-bold">{name}</h2>
           <p className="text-sm text-ink-muted dark:text-stone-300">
-            Beacon member · Free
+            {draft ? 'Preview · Not saved' : 'Beacon member · Free'}
           </p>
         </div>
       </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer py-3 font-bold">
-          Private profile photo
+      <details
+        ref={panel}
+        className="mt-2 text-sm leading-relaxed"
+        onToggle={(e) => {
+          if (!e.currentTarget.open && !busy) {
+            preview(null);
+            confirmRemoval(false);
+          }
+        }}
+      >
+        <summary className="min-h-11 cursor-pointer py-3 font-bold text-harbor-800 dark:text-harbor-100">
+          Edit profile
         </summary>
-        <p>
-          Only you can see this photo. Choose a JPEG or PNG up to 4 MB. We save
-          a square crop without file metadata. Replacing or removing detaches
-          the old copy and keeps its bytes.
-        </p>
-        <label className="block py-3">
-          {pixels ? 'Replace photo' : 'Add photo'}
+        <p>Your photo is private. Choose a JPEG or PNG up to 4 MB.</p>
+        {pixels && (
+          <p className="mt-2">
+            Changing or removing your photo keeps the previous copy in private
+            storage.
+          </p>
+        )}
+        <label className="relative mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-white font-bold text-harbor-900 ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-harbor-600">
+          {visible ? 'Choose another photo' : 'Choose photo'}
           <input
+            ref={picker}
             type="file"
-            className="block w-full py-2"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             accept="image/png,image/jpeg"
             disabled={busy}
             onChange={(e) => {
-              const f = e.target.files?.[0];
+              const file = e.target.files?.[0];
               e.target.value = '';
-              if (f) change(f);
+              if (file) void choose(file);
             }}
           />
         </label>
-        {pixels && (
-          <button
-            className="min-h-11 underline"
-            disabled={busy}
-            onClick={() => change()}
-          >
-            Remove profile photo
-          </button>
+        {removing && (
+          <p className="mt-3">Use your initials instead of this photo?</p>
         )}
-        <p role="status">{busy ? 'Checking photo…' : message}</p>
-        {message && (
-          <button
-            className="min-h-11 underline"
-            disabled={busy}
-            onClick={() => retry((n) => n + 1)}
-          >
-            Reload photo
-          </button>
+        {draft || removing ? (
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="min-h-11 rounded-xl bg-harbor-900 px-4 font-bold text-white"
+              disabled={busy}
+              onClick={change}
+            >
+              {draft ? 'Save photo' : 'Confirm removal'}
+            </button>
+            <button
+              type="button"
+              className="min-h-11 px-2 underline"
+              disabled={busy}
+              onClick={() => {
+                preview(null);
+                confirmRemoval(false);
+                say('');
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          pixels && (
+            <button
+              type="button"
+              className="min-h-11 underline"
+              disabled={busy}
+              onClick={() => {
+                say('');
+                confirmRemoval(true);
+              }}
+            >
+              Remove profile photo
+            </button>
+          )
         )}
       </details>
+      <p role="status" className="text-sm">
+        {busy
+          ? 'Checking photo…'
+          : message || (draft ? 'Save to use this photo.' : '')}
+      </p>
+      {message && /unavailable|unconfirmed/.test(message) && (
+        <button
+          type="button"
+          className="min-h-11 underline"
+          disabled={busy}
+          onClick={() => {
+            preview(null);
+            confirmRemoval(false);
+            retry((n) => n + 1);
+          }}
+        >
+          Reload photo
+        </button>
+      )}
     </div>
   );
 }

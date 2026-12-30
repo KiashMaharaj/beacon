@@ -206,6 +206,44 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       path: '/tmp/fix' + (ordinary?'ordinary':'verified') + (process.env.DARK ? 'dark' : 'light') + name + '.jpg',
     });
   }
+  async function checkAvatar(){
+    const photo=page.locator('summary').filter({hasText:'Edit profile'});
+    await page.getByRole('button',{name:'Change profile photo'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('input[type=file]').disabled);
+    await shot('AfterAvatar');
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Change profile photo'}).click()]);
+    await chooser.setFiles([]);
+    assert.equal(await photo.evaluate(el=>el.parentElement.open),true);
+    const upload=page.locator('input[type=file][accept="image/png,image/jpeg"]');
+    await page.waitForFunction(()=>!document.querySelector('input[type=file]').disabled);
+    await upload.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('no')});
+    await page.getByText(/Choose a valid JPEG/).waitFor();
+    const PNG=require('pngjs').PNG;
+    const pic=new PNG({width:120,height:120});
+    for(let y=0;y<120;y++)for(let x=0;x<120;x++){
+      const silhouette=(x-60)**2+(y-43)**2<22**2||(x-60)**2+(y-118)**2<43**2;
+      pic.data.set(silhouette?[249,222,160,255]:[27,91,76,255],(120*y+x)*4);
+    }
+    await upload.setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:PNG.sync.write(pic)});
+    await page.getByRole('img',{name:'Unsaved photo preview'}).waitFor();
+    await shot('photoPreview');
+    await click('Cancel');
+    assert.equal(await page.getByRole('img',{name:'Unsaved photo preview'}).count(),0);
+    await upload.setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:PNG.sync.write(pic)});
+    await click('Save photo');
+    await page.getByText('Private photo saved.').waitFor();
+    await page.reload();
+    await page.getByRole('img',{name:'Your private profile picture'}).waitFor();
+    await photo.press('Enter');
+    await shot('portrait');
+    await click('Remove profile photo');
+    await click('Cancel');
+    await page.getByRole('img',{name:'Your private profile picture'}).waitFor();
+    await click('Remove profile photo');
+    await click('Confirm removal');
+    await page.getByText(/Photo removed from your profile/).waitFor();
+    await photo.press('Enter');
+  }
   async function signup(i) {
     await page.fill('#name', 'Test');
     await page.fill('#email', 'user' + i + '@example.invalid');
@@ -361,6 +399,19 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.getByText('Pet unlinked.').waitFor();
       await page.goto(url);
       await page.getByText(/This link is unavailable/).waitFor();
+      await shot("directRevoked");
+      page=provider;
+      await page.goto(root+"/business");
+      await click("Clients");
+      await page.getByText(/No connected pets yet/).waitFor();
+      assert.equal(await row.count(),0);
+      page=family;
+      if(process.env.AVATAR_QA){
+        await page.goto(root+'/profile');
+        await checkAvatar();
+
+        console.log('PASS private photo draft, cancel, save, reload, detach');
+      }
       await page.goto(root+'/community');
       await click('Events');
       if(Date.now()<Date.parse('2027-01-23T20:00:00+02:00')){
@@ -680,27 +731,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Visit settings').waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /earned|points|level [0-9]/i);
     await shot('more');
-    const photo=page.locator('summary').filter({hasText:'Private profile photo'});
-    await photo.press('Enter');
-    const upload=page.locator('input[type=file][accept="image/png,image/jpeg"]');
-    await page.waitForFunction(()=>!document.querySelector('input[type=file]').disabled);
-    await upload.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('no')});
-    await page.getByText(/Choose a valid JPEG/).waitFor();
-    const PNG=require('pngjs').PNG;
-    const pic=new PNG({width:120,height:120});
-    for(let y=0;y<120;y++)for(let x=0;x<120;x++){
-      const silhouette=(x-60)**2+(y-43)**2<22**2||(x-60)**2+(y-118)**2<43**2;
-      pic.data.set(silhouette?[249,222,160,255]:[27,91,76,255],(120*y+x)*4);
-    }
-    await upload.setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:PNG.sync.write(pic)});
-    await page.getByText('Private photo saved.').waitFor();
-    await page.reload();
-    await page.getByRole('img',{name:'Your private profile picture'}).waitFor();
-    await photo.press('Enter');
-    await shot('portrait');
-    await click('Remove profile photo');
-    await page.getByText(/Photo detached/).waitFor();
-    await photo.press('Enter');
+    await checkAvatar();
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:not(:checked)');
     await page.getByLabel('Allow visit confirmations').click();
@@ -924,9 +955,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Check follow-up').waitFor();
     await shot('followup');
     await page.goto(root+'/profile');
-    await page.getByText('Private profile photo').waitFor();
-    await page.locator('summary').filter({hasText:'Private profile photo'}).press('Enter');
-    await page.getByText('Add photo',{exact:true}).waitFor();
+    await page.getByText('Edit profile').waitFor();
+    await page.locator('summary').filter({hasText:'Edit profile'}).press('Enter');
+    await page.getByText('Choose photo',{exact:true}).waitFor();
     assert.equal(await page.getByRole('img',{name:'Your private profile picture'}).count(),0);
     await q;
     await db.exec(`reset role;update beacon_pilot.plans set started=now()-interval '91 days' where account='${ids[0]}'`);
@@ -971,7 +1002,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     assert.equal(await page.inputValue('[name=insurance]'),'No insurance');
     await page.fill('[name=insurance]','medip');
     await page.getByRole('option',{name:/MediPet/}).click();
-    const swatch=new PNG({width:100,height:100});
+    const PNG=require('pngjs').PNG; const swatch=new PNG({width:100,height:100});
     swatch.data.fill(255);
     await page.locator('input[type=file]').last().setInputFiles({name:'swatch.png',mimeType:'image/png',buffer:PNG.sync.write(swatch)});
     const sampler=page.getByRole('button',{name:/Sample coat/});
