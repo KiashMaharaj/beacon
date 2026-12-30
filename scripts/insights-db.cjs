@@ -83,6 +83,69 @@ insert into verified_places values('listing',now()+interval '1 day'),('old',now(
   const testID = require("../public/places.json").find(
     (x) => x[4] === "Vets",
   )[0];
+  await db.exec(
+    "reset role;" +
+      require("fs").readFileSync("supabase/ops/community_events.sql", "utf8"),
+  );
+  const events = async (op, args = {}) =>
+    (await db.query("select public.events($1,$2) v", [op, args])).rows[0].v;
+  const form = {
+    title: "Fictional Pet Day",
+    venue: "Example Hall",
+    start: new Date(Date.now() + 604800000).toISOString().slice(0, 16),
+    consent: true,
+  };
+  await as("anon");
+  await assert.rejects(events("list"));
+  await as(2);
+  await assert.rejects(db.query("select * from beacon_pilot.community_events"));
+  for (const bad of [
+    { start: "2020-01-01T13:24" },
+    { consent: false },
+    { venue: "https://example.com" },
+    { title: "Call 0831234567" },
+  ])
+    assert.equal(await events("submit", { ...form, ...bad }), null);
+  assert(await events("submit", form));
+  const row = (await events("mine"))[0];
+  assert.equal(row.state, "Pending");
+  assert.equal((await events("list")).length, 0);
+  assert.equal(await events("approve", { id: row.id }), null);
+  await as(1);
+  assert.equal(await events("review"), null);
+  assert.equal(await events("withdraw", { id: row.id }), null);
+  await as(0);
+  await db.exec("set test.aal='aal1'");
+  assert.equal(await events("review"), null);
+  await db.exec("set test.aal='aal2'");
+  assert.equal((await events("review"))[0].id, row.id);
+  assert(await events("approve", { id: row.id }));
+  assert.equal(await events("approve", { id: row.id }), null);
+  await as(1);
+  assert.deepEqual(Object.keys((await events("list"))[0]).sort(), [
+    "id",
+    "starts",
+    "state",
+    "title",
+    "venue",
+  ]);
+  await as(2);
+  assert(await events("withdraw", { id: row.id }));
+  assert.equal((await events("list")).length, 0);
+  assert(await events("submit", form));
+  assert(await events("submit", form));
+  assert.equal(await events("submit", form), null);
+  await db.exec(
+    "reset role;update beacon_pilot.community_events set starts=now()-interval '1 day' where state='Pending'",
+  );
+  await as(2);
+  assert.deepEqual(
+    (await events("mine")).map((r) => r.state),
+    ["Cancelled"],
+  );
+  console.log(
+    "PASS event approval, expiry, withdrawal, minimisation, rate, and denial",
+  );
   const initial = await branch("apply", testID);
   assert(initial.proof);
   assert.equal(await branch("queue", "0", "Pending"), null);

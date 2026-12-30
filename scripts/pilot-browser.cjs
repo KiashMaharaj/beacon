@@ -6,7 +6,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 (async () => {
   const { db, as, ids } = await setup();
   await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/client_directory.sql','utf8'));
-  await db.exec('reset role;'+['insights','branch_review'].map(n=>require('node:fs').readFileSync('supabase/ops/'+n+'.sql','utf8')).join('\n'));
+  await db.exec('reset role;'+['insights','branch_review','community_events'].map(n=>require('node:fs').readFileSync('supabase/ops/'+n+'.sql','utf8')).join('\n'));
   const logos=process.env.TEST_LOGOS==='1';
   if(logos) await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/directory_logos.sql','utf8'));
   const b = await chromium.launch({
@@ -71,7 +71,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
-          'branch_review','client_desk','directory_logos', 'report_contact',
+          'events','branch_review','client_desk','directory_logos', 'report_contact',
           'community_reports',
           'sightings',
           'pet_reports',
@@ -89,6 +89,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if(table==='events')return reply((await db.query('select public.events($1,$2) as value',[body.op,body.args])).rows[0].value);
           if(table==='branch_review')return reply((await db.query('select branch_review($1,$2,$3) as value',[body.op,body.item||'',body.code||''])).rows[0].value);
           if(table==='client_desk')return reply((await db.query('select client_desk($1,$2) as value',[body.op,body.args])).rows[0].value);
           if(table==='directory_logos') return reply((await db.query('select directory_logos($1,$2,$3) as value',[body.op,body.places,body.pixels])).rows[0].value);
@@ -360,6 +361,24 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.getByText('Pet unlinked.').waitFor();
       await page.goto(url);
       await page.getByText(/This link is unavailable/).waitFor();
+      await page.goto(root+'/community');
+      await click('Events');
+      if(Date.now()<Date.parse('2027-01-23T20:00:00+02:00')){
+        await page.getByText('Family activities and entry').click();
+        await page.getByText('Padel Paws charity tournament').evaluate(el=>el.parentElement.scrollIntoView({block:'center'}));
+        await shot('padel');
+        await page.getByText('Family activities and entry').click();
+      }
+      await page.getByText('Submit an event').click();
+      await page.fill('[name=title]','Fictional Pet Day');
+      await page.fill('[name=venue]','Fictional Hall');
+      await page.fill('[name=start]',new Date(Date.now()+604800000).toISOString().slice(0,16));
+      await page.getByLabel(/I have permission/).check();
+      await click('Submit for review');
+      await page.getByText('Fictional Pet Day').waitFor();
+      await shot('events');
+      await click('Cancel listing');
+      await page.getByText(/SAST · Cancelled/).waitFor();
       page=provider;
       await click('Clients');
       await page.getByText(/No connected pets yet/).waitFor();
