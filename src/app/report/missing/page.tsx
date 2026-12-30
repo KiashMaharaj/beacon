@@ -130,7 +130,7 @@ function MissingForm() {
   if (step === 'preview') {
     const lastSeenAt = new Date(`${values.lastSeenDate}T${values.lastSeenTime}`).toISOString();
     return (
-      <AppShell title="Preview" back>
+      <AppShell title="Preview" back={()=>{if(!publishing)setStep('form')}}>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <p className="text-sm text-ink-muted dark:text-stone-400">
             Review your report. Neighbours see an approximate area.

@@ -1,3 +1,4 @@
+import { Back } from '@/components/layout/Back';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/Logo';
@@ -25,13 +26,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-wrap items-center justify-between">
         <Link href="/">
           <Wordmark />
         </Link>
-        <Link href="/home" className="text-sm font-semibold text-beacon-600 dark:text-beacon-400">
-          Back to app
-        </Link>
+        <Back label="Back" fallback="/"/>
       </div>
 
       <h1 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
@@ -51,9 +50,10 @@ export default function PrivacyPage() {
         <p>Submitting creates a separate snapshot of the pet name, species and information you choose. Profile edits and deleting a pet do not update or remove that snapshot. Providers can view it for seven days from the request date unless you revoke access earlier. Submitted records and feedback remain in My record requests until you remove them or either account is deleted. Revocation cannot remove a copy a recipient already saved. Unanswered requests become inaccessible after expiry but may remain stored until account deletion. Do not include payment details or personal identity documents.</p>
       </Section>
       <Section title="Linked providers and reminders">
+        <p>A direct client invitation is tied to the email the business entered. It expires after seven days. When you accept, the verified business also sees the display name you choose and a small pet thumbnail only if you include one. The business can log service types and dates for that connection. These entries do not confirm attendance in Pet Rewind.</p>
         <p>Linking is optional. A verified business sees the name and species you approve, saved as a snapshot, and the connection date. A link has no seven-day expiry. Renaming or removing a pet does not change the snapshot. Either party can end the connection. In More → My providers, unlink to stop future roster access. Revoke record packs separately in My record requests. Removing a pack does not end a link.</p>
         <p>Service reminders are off by default. You can allow a linked business to post a follow-up date in Beacon. This does not make a booking or give marketing permission. You can dismiss the date or turn reminders off. Separately, you can tell that provider your pet is missing for seven days, or clear the flag sooner. This flag includes no location or contact details and creates no public report.</p>
-        <p>We keep connection snapshots, invitation references, consent and revocation details, reminder dates and missing-status expiry for access checks and abuse prevention. Visibility can end before stored data is removed. There is no scheduled purge. Pet Rewind shows confirmed household visits, excluding cancellations, while the associated records remain available.</p>
+        <p>We keep connection snapshots (including any shared thumbnail and display name), invitation emails and references, visit entries, consent and revocation details, reminder dates and missing-status expiry for access checks and abuse prevention. Visibility can end before stored data is removed. There is no scheduled purge. Pet Rewind shows confirmed household visits, excluding cancellations, while the associated records remain available.</p>
       </Section>
       <Section title="Personal photos and business settings">
         <p>Your optional personal picture is separate from pet photos. We store a small square crop without the original file metadata. Only your account can view the current picture. Removing or replacing it detaches the old picture. Its bytes remain stored until account deletion.</p>

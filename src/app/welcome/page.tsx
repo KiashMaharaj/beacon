@@ -1,5 +1,6 @@
 'use client';
 
+import { Back } from '@/components/layout/Back';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -173,9 +174,9 @@ export default function WelcomePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-4 md:max-w-5xl md:px-10">
       <div className="flex items-center justify-between">
-        <Link href="/" aria-label="Beacon home">
+        <div className="flex items-center gap-1"><Back fallback="/"/><Link href="/" aria-label="Beacon home">
           <Wordmark />
-        </Link>
+        </Link></div>
         <ThemeToggle />
       </div>
 
@@ -228,7 +229,7 @@ export default function WelcomePage() {
             <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
               {destination === '/discover'
                 ? 'Start with local places. Add a pet or business whenever you’re ready.'
-                : destination === '/invite'
+                : destination === '/connect' ? 'Use the invited email. After confirmation, return to this tab or reopen the private link to choose a pet.' : destination === '/invite'
                   ? 'Use your invited email. After confirmation return to the invitation to review the request.'
                   : destination === '/business'
                     ? 'Use one Beacon account for work and your own pets. Start with an existing client, then track visits and agree the next check-in.'

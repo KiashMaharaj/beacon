@@ -112,7 +112,7 @@ export function Tile({ pixels, name }: { pixels?: string; name: string }) {
   );
 }
 
-async function normalize(file: File) {
+export async function normalize(file: Blob) {
   if (
     file.size > 2097152 ||
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)

@@ -1,4 +1,5 @@
 'use client';
+import { Back } from '@/components/layout/Back';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Wordmark } from '@/components/brand/Logo';
@@ -37,10 +38,10 @@ export default function Partners() {
   const start = signedIn ? '/business' : '/welcome?mode=signup&next=business';
   return (
     <div className="mx-auto max-w-6xl px-4 pb-14">
-      <header className="flex items-center justify-between gap-2 py-4 text-sm font-bold">
-        <Link href="/">
+      <header className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm font-bold">
+        <div className="flex items-center gap-1"><Back fallback="/"/><Link href="/">
           <Wordmark />
-        </Link>
+        </Link></div>
         <a className="hidden py-3 sm:block" href="#trial">
           Plans & pricing ↓
         </a>
@@ -127,14 +128,10 @@ export default function Partners() {
         </section>
         <section className="grid gap-6 px-2 py-9 text-sm leading-relaxed md:grid-cols-3 sm:px-6">
           <div>
-            <h2 className="mb-2 text-lg font-bold">Invite your first client</h2>Share a private link
-            directly. Owners can join free and choose what to share for up to seven days. You can
-            start even if nobody nearby uses Beacon yet.
+            <h2 className="mb-2 text-lg font-bold">Invite your first client</h2>Verified businesses can share a private QR code or link with an existing client. They join free, choose a pet and approve what you see.
           </div>
           <div>
-            <h2 className="mb-2 text-lg font-bold">Build a client list</h2>Once independently
-            verified, offer a QR invitation too. Owners can keep a pet connected, allow service
-            dates or unlink. The link never extends record access.
+            <h2 className="mb-2 text-lg font-bold">Build a client list</h2>Find a pet or owner, log the visit and set a follow-up date when the owner opts in.
           </div>
           <div>
             <h2 className="mb-2 text-lg font-bold">Keep the next date visible</h2>Open Visits to see which owners allow reminders. Post an agreed date in My providers or withdraw it if plans change. Arrange bookings directly.
