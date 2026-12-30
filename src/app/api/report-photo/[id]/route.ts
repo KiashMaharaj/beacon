@@ -32,7 +32,21 @@ export async function GET(req: Request, { params: { id } }: { params: { id: stri
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.length > 8388608 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255)
       return unavailable();
-    return new Response(bytes, { headers: { ...headers, 'Content-Type': 'image/jpeg' } });
+    // Only resize an already authorised, metadata-stripped derivative. No
+    // persistence, upstream URL override, extra storage access or raw uploads.
+    let output = bytes;
+    if (kind === 'report' && new URL(req.url).searchParams.get('view') === 'card' && bytes.length > 65536) {
+      try {
+        const { default: sharp } = await import('sharp');
+        const small = await sharp(bytes, { limitInputPixels: 1440000 })
+          .resize(480, 480, { fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 80 }).toBuffer();
+        if (small.length < bytes.length) output = new Uint8Array(small);
+      } catch {
+        // If thumbnailing fails the authorised derivative is still safe.
+      }
+    }
+    return new Response(output, { headers: { ...headers, 'Content-Type': 'image/jpeg' } });
   } catch {
     return unavailable();
   }

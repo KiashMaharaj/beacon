@@ -90,13 +90,13 @@ function HomeContent() {
       <div
         role="group"
         aria-label="Community sections"
-        className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
+        className="flex flex-wrap items-center gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
       >
-        {['Lost & found', 'Care guides', 'Questions', 'Moments', 'Events'].map((k) => (
+        {['Lost & found', 'Events', 'Moments', 'Care guides', 'Questions'].map((k) => (
           <button
             key={k}
             className={
-              'min-h-11 px-1 rounded-xl ' +
+              'min-h-11 grow px-3 rounded-xl ' +
               (tab === k
                 ? 'font-bold bg-white text-harbor-900 shadow-sm dark:bg-harbor-800 dark:text-white'
                 : '')

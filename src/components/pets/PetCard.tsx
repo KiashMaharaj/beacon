@@ -41,7 +41,8 @@ export function PetCard({
             key={attempt}
             priority={priority}
             onFailure={() => setFailed(true)}
-            photoUrl={report.photoUrl}
+            photoUrl={report.photoUrl?.startsWith('/api/report-photo/') && !report.photoUrl.includes('?')
+              ? report.photoUrl + '?view=card' : report.photoUrl}
             species={report.species}
             alt={title}
             rounded="rounded-none"

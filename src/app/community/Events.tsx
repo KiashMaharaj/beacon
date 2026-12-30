@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState, useEffect } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/database.types";
@@ -30,12 +31,27 @@ function Featured() {
   }, []);
   if (!visible) return null;
   return (
-    <article className="rounded-2xl bg-harbor-900 p-5 text-white space-y-2">
-      <p className="font-bold text-sm">
-        Rescheduled · Saturday 23 January 2027
-      </p>
-      <h3 className="text-xl font-bold">Padel Paws charity tournament</h3>
-      <p>15:00–20:00 SAST · Chiltern Park Padel Ace, Pitlochry Rd, Westville</p>
+    <article className="overflow-hidden rounded-3xl bg-harbor-900 text-white">
+      <div className="flex items-center gap-4 p-4 sm:gap-6 sm:p-6">
+        <a href="/padel-paws-jan-2027.jpg" target="_blank" rel="noreferrer"
+          aria-label="Open full Padel Paws poster in a new tab"
+          className="block w-[42%] max-w-[190px] shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+          <Image src="/padel-paws-jan-2027.jpg" width={900} height={1600}
+            sizes="(max-width: 520px) 42vw, 190px" loading="eager"
+            alt="Padel Paws poster with the new date, Saturday 23 January 2027, from 3 to 8 pm"
+            className="block h-auto w-full rounded-xl" />
+          <span className="flex min-h-11 items-center justify-center text-sm font-semibold underline underline-offset-4">Full poster ↗</span>
+        </a>
+        <div className="min-w-0 space-y-3">
+          <span className="inline-block rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">Rescheduled</span>
+          <h3 className="text-lg font-bold leading-tight sm:text-2xl">Padel Paws charity tournament</h3>
+          <p className="font-bold leading-snug">
+            <time dateTime="2027-01-23T15:00:00+02:00">Sat 23 January 2027</time><br/>15:00–20:00 SAST
+          </p>
+          <p className="leading-snug">Chiltern Park Padel Ace, Pitlochry Rd, Westville</p>
+        </div>
+      </div>
+      <div className="border-t border-white/20 px-4 pt-3 pb-1 sm:px-6">
       <p>
         Beacon is sponsoring Padel Paws. Proceeds support Stray Paws and KZN
         Doghouse.
@@ -60,6 +76,7 @@ function Featured() {
           Venue details
         </a>
       </details>
+      </div>
     </article>
   );
 }
