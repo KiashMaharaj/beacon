@@ -1,0 +1,120 @@
+const assert = require("node:assert/strict");
+(async () => {
+  const { db, as, ids, value } = await require("./pilot-db.cjs")();
+  await db.exec(
+    `reset role;${require("fs").readFileSync("supabase/ops/client_directory.sql", "utf8")}
+alter table auth.users add column last_sign_in_at timestamptz,add column created_at timestamptz default now();
+create table auth.sessions(id uuid,user_id uuid,not_after timestamptz);
+create table auth.mfa_factors(user_id uuid,status text,factor_type text);
+insert into auth.sessions select id,id,null from auth.users;
+insert into auth.mfa_factors select id,'verified','totp' from auth.users;
+create or replace function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('email',current_setting('test.email',true),'session_id',auth.uid(),'aal',current_setting('test.aal',true),'user_metadata',jsonb_build_object('is_owner',true))$$;
+insert into pet_care(owner_id,pets) values('${ids[0]}','[{"name":"Private"},{}]');
+insert into verified_places values('listing',now()+interval '1 day'),('old',now()-interval '1 day');
+` + require("fs").readFileSync("supabase/ops/insights.sql", "utf8"),
+  );
+  const call = async (op = "read", arg = "", tag = "Team A") =>
+    (await db.query("select public.insights($1,$2,$3) as v", [op, arg, tag]))
+      .rows[0].v;
+  await as("anon");
+  await assert.rejects(call());
+  await as(0);
+  await db.exec("set test.aal='aal2'");
+  assert.equal(await call(), null);
+  await db.exec(
+    `reset role;insert into beacon_pilot.insight_access(account,binding,label,is_owner,accepted) select id,sha256(convert_to(email,'UTF8')),'Owner',true,now() from auth.users where id='${ids[0]}'`,
+  );
+  await as(0);
+  await db.exec("set test.aal='aal1'");
+  assert.equal(await call(), null);
+  await db.exec("set test.aal='aal2'");
+  let r = await call();
+  assert.equal(r.pets, 2);
+  assert.equal(r.accounts, 5);
+  assert.equal(r.confirmed, 4);
+  assert.deepEqual(r.verified, ["listing"]);
+  assert(!JSON.stringify(r).includes("Private"));
+  assert.deepEqual(r.species, [0, 0, 2]);
+  assert.equal(r.cohorts[3][1], 5);
+  await db.exec(
+    `reset role;update public.pet_care set pets=pets||'[{"species":"dog"}]'::jsonb`,
+  );
+  await as(0);
+  assert.deepEqual((await call()).species, [1, 0, 2]);
+  await assert.rejects(db.query("select * from beacon_pilot.insight_access"));
+  await assert.rejects(
+    db.query("update beacon_pilot.insight_access set is_owner=true"),
+  );
+  assert.equal(await call("invite", "user3@example.invalid"), null);
+  const token = await call("invite", "user1@example.invalid");
+  assert(token);
+  const old = await call("invite", "user2@example.invalid");
+  await db.exec(
+    "reset role;update beacon_pilot.insight_access set issued=now()-interval '25 hours' where account='" +
+      ids[2] +
+      "'",
+  );
+  await as(2);
+  assert.equal(await call("accept", old), null);
+  assert.equal(await call("accept", token), null);
+  await as(1);
+  assert.equal(await call(), null);
+  assert.equal(await call("accept", token), true);
+  assert.equal(await call("accept", token), null);
+  let analyst = await call();
+  assert.equal(analyst.owner, false);
+  assert.deepEqual(analyst.team, []);
+  assert.equal(await call("invite", "user4@example.invalid"), null);
+  await db.exec("set test.email='different@example.invalid'");
+  assert.equal(await call(), null);
+  await as(0);
+  let seat = (await call()).team.find((t) => t.state === "Active");
+  await as(1);
+  assert.equal(await call("revoke", seat.id), null);
+  await as(0);
+  assert(await call("revoke", seat.id));
+  await as(1);
+  assert.equal(await call(), null);
+  await as(0);
+  const samples = [];
+  for (let i = 0; i < 10; i++)
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const start = performance.now();
+        assert((await call()).owner);
+        samples.push(performance.now() - start);
+      }),
+    );
+  samples.sort((a, b) => a - b);
+  console.log(
+    "40 reads 4 queued p50 p95 ms",
+    samples[19].toFixed(2),
+    samples[37].toFixed(2),
+  );
+  await db.exec(
+    "reset role;update auth.users set banned_until=now()+interval '1 hour'",
+  );
+  await as(0);
+  assert.equal(await call(), null);
+  await db.exec(
+    "reset role;update auth.users set banned_until=null;update auth.mfa_factors set status='unverified'",
+  );
+  await as(0);
+  assert.equal(await call(), null);
+  await db.exec(
+    "reset role;update auth.mfa_factors set status='verified';update auth.sessions set not_after=now()",
+  );
+  await as(0);
+  assert.equal(await call(), null);
+  await db.exec("reset role");
+  assert(
+    (await value("select count(*) from beacon_pilot.insight_audit")) >= 47,
+  );
+  console.log(
+    "PASS isolated analytics, MFA, private roles, expiry, replay, wrong identity, revocation and audit",
+  );
+  await db.close();
+})().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

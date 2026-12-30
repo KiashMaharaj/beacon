@@ -1,0 +1,252 @@
+.root {
+  --bg: #f5f6ef;
+  --paper: #fff;
+  --ink: #163b31;
+  --dim: #50655f;
+  --line: #dde5df;
+  --soft: #ccded8;
+  --green: #087759;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 15px/1.55 Manrope,
+    system-ui,
+    sans-serif;
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.root header,
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.root header {
+  background: #103c31;
+  color: white;
+  padding: 12px max(4%, (100% - 1120px)/2);
+  font-size: 20px;
+  min-height: 68px;
+}
+.root header span {
+  color: #c2dbce;
+  font-weight: 500;
+  font-size: 16px;
+}
+.root section {
+  max-width: 1152px;
+  padding: 20px 16px 60px;
+  margin: auto;
+}
+.root article,
+.root details {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.root .login {
+  max-width: 420px;
+  margin: 9vh auto 20px;
+  padding: clamp(20px, 5vw, 36px);
+}
+.root h1,
+.root h2,
+.root h3 {
+  margin: 0 0 12px;
+  font-weight: 800;
+}
+.root h1 {
+  font-size: clamp(23px, 4vw, 30px);
+  letter-spacing: -0.035em;
+}
+.root h2 {
+  font-size: 22px;
+}
+.root h3 {
+  font-size: 18px;
+}
+.root p,
+.root small,
+.heading span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.root p {
+  margin-bottom: 12px;
+}
+.root small {
+  display: block;
+}
+.heading {
+  margin: 8px 0 16px;
+}
+.heading h1,
+.heading h2 {
+  margin: 0;
+}
+.root input,
+.root select,
+.root button {
+  font: inherit;
+  padding: 10px 14px;
+  border-radius: 12px;
+  min-height: 44px;
+  border: 1px solid var(--soft);
+  background: var(--paper);
+  color: var(--ink);
+  max-width: 100%;
+}
+.root input,
+.root select {
+  display: block;
+  width: 100%;
+  margin: 6px 0 16px;
+  font-size: 16px;
+}
+.root label,
+.root button,
+.root summary {
+  font-weight: 700;
+  font-size: 14px;
+}
+.root summary,
+.root button,
+.root select {
+  cursor: pointer;
+}
+.root summary {
+  min-height: 44px;
+  line-height: 2;
+}
+.root button {
+  background: #115b46;
+  color: white;
+  border-color: transparent;
+}
+.root form button {
+  width: 100%;
+}
+.root button:disabled {
+  opacity: 0.65;
+}
+.root :focus-visible {
+  outline: 3px solid #cc7f23;
+  outline-offset: 3px;
+}
+.grid,
+.split {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid strong {
+  display: block;
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+}
+.grid article:first-child {
+  background: #103c31;
+  color: white;
+}
+.grid article:first-child small {
+  color: #ceebdc;
+}
+.root table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.root td,
+.root th {
+  text-align: right;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.root th:first-child {
+  text-align: left;
+  width: 44%;
+}
+.root thead {
+  color: var(--dim);
+  font-size: 13px;
+}
+.bar {
+  display: block;
+  background: var(--soft);
+  margin-top: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  height: 7px;
+}
+.bar i {
+  display: block;
+  background: var(--green);
+  height: 100%;
+}
+.root pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+.root a {
+  color: var(--green);
+  text-decoration: underline;
+}
+.root [role="alert"] {
+  text-align: center;
+  font-weight: bold;
+}
+@media (max-width: 760px) {
+  .split {
+    display: block;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .root article {
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .root section {
+    padding: 12px;
+  }
+  .root td,
+  .root th {
+    padding: 10px 2px;
+  }
+  .root header {
+    font-size: 17px;
+  }
+  .root header span {
+    font-size: 14px;
+  }
+  .grid strong {
+    font-size: 26px;
+  }
+  .root th:first-child {
+    width: 34%;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .root {
+    color-scheme: dark;
+    --bg: #101915;
+    --ink: #ecf6ee;
+    --paper: #1a2823;
+    --dim: #bdd0c6;
+    --line: #31453e;
+    --green: #8bdec3;
+    --soft: #425d55;
+  }
+}
