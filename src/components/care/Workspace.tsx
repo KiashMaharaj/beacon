@@ -71,7 +71,6 @@ export function Workspace({
   setView: (v: View) => void;
 }) {
   const [verified, access] = useState<boolean>(),
-    [showShares, toggleShares] = useState(false),
     [inviting, invite] = useState(false);
   const [activeTrial, trial] = useState(false);
   const [client] = useState(() => getBrowserClient());
@@ -87,6 +86,10 @@ export function Workspace({
     growth = view === 'Growth';
   const reload = () => refresh((x) => x + 1);
   useEffect(() => {
+    if (view !== 'Inbox' && view !== 'Growth') {
+      set(undefined);
+      return;
+    }
     let stopped = false,
       seq = 0,
       timer: ReturnType<typeof setTimeout>,
@@ -97,9 +100,9 @@ export function Workspace({
       try {
         if (!client) throw Error();
         const { data, error } = await client.rpc('provider_workspace', {
-          section: view === 'Visits' ? 'Inbox' : view === 'Growth' ? 'Overview' : view,
+          section: view === 'Growth' ? 'Overview' : 'Inbox',
           term,
-          status_filter: view === 'Visits' ? 'Reviewed' : status,
+          status_filter: status,
           page_number: page,
         });
         if (stopped || ticket !== seq) return;
@@ -170,9 +173,6 @@ export function Workspace({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" disabled={busy || !activeTrial} onClick={create}>
-            Request records
-          </Button>
           {(directory || overview) && verified && (
             <Button
               size="sm"
@@ -191,22 +191,24 @@ export function Workspace({
         aria-label="Business workspace"
         className="flex gap-1 border-b border-harbor-100 dark:border-stone-700"
       >
-        {views.map((v) => (
-          <button
-            key={v}
-            aria-pressed={view === v}
-            onClick={() => choose(v)}
-            className={
-              focus +
-              ' min-h-11 flex-1 border-b-2 px-0 text-xs font-bold sm:text-sm sm:flex-none sm:px-5 ' +
-              (view === v
-                ? 'border-harbor-700 text-harbor-800 dark:border-harbor-100 dark:text-harbor-100'
-                : 'border-transparent text-ink-muted dark:text-stone-300')
-            }
-          >
-            {v}
-          </button>
-        ))}
+        {views
+          .filter((v) => v !== 'Inbox')
+          .map((v) => (
+            <button
+              key={v}
+              aria-pressed={(view === 'Inbox' ? 'Growth' : view) === v}
+              onClick={() => choose(v)}
+              className={
+                focus +
+                ' min-h-11 flex-1 border-b-2 px-0 text-xs font-bold sm:text-sm sm:flex-none sm:px-5 ' +
+                ((view === 'Inbox' ? 'Growth' : view) === v
+                  ? 'border-harbor-700 text-harbor-800 dark:border-harbor-100 dark:text-harbor-100'
+                  : 'border-transparent text-ink-muted dark:text-stone-300')
+              }
+            >
+              {v === 'Growth' ? 'Settings' : v}
+            </button>
+          ))}
       </nav>
       <div
         className={growth ? 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]' : 'hidden'}
@@ -238,7 +240,14 @@ export function Workspace({
         <aside className="space-y-4">
           {' '}
           <section className={panel + ' space-y-2 p-4 text-sm'}>
-            <h3 className="font-extrabold">Client responses</h3>
+            <h3 className="font-extrabold">One-off sharing</h3>
+            <p className={muted}>
+              For clients outside your connected list. Review earlier shares or ask for specific
+              items with permission.
+            </p>
+            <button className="min-h-11 font-bold underline" onClick={() => choose('Inbox')}>
+              Manage one-off sharing
+            </button>
             <p className={muted}>All active requests · updates as access ends</p>
             {error && (
               <button onClick={reload} className="min-h-11 underline">
@@ -288,7 +297,7 @@ export function Workspace({
               className="py-2 text-left text-sm font-bold underline"
               onClick={() => choose('Growth')}
             >
-              Invitations paused · Check trial status in Growth
+              Invitations paused · Check trial status in Settings
             </button>
           )}
           {(directory || overview) && (
@@ -300,155 +309,26 @@ export function Workspace({
               close={() => invite(false)}
               openDirectory={() => choose('Clients')}
               settings={() => choose('Growth')}
-              oneOff={create}
+
               onAccess={access}
             />
           )}
-          {overview && verified && result && (
-            <div className="flex flex-wrap items-center gap-x-6 border-y border-current/15 text-sm">
-              <button
-                className="min-h-11 font-semibold"
-                onClick={() => {
-                  choose('Inbox');
-                  filter('Submitted');
-                }}
-              >
-                {result.review} replies to review →
-              </button>
-              {result.waiting > 0 && (
-                <button
-                  className="min-h-11 font-semibold"
-                  onClick={() => {
-                    choose('Inbox');
-                    filter('Requested');
-                  }}
-                >
-                  Check waiting requests →
-                </button>
-              )}
-              <button className="min-h-11 font-semibold" onClick={() => choose('Visits')}>
-                Service reminders →
-              </button>
-            </div>
-          )}
-          {overview && verified === false && result && (
-            <section className="grid items-center gap-4 rounded-2xl bg-harbor-900 p-5 text-white md:grid-cols-[1fr_auto]">
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-widest text-harbor-100">
-                  Today · {profile.town}
-                </p>
-                <h2 className="text-xl font-bold">
-                  {result.review
-                    ? 'Review new replies'
-                    : result.reviewed
-                      ? 'Plan the next check-in'
-                      : result.waiting
-                        ? 'Waiting for your clients'
-                        : 'Start with a familiar face'}
-                </h2>
-                <p className="max-w-xl text-sm leading-relaxed">
-                  {result.review
-                    ? 'Start with the first reply below. Check what the owner shared before you confirm a visit.'
-                    : result.reviewed
-                      ? 'Check reviewed requests and leave a service date for owners who have opted in.'
-                      : result.waiting
-                        ? 'Open an invitation to copy its private link. Check in with linked pets while you wait.'
-                        : 'Invite one family you already serve. They can join free, choose what to share and stay connected after the visit once your business is verified.'}
-                </p>
-                {result.review ? (
-                  <button
-                    className="min-h-11 text-sm font-bold underline"
-                    onClick={() => {
-                      choose('Inbox');
-                      filter('Submitted');
-                    }}
-                  >
-                    See replies →
-                  </button>
-                ) : result.reviewed ? (
-                  <button
-                    className="min-h-11 text-sm font-bold underline"
-                    onClick={() => choose('Visits')}
-                  >
-                    Open follow-ups →
-                  </button>
-                ) : result.waiting ? (
-                  <button
-                    className="min-h-11 text-sm font-bold underline"
-                    onClick={() => {
-                      choose('Inbox');
-                      filter(
-                        result.rows.some((row) => row.stage === 'Requested')
-                          ? 'Requested'
-                          : 'Needs information',
-                      );
-                    }}
-                  >
-                    Check waiting requests →
-                  </button>
-                ) : (
-                  activeTrial && (
-                    <button
-                      className="min-h-11 font-bold underline"
-                      onClick={() => choose('Growth')}
-                    >
-                      Set up visits & listing →
-                    </button>
-                  )
-                )}
-              </div>
-              {result.matches > 0 && (
-                <dl className="grid grid-cols-3 gap-4 border-white/20 pt-2 text-xs md:border-l md:pl-6">
-                  {[
-                    ['To review', result.review],
-                    ['Waiting', result.waiting],
-                    ['Reviewed', result.reviewed],
-                  ].map(([k, n]) => (
-                    <div key={k}>
-                      <dt>{k}</dt>
-                      <dd className="text-xl font-bold">{n}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </section>
-          )}
-          {directory && verified && (
-            <button
-              className="min-h-11 font-bold underline"
-              aria-expanded={showShares}
-              onClick={() => toggleShares(!showShares)}
-            >
-              {showShares ? 'Hide record shares' : 'View separate record shares'}
-            </button>
-          )}
-          {(!directory || !verified || showShares) && (
+          {visits && <Connections provider followups canPost={activeTrial} />}
+          {view === 'Inbox' && (
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <section className="min-w-0">
-                {visits && <Connections provider followups canPost={activeTrial} />}
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-extrabold">
-                    {visits
-                      ? 'Reviewed requests'
-                      : overview
-                        ? 'Record requests'
-                        : directory
-                          ? 'Time-limited record shares'
-                          : 'All requests'}
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-extrabold">One-off sharing</h2>
                   <Button variant="ghost" size="sm" onClick={reload} disabled={busy}>
                     Refresh
                   </Button>
                 </div>
                 <p className={muted}>
-                  {visits
-                    ? 'Open a reviewed share to check attendance or suggest a follow-up. A review alone does not confirm a visit.'
-                    : overview
-                      ? 'Active requests, with new submissions first.'
-                      : directory
-                        ? 'Search time-limited shares below. Each entry represents one submitted pack.'
-                        : 'Includes unanswered invitations. Only the owner can choose what to share.'}
+                  Separate from connected pets. Review active shares before access expires.
                 </p>
+                <Button className="mt-3" disabled={busy || !activeTrial} onClick={create} size="sm">
+                  New one-off request
+                </Button>
                 {!overview && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <label className="relative min-w-0 flex-[2_1_220px]">
@@ -503,22 +383,12 @@ export function Workspace({
                   ) : !result.rows.length ? (
                     <div className="space-y-2 p-5">
                       <h3 className="font-bold">
-                        {term || status !== 'All'
-                          ? 'No matches'
-                          : visits
-                            ? 'No reviewed shares yet'
-                            : directory
-                              ? 'No shared pets yet'
-                              : 'No active requests'}
+                        {term || status !== 'All' ? 'No matches' : 'No active requests'}
                       </h3>
                       <p className={muted}>
                         {term || status !== 'All'
                           ? 'Try a shorter name or another filter.'
-                          : visits
-                            ? 'Reviewed requests appear here until sharing ends.'
-                            : directory
-                              ? 'After an owner shares a pack, open it here to review their answers.'
-                              : 'Choose Invite client, tailor a checklist and copy the link into a private message. Beacon sends no email.'}
+                          : 'Use a private link for a specific checklist. Beacon sends no email.'}
                       </p>
                     </div>
                   ) : (
@@ -588,40 +458,11 @@ export function Workspace({
               </section>
 
               <aside className="space-y-4 text-sm">
-                {overview && !verified && (
-                  <Connections provider snapshot={() => choose('Visits')} />
-                )}
-                {overview && (
-                  <div className={panel + ' divide-y divide-current/10 px-4'}>
-                    {(
-                      [
-                        ['Clients', 'Clients & pets', 'Find a family or check permissions'],
-                        ['Visits', 'Visits & follow-ups', 'Manage service dates and attendance'],
-                        ['Growth', 'Business settings', 'Local presence, visits and plan'],
-                      ] as const
-                    ).map(([v, title, caption]) => (
-                      <button
-                        key={v}
-                        onClick={() => choose(v)}
-                        className={
-                          focus + ' flex w-full items-center justify-between gap-2 py-4 text-left'
-                        }
-                      >
-                        <span>
-                          <strong className="block">{title}</strong>
-                          <span className={muted}>{caption}</span>
-                        </span>
-                        <ChevronRightIcon className="h-4 w-4" />
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <div className="flex gap-2">
                   <ShieldIcon className="h-5 w-5 shrink-0" />
                   <p>
-                    {directory || visits
-                      ? 'Owners control connections and service dates in My providers. Unlinking and revoking a record pack are separate actions.'
-                      : 'Record access lasts up to seven days. Owners can revoke sooner. No automatic emails or bookings.'}
+                    Record access lasts up to seven days. Owners can revoke sooner. It is
+                    independent of any pet connection.
                   </p>
                 </div>
                 {!overview && (
@@ -629,7 +470,7 @@ export function Workspace({
                     className="min-h-11 text-left font-bold underline"
                     onClick={() => choose('Growth')}
                   >
-                    Listing & visit settings →
+                    Back to settings
                   </button>
                 )}
               </aside>

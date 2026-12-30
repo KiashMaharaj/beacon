@@ -199,7 +199,7 @@ export function ClientDesk({
   close,
   openDirectory,
   settings,
-  oneOff,
+
   onAccess,
 }: {
   overview: boolean;
@@ -208,7 +208,7 @@ export function ClientDesk({
   close: () => void;
   openDirectory: () => void;
   settings: () => void;
-  oneOff: () => void;
+
   onAccess: (v: boolean) => void;
 }) {
   const [rows, set] = useState<Pet[]>(),
@@ -305,18 +305,11 @@ export function ClientDesk({
         <div className="rounded-xl bg-harbor-50 p-4 text-harbor-900">
           <strong>Build a connected client list</strong>
           <p>
-            Direct invitations and visits need independent verification of your listing. You can
-            request specific records in the meantime.
+            Match your listing in Settings. Once independently verified, invite clients by QR or
+            private link, open a connected pet to log a visit and follow up when the owner opts in.
           </p>
           <button className={textLink + ' mr-4 dark:!text-harbor-800'} onClick={settings}>
             Check listing
-          </button>
-          <button
-            className={textLink + ' dark:!text-harbor-800'}
-            disabled={!active}
-            onClick={oneOff}
-          >
-            One-off request
           </button>
         </div>
       ) : (
@@ -344,8 +337,8 @@ export function ClientDesk({
             >
               <h3 className="text-lg font-bold">Invite a pet owner</h3>
               <p>
-                One pet per invitation. Owners can sign up free and approve their details. No record
-                pack required.
+                One pet per invitation. Owners can join free and choose which pet and details to
+                share.
               </p>
               <label className="block">
                 Client email

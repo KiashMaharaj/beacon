@@ -17,7 +17,7 @@ function mount(rpc: jest.Mock) {
       busy={false}
       create={jest.fn()}
       edit={jest.fn()}
-      view="Clients"
+      view="Inbox"
       setView={jest.fn()}
       open={jest.fn()}
     />,
@@ -51,7 +51,7 @@ it('clears results after access fails and allows retry', async () => {
   await screen.findByRole('alert');
   expect(screen.queryByText('Maple')).toBeNull();
   fireEvent.click(screen.getByText('Try again'));
-  await screen.findByText('No shared pets yet');
+  await screen.findByText('No active requests');
 });
 it('removes a share at expiry even if the refresh hangs', async () => {
   jest.useFakeTimers();

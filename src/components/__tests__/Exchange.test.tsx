@@ -106,6 +106,9 @@ it('requires feedback for incomplete records and saves only the review', async (
     packet: { pet: 'Milo · dog', details: [], dates: [], photos: [], note: '' },
   });
   render(<Exchange business />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  expect(screen.queryByRole('button', { name: /Milo/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Manage one-off sharing' }));
   fireEvent.click(await screen.findByRole('button', { name: /Milo/ }));
   const more = await screen.findByText('Request more information');
   expect(more).toBeDisabled();
