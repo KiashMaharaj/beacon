@@ -1,4 +1,5 @@
 'use client';
+import {BranchPicker} from './Branch';
 import { Back } from '@/components/layout/Back';
 import { Offer } from './Connections';
 import { Followup } from './Followup';
@@ -42,7 +43,7 @@ function Setup({
   profile?: Profile;
 }) {
   return (
-    <form
+    <form id="beacon-setup"
       className="space-y-4 rounded-3xl bg-white p-5 shadow-card dark:bg-stone-900"
       onSubmit={(e) => {
         e.preventDefault();
@@ -60,8 +61,20 @@ function Setup({
       <p className={muted}>
         {profile
           ? 'Keep your details recognisable to clients.'
-          : 'Use the business name your clients know. You can invite your first family after saving. Your free 90 days start then. No card or automatic renewal.'}
+          : 'Use the business name your clients know. Connect families after independent branch verification. Your free 90 days start then. No card or automatic renewal.'}
       </p>
+      {!profile&&<details>
+       <summary className="min-h-11 font-bold">Find my business or enter details below</summary>
+       <p>Fills in your details only. Check the town and category, then request independent review in Settings.</p>
+       <BranchPicker select={v=>{
+        const form=document.getElementById('beacon-setup') as HTMLFormElement
+        const set=(k:string,value:string)=>{(form.elements.namedItem(k) as HTMLInputElement).value=value}
+        set('business',v[1].slice(0,90));set('town',v[5].split(',').at(-1)!.trim().replace(/^Near /,'').slice(0,80))
+        const kind:Record<string,string>={Vets:'Clinic',Groomers:'Grooming',Boarding:'Boarding',Shelters:'Shelter'}
+        set('sector',kind[v[4]]||'')
+        form.querySelector<HTMLInputElement>('[name=business]')?.focus()
+       }}/>
+      </details>}
       <label className="block font-bold">
         Business name
         <Input required name="business" maxLength={90} defaultValue={profile?.business} />
@@ -72,7 +85,8 @@ function Setup({
       </label>
       <label className="block font-bold">
         Business type
-        <Select name="sector" defaultValue={profile?.sector}>
+        <Select required name="sector" defaultValue={profile?.sector}>
+          <option disabled value="">Choose your service</option>
           {[...Object.keys(templates), 'Daycare', 'Shelter'].map((s) => (
             <option key={s}>{s}</option>
           ))}

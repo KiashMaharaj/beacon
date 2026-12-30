@@ -1,0 +1,9 @@
+# Independent branch review
+
+Stage after Operations. Apply supabase/ops/branch_review.sql transactionally once. No grants of staff roles, no backfill, outbound sends or automatic changes to directory verification. Deploy matching UI only after checking table access denied for anonymous and authenticated roles. Test using fictional providers in isolation. Never verify a test profile against a real business.
+
+The applicant searches the bundled directory or manually completes setup. Only an eligible owner or manager can request review from Business settings. Their business, sector, town and chosen public listing are reviewed. Three submissions per rolling 24 hours. A match, link or Google profile proves nothing. Keep the branch code private.
+
+The separately provisioned Operations owner must independently source an established public branch contact, verify address, category and representative, and obtain the private one-time code through that channel. Never use an applicant-supplied number or profile link. No outreach is automated. Decline a mismatch. Approval is limited to pending requests under 14 days and a 90-day verification. Expired requests must be withdrawn before resubmission. Existing bindings are never transferred or renewed automatically. Manual renewal requires separate review. Revoke ends validity for future checks. Existing owner data and prior history remain subject to their own consents. A verified listing is not permission to read any owner's pet.
+
+If suspended, revoke EXECUTE on both public.branch_review(text,text,text) and beacon_pilot.branch_review(text,text,text) from authenticated and revert the app. Keep tables, audit history and prior bindings intact. Review any disputed grant and revoke through Operations before suspension. Check the allowlist when updating public/places.json. Public directory inclusion is incomplete. Existing private suggestions remain withdrawable.

@@ -7,6 +7,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/config";
 import { directory, group, publicReport, type Place } from "@/lib/coverage";
+import Reviews from "./Reviews";
 import s from "./ops.module.css";
 
 type Snapshot = {
@@ -313,6 +314,7 @@ function Summary({ d }: { d: Snapshot }) {
   );
 }
 export default function Dashboard() {
+  const [open, toggle] = useState(false);
   const [client] = useState(() =>
     typeof window !== "undefined" && isSupabaseConfigured
       ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -324,6 +326,19 @@ export default function Dashboard() {
           },
         })
       : null,
+  );
+  const review = useCallback(
+    async (op: string, item: string, code: string) => {
+      if (!client) throw Error();
+      const { data, error } = await client.rpc("branch_review", {
+        op,
+        item,
+        code,
+      });
+      if (error) throw Error();
+      return data;
+    },
+    [client],
   );
   const [phase, set] = useState("login"),
     [busy, wait] = useState(false),
@@ -479,6 +494,12 @@ export default function Dashboard() {
             </div>
             {data && (
               <>
+                {data.owner && (
+                  <details onToggle={(e) => toggle(e.currentTarget.open)}>
+                    <summary>Business verification</summary>
+                    {open && <Reviews call={review} />}
+                  </details>
+                )}
                 <Summary d={data} />
                 {data.owner && (
                   <details>

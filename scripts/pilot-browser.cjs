@@ -6,6 +6,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 (async () => {
   const { db, as, ids } = await setup();
   await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/client_directory.sql','utf8'));
+  await db.exec('reset role;'+['insights','branch_review'].map(n=>require('node:fs').readFileSync('supabase/ops/'+n+'.sql','utf8')).join('\n'));
   const logos=process.env.TEST_LOGOS==='1';
   if(logos) await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/directory_logos.sql','utf8'));
   const b = await chromium.launch({
@@ -70,7 +71,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         );
       if (
         ![
-          'client_desk','directory_logos', 'report_contact',
+          'branch_review','client_desk','directory_logos', 'report_contact',
           'community_reports',
           'sightings',
           'pet_reports',
@@ -88,6 +89,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       q = q.then(async () => {
         try {
           await as(i);
+          if(table==='branch_review')return reply((await db.query('select branch_review($1,$2,$3) as value',[body.op,body.item||'',body.code||''])).rows[0].value);
           if(table==='client_desk')return reply((await db.query('select client_desk($1,$2) as value',[body.op,body.args])).rows[0].value);
           if(table==='directory_logos') return reply((await db.query('select directory_logos($1,$2,$3) as value',[body.op,body.places,body.pixels])).rows[0].value);
           if (table === 'account_setting') return reply((await db.query('select account_setting($1,$2) as value',[body.op,body.val])).rows[0].value);
@@ -226,6 +228,12 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.fill('#name', 'Test');
     await shot('welcome');
     await signup(0);
+    await page.getByText('Find my business or enter details below').click();
+    await page.getByLabel('Find your branch in South Africa').fill('sherwood vetcare');
+    await page.getByRole('button',{name:/VetCare Animal Clinic/}).click();
+    assert.equal(await page.inputValue('[name=business]'),'VetCare Animal Clinic');
+    assert.equal(await page.inputValue('[name=town]'),'Durban');
+    await page.getByText('Find my business or enter details below').click();
     await page.fill('[name=business]', 'Willow Pet Care');
     await page.fill('[name=town]', 'Gqeberha');
     await page.check('input[type=checkbox]');
@@ -282,14 +290,13 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await click('Manage listing & visits');
     await page.getByLabel('Allow visit confirmations').click();
     await page.waitForSelector('input[type=checkbox]:checked');
-    await page.getByText('Match a directory listing').click();
-    await page.getByLabel('Find business').fill('clinic');
-    await page
-      .getByRole('button', { name: /^Suggest / })
-      .first()
-      .click();
-    await page.getByText(/Private suggestion/).waitFor();
+    await page.getByLabel('Find your branch in South Africa').fill('clinic');
+    await page.getByRole('button',{name:/Clinic.*Vets/i}).first().click();
     await shot('listing');
+    await click('Request independent review');
+    await page.getByText(/Review pending/).waitFor();
+    await click('Withdraw request');
+    await page.getByText(/Last review/).waitFor();
     await q;
     if(!ordinary) await db.exec(
       "reset role;insert into verified_places values('fictional-test',now()+interval '1 day');insert into beacon_pilot.directory select account,'fictional-test',business from provider_profiles",
