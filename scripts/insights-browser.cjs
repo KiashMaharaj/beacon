@@ -34,6 +34,9 @@ const session = {
         viewport: { width, height: width === 1366 ? 980 : 840 },
         colorScheme: width === 390 ? "dark" : "light",
       });
+      let oauth = false,
+        enrolled = false,
+        invalid = true;
       let count = 0,
         assets = 0,
         errors = [],
@@ -53,19 +56,68 @@ const session = {
         }
         if (url.origin !== "https://pilot.invalid") return r.abort();
         let data;
-        if (p.endsWith("/token") || p.endsWith("/verify")) data = session;
+        if (p.endsWith("/authorize")) {
+          assert(url.searchParams.get("code_challenge"));
+          const callback = new URL(url.searchParams.get("redirect_to"));
+          assert.equal(callback.pathname, "/auth/callback");
+          callback.searchParams.set("code", "fixture");
+          oauth = true;
+          return r.fulfill({
+            status: 302,
+            headers: { location: callback.href },
+          });
+        }
+        if (p.endsWith("/factors")) {
+          assert.equal(req.postDataJSON().factor_type, "totp");
+          enrolled = true;
+          data = {
+            id: "fixture",
+            type: "totp",
+            totp: {
+              secret: "EXAMPLE",
+              uri: "otpauth://totp/Mock?secret=EXAMPLE",
+            },
+          };
+        } else if (oauth && p.endsWith("/user"))
+          data = {
+            ...u,
+            email_confirmed_at: new Date().toISOString(),
+            factors: [],
+          };
+        else if (oauth && p.endsWith("/token")) {
+          assert(req.postDataJSON().code_verifier?.length > 32);
+          data = { ...session, user: { ...u, factors: [] } };
+        } else if (oauth && p.endsWith("/verify") && invalid) {
+          invalid = false;
+          return r.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({ message: "invalid code" }),
+          });
+        } else if (p.endsWith("/token") || p.endsWith("/verify"))
+          data = session;
         else if (p.endsWith("/user")) data = u;
         else if (p.endsWith("/challenge"))
           data = {
             id: "test",
             expires_at: Math.floor(Date.now() / 1000) + 120,
           };
-        else if(p.endsWith("/events")){
-          assert.notEqual(width,320);
-          const {op}=req.postDataJSON();
-          data=op==="review"?[{id:"event",title:"Fictional Park Day",venue:"Example Hall",starts:new Date(Date.now()+604800000).toISOString(),state:"Pending"}]:true;
-        }
-        else if (p.endsWith("/branch_review")) {
+        else if (p.endsWith("/events")) {
+          assert.notEqual(width, 320);
+          const { op } = req.postDataJSON();
+          data =
+            op === "review"
+              ? [
+                  {
+                    id: "event",
+                    title: "Fictional Park Day",
+                    venue: "Example Hall",
+                    starts: new Date(Date.now() + 604800000).toISOString(),
+                    state: "Pending",
+                  },
+                ]
+              : true;
+        } else if (p.endsWith("/branch_review")) {
           assert.notEqual(width, 320);
           const { op } = req.postDataJSON();
           data =
@@ -134,9 +186,22 @@ const session = {
       );
       await page.waitForLoadState("networkidle");
       await shot("login");
-      await page.fill("[name=email]", u.email);
-      await page.fill("[name=password]", "fixture-only");
-      await page.getByText("Continue", { exact: true }).press("Enter");
+      if (width === 390) {
+        await page.getByText("Continue with Google").click();
+        await page.getByText("Set up authenticator").click();
+        await page.getByText(/Scan in your authenticator/).waitFor();
+        assert(enrolled);
+        assert.equal(count, 0);
+        assert(page.url().endsWith("/operations"));
+        await page.fill("[name=code]", "000000");
+        await page.getByText("Verify", { exact: true }).click();
+        await page.getByText(/Check your authenticator code/).waitFor();
+        assert.equal(count, 0);
+      } else {
+        await page.fill("[name=email]", u.email);
+        await page.fill("[name=password]", "fixture-only");
+        await page.getByText("Continue", { exact: true }).press("Enter");
+      }
       await page.fill("[name=code]", "123456");
       await page.getByText("Verify", { exact: true }).click();
       if (width === 320) {
@@ -145,6 +210,18 @@ const session = {
       }
       await page.getByText("Regional reach").waitFor();
       assert.equal(count, 1);
+      assert(
+        await page.evaluate(
+          () =>
+            ![
+              ...Object.values(sessionStorage),
+              ...Object.values(localStorage),
+            ].some(
+              (x) => x.includes("access_token") || x.includes("refresh_token"),
+            ),
+        ),
+      );
+      assert.equal(await page.getByText(/Show manual setup/).count(), 0);
       assert.equal(assets, 1);
       assert.equal(
         await page.getByText(/Staff access/).count(),
@@ -193,13 +270,13 @@ const session = {
             .evaluate((e) => !e.validity.valid),
         );
       }
-      const moderation=page.getByText("Event moderation",{exact:true});
-      assert.equal(await moderation.count(),width===320?0:1);
-      if(width!==320){
+      const moderation = page.getByText("Event moderation", { exact: true });
+      assert.equal(await moderation.count(), width === 320 ? 0 : 1);
+      if (width !== 320) {
         await moderation.click();
         await page.getByText("Fictional Park Day").waitFor();
-        page.once("dialog",d=>d.accept());
-        await page.getByText("Approve",{exact:true}).click();
+        page.once("dialog", (d) => d.accept());
+        await page.getByText("Approve", { exact: true }).click();
         await page.getByText("Event updated.").waitFor();
       }
       denied = true;

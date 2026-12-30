@@ -353,6 +353,7 @@ export function BeaconProvider({ children }: { children: ReactNode }) {
       signInDemo();
       return;
     }
+    try { sessionStorage.removeItem("beacon.staff.started"); } catch {}
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/auth/callback` },

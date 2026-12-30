@@ -7,7 +7,7 @@ const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
 Sentry.init({
   dsn,
-  enabled: Boolean(dsn) && !/^\/operations\/?$/.test(window.location.pathname),
+  enabled: Boolean(dsn) && !/^\/(operations|auth\/callback)\/?$/.test(window.location.pathname),
   // Keep sampling modest so the free tier lasts; bump if you need more detail.
   tracesSampleRate: 0.1,
   // Session replay is opt-in; leave it off until you decide you want it.

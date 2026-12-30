@@ -7,11 +7,12 @@ import {
   isSupabaseConfigured,
 } from "@/lib/config";
 import { directory, group, publicReport, type Place } from "@/lib/coverage";
-import type {Json} from '@/lib/database.types'
-import dynamic from 'next/dynamic'
+import type { Json } from "@/lib/database.types";
+import dynamic from "next/dynamic";
+import { QRCodeSVG } from "qrcode.react";
 import Reviews from "./Reviews";
 import s from "./ops.module.css";
-const Events=dynamic(()=>import('../community/Events'))
+const Events = dynamic(() => import("../community/Events"));
 
 type Snapshot = {
   owner: boolean;
@@ -316,25 +317,51 @@ function Summary({ d }: { d: Snapshot }) {
     </>
   );
 }
+// Preserve only the PKCE verifier across redirects. Each page gets an isolated
+// broadcast channel. Sessions and MFA setup material never go into Web Storage.
+function staffClient() {
+  const memory = new Map<string, string>();
+  const storageKey = "beacon-operations-" + crypto.randomUUID();
+  const slot = (k: string) => "beacon.staff.pkce" + k.slice(storageKey.length);
+  const storage = {
+    getItem: (k: string) =>
+      k.endsWith("-code-verifier")
+        ? sessionStorage.getItem(slot(k))
+        : (memory.get(k) ?? null),
+    setItem(k: string, v: string) {
+      if (k.endsWith("-code-verifier")) sessionStorage.setItem(slot(k), v);
+      else memory.set(k, v);
+    },
+    removeItem(k: string) {
+      if (k.endsWith("-code-verifier")) sessionStorage.removeItem(slot(k));
+      else memory.delete(k);
+    },
+  };
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      flowType: "pkce",
+      storageKey,
+      storage,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
 export default function Dashboard() {
   const [open, toggle] = useState(false);
   const [client] = useState(() =>
     typeof window !== "undefined" && isSupabaseConfigured
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUrl: false,
-            storageKey: "beacon-operations",
-          },
-        })
+      ? staffClient()
       : null,
   );
-  const [moderate,setModerate]=useState(false)
-  const eventCall=useCallback(async(op:string,args:Json)=>{
-    const r=await client?.rpc('events',{op,args})
-    return r?.error?null:r?.data
-  },[client])
+  const [moderate, setModerate] = useState(false);
+  const eventCall = useCallback(
+    async (op: string, args: Json) => {
+      const r = await client?.rpc("events", { op, args });
+      return r?.error ? null : r?.data;
+    },
+    [client],
+  );
   const review = useCallback(
     async (op: string, item: string, code: string) => {
       if (!client) throw Error();
@@ -354,22 +381,27 @@ export default function Dashboard() {
     [data, show] = useState<Snapshot>(),
     [link, give] = useState(""),
     [ref, confirm] = useState("");
+  const [setup, seed] = useState<{ uri: string; secret: string }>();
+  const [account, identify] = useState("");
+  const [invited, isInvite] = useState(false);
   const token = useRef(""),
     factor = useRef(""),
     generation = useRef(0);
   useEffect(() => {
     if (/^#[a-f0-9-]{36}$/.test(location.hash)) {
       token.current = location.hash.slice(1);
+      isInvite(true);
       history.replaceState(null, "", location.pathname);
     }
     function hide() {
       generation.current++;
+      seed(undefined);
       show(undefined);
       give("");
     }
     window.addEventListener("pagehide", hide);
     const timer =
-      phase === "desk"
+      phase !== "login"
         ? setTimeout(() => {
             hide();
             location.replace("/operations");
@@ -453,9 +485,70 @@ export default function Dashboard() {
       say("Sign-in failed. Check your details.");
       return;
     }
+    await factorsForUser();
+  }
+  async function factorsForUser() {
+    if (!client) throw Error();
     const factors = await client.auth.mfa.listFactors();
+    if (factors.error) throw Error();
     factor.current = factors.data?.totp[0]?.id || "";
-    set(factor.current ? "code" : "denied");
+    if (factor.current) {
+      set("code");
+      return;
+    }
+    const user = await client.auth.getUser();
+    if (!user.data.user?.email_confirmed_at || !user.data.user.email)
+      throw Error();
+    identify(user.data.user.email);
+    set("setup");
+  }
+  async function enrol() {
+    if (!client) throw Error();
+    const r = await client.auth.mfa.enroll({
+      factorType: "totp",
+      issuer: "Beacon",
+      friendlyName: "Beacon " + Date.now(),
+    });
+    if (r.error) throw Error();
+    factor.current = r.data.id;
+    seed(r.data.totp);
+    set("code");
+  }
+  async function google() {
+    if (!client) throw Error();
+    const result = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: location.origin + "/auth/callback",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (result.error) throw Error();
+    sessionStorage.setItem("beacon.staff.started", String(Date.now()));
+    location.assign(result.data.url);
+  }
+  useEffect(() => {
+    if (!client || !location.hash.startsWith("#staff=")) return;
+    const code = new URLSearchParams(location.hash.slice(1)).get("staff");
+    history.replaceState(null, "", "/operations");
+    const started = Number(sessionStorage.getItem("beacon.staff.started"));
+    sessionStorage.removeItem("beacon.staff.started");
+    if (!code || !started || Date.now() - started > 300000) {
+      say("Google sign-in expired or was cancelled. Please retry.");
+      return;
+    }
+    void run(async () => {
+      const r = await client.auth.exchangeCodeForSession(code);
+      if (r.error) throw Error();
+      await factorsForUser();
+    });
+    // Consume the callback once per page, including in Strict Mode.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
+  function clearSetup() {
+    seed(undefined);
+    identify("");
   }
   async function verify(f: FormData) {
     if (!client) throw Error();
@@ -467,6 +560,7 @@ export default function Dashboard() {
       say("Check your authenticator code and try again.");
       return;
     }
+    clearSetup();
     if (token.current) set("accept");
     else {
       set("desk");
@@ -508,7 +602,12 @@ export default function Dashboard() {
                     {open && <Reviews call={review} />}
                   </details>
                 )}
-                {data.owner&&<details onToggle={e=>setModerate(e.currentTarget.open)}><summary>Event moderation</summary>{moderate&&<Events review={eventCall}/>}</details>}
+                {data.owner && (
+                  <details onToggle={(e) => setModerate(e.currentTarget.open)}>
+                    <summary>Event moderation</summary>
+                    {moderate && <Events review={eventCall} />}
+                  </details>
+                )}
                 <Summary d={data} />
                 {data.owner && (
                   <details>
@@ -606,10 +705,21 @@ export default function Dashboard() {
                     ? "Verify sign-in"
                     : "Staff sign-in"}
             </h1>
-            {phase === "denied" ? (
+            {phase === "setup" ? (
+              <>
+                <p>
+                  Set up an authenticator for {account}. This changes your
+                  Beacon account security. Staff access requires separate
+                  approval.
+                </p>
+                <button disabled={busy} onClick={() => run(enrol)}>
+                  Set up authenticator
+                </button>
+              </>
+            ) : phase === "denied" ? (
               <p>
-                A current staff grant and an enrolled authenticator are
-                required. Contact your workspace owner.
+                Your authenticator is verified. This account needs a current
+                staff grant. Contact the workspace owner.
               </p>
             ) : phase === "accept" ? (
               <>
@@ -649,6 +759,18 @@ export default function Dashboard() {
                       For authorised Beacon staff only. Use your individual
                       account and authenticator.
                     </p>
+                    {!invited && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => run(google)}
+                        >
+                          Continue with Google
+                        </button>
+                        <p>Or use your Beacon password</p>
+                      </>
+                    )}
                     <label>
                       Work email
                       <input
@@ -669,16 +791,40 @@ export default function Dashboard() {
                     </label>
                   </>
                 ) : (
-                  <label>
-                    Six-digit authenticator code
-                    <input
-                      name="code"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      required
-                    />
-                  </label>
+                  <>
+                    {setup && (
+                      <div>
+                        <p>
+                          Scan in your authenticator app. Keep this QR and setup
+                          key private.
+                        </p>
+                        <QRCodeSVG
+                          value={setup.uri}
+                          size={192}
+                          marginSize={4}
+                          title="Authenticator setup"
+                        />
+                        <details>
+                          <summary>
+                            Using this phone? Show manual setup key
+                          </summary>
+                          <code style={{ overflowWrap: "anywhere" }}>
+                            {setup.secret}
+                          </code>
+                        </details>
+                      </div>
+                    )}
+                    <label>
+                      Six-digit authenticator code
+                      <input
+                        name="code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        required
+                      />
+                    </label>
+                  </>
                 )}
                 <button disabled={busy}>
                   {phase === "login" ? "Continue" : "Verify"}
