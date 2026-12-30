@@ -1,4 +1,5 @@
 'use client';
+import { Back } from '@/components/layout/Back';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Wordmark } from '@/components/brand/Logo';
@@ -37,10 +38,10 @@ export default function Partners() {
   const start = signedIn ? '/business' : '/welcome?mode=signup&next=business';
   return (
     <div className="mx-auto max-w-6xl px-4 pb-14">
-      <header className="flex items-center justify-between gap-2 py-4 text-sm font-bold">
-        <Link href="/">
+      <header className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm font-bold">
+        <div className="flex items-center gap-1"><Back fallback="/"/><Link href="/">
           <Wordmark />
-        </Link>
+        </Link></div>
         <a className="hidden py-3 sm:block" href="#trial">
           Plans & pricing ↓
         </a>

@@ -78,6 +78,34 @@ const assert = require('node:assert/strict');
   assert.equal(await call('visit', visit), false);
   assert.equal((await call('list', { id: row.id }))[0].history.length, 1);
   assert.deepEqual(await call('list', { filter: 'new' }), []);
+  assert(await call('visit',{...visit,service:'Grooming'}));
+  assert.deepEqual(await call('list',{filter:'repeat'}),[]);
+  assert.equal((await call('list'))[0].client_days,1);
+  await db.exec(`reset role;begin;
+    update beacon_pilot.pet_links set linked_at=now()-interval '100 days',service_allowed=true,due='${day}'::date-1;
+    update beacon_pilot.client_visits set visited='${day}'::date-2;
+    insert into beacon_pilot.client_visits(link_id,visited,service)
+    select '${row.id}','${day}'::date-n,'Daycare' from generate_series(3,26) n;`);
+  await as(0);
+  assert.equal((await call('list',{filter:'past'})).length,1);
+  assert.equal((await call('list',{filter:'today'})).length,0);
+  assert.equal((await call('list',{filter:'repeat'}))[0].client_days,25);
+  for(const [page,size] of [[0,11],[1,10],[2,5]]){
+    const item=(await call('list',{id:row.id,page}))[0];
+    assert.equal(item.pet_days,25);
+    assert.equal(item.history.length,size);
+  }
+  await db.exec("reset role;update beacon_pilot.pet_links set due='"+day+"'");
+  await as(0);
+  assert.equal((await call('list',{filter:'today'})).length,1);
+  assert.equal((await call('list',{filter:'past'})).length,0);
+  assert(await call('visit',visit));
+  assert.equal((await call('list'))[0].due,null);
+  await db.exec('reset role;update beacon_pilot.pet_links set service_allowed=false');
+  await as(0);
+  assert.equal((await call('list'))[0].due,null);
+  await db.exec('reset role;rollback');
+  console.log('PASS 25 dates, same-day grouping, history paging, South African due/overdue and subsequent visit');
   await as(2);
   assert.equal(await call('visit', visit), null);
   assert.equal(await call('list', { id: row.id }), null);

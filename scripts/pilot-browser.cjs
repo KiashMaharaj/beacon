@@ -13,6 +13,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     args: ['--no-sandbox'],
   });
   const root = 'http://127.0.0.1:3040';
+  const requests=[];
   let q = Promise.resolve(),
     page;
   async function actor(i, width) {
@@ -24,6 +25,10 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       reducedMotion: process.env.DARK ? 'reduce' : 'no-preference',
     });
     p.setDefaultTimeout(18000);
+    if(process.env.PERF)await p.addInitScript(()=>{
+      window.shifts=0;
+      new PerformanceObserver(entries=>{for(const entry of entries.getEntries()) if(!entry.hadRecentInput) window.shifts+=entry.value}).observe({type:'layout-shift',buffered:true});
+    });
     p.on('pageerror', (e) => {
       throw e;
     });
@@ -46,6 +51,10 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         table = url.pathname.split('/').pop(),
         method = req.method(),
         body = req.postDataJSON() || {};
+      if(process.env.PERF && table==='client_desk'){
+        requests.push(body.op);
+        await new Promise(done=>setTimeout(done,180));
+      }
       const reply = (json) => r.fulfill({ json, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname.startsWith('/auth/'))
         return reply(
@@ -181,6 +190,12 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
   const ordinary=process.env.UNVERIFIED==='1';
   async function shot(name) {
     await page.waitForTimeout(400);
+    if(process.env.SPACING){
+      const style=await page.addStyleTag({content:'* {line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important} p {margin-bottom:2em!important}'});
+      const delta=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+      console.log('spacing',name,delta);
+      await style.evaluate(el=>el.remove());
+    }
     const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log(name, excess);
     assert.equal(excess, 0);
@@ -321,7 +336,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await click('Post service reminder');
       await page.getByText(/Service follow-up/).first().waitFor();
       await checkPrimary(); await shot('directVisit');
-      await click('← All connected pets');
+      await click('All connected pets');
       await page.getByLabel('Sort by').selectOption('recent');
       await page.getByRole('combobox',{name:'Filter',exact:true}).selectOption('due');
       await row.waitFor();
@@ -375,13 +390,22 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         for(let n=0;n<23;n++){
           await as(0);
           const call=async(op,args)=>(await db.query('select client_desk($1,$2) as v',[op,args])).rows[0].v;
-          const id=await call('create',{email:'user1@example.invalid'});
-          await as(1);
+          const index=n===0||n===22?1:ids.length;
+          if(index!==1){
+            ids.push(crypto.randomUUID());
+            await db.exec('reset role');
+            await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[ids[index],'user'+index+'@example.invalid']);
+            await as(index);
+            await db.exec("insert into pet_care(owner_id,pets) values(auth.uid(),'[]') on conflict do nothing");
+            await as(0);
+          }
+          const id=await call('create',{email:'user'+index+'@example.invalid'});
+          await as(index);
           const {expires,...identity}=await call('preview',{id});
-          const name=['Arlo','Bella','Charlie','Daisy','Enzo','Finn','Ginger','Honey','Indigo','Jasper','Kiki','Lola','Milo','Nala','Olive','Poppy','Quinn','Ruby','Sunny','Toby','Uma','Violet','Willow'][n];
-          const pet={id:crypto.randomUUID(),name,species:n%2?'cat':'dog'};
+          const name=['Arlo','Bella','Charlie','Daisy the exceptionally long named fictional terrier','Enzo','Finn','Ginger','Honey','Indigo','Jasper','Kiki','Lola','Milo','Nala','Olive','Poppy','Quinn','Ruby','Sunny','Toby','Uma','Violet','Willow'][n];
+          const pet={id:crypto.randomUUID(),name,species:n%2?'cat':'dog',breed:'',birth:'',chip:'',colour:'',clinic:'',events:[]};
           await db.query("update pet_care set pets=pets || $1::jsonb where owner_id=auth.uid()",[JSON.stringify([pet])]);
-          const client=['Alex Example','Lindi Sample','Casey Test','Sam Example'][n%4];
+          const client=index===1?'Alex Example':['Lindi Sample','Casey Test','Sam Example'][n%3];
           assert(await call('accept',{id,identity:{...identity,name,species:pet.species},pet:pet.id,client,agree:true}));
         }
         await db.exec(`reset role;
@@ -389,18 +413,69 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
           update beacon_pilot.pet_links l set linked_at=now()-interval '90 days',service_allowed=true,due=case when n%3<>0 then current_date+n end from ranked where l.id=ranked.id;
           insert into beacon_pilot.client_visits(link_id,visited,service)
           select id,current_date-row_number() over(order by snapshot->>'name')::int,'Consultation' from beacon_pilot.pet_links where revoked_at is null;`);
+        await db.exec(`reset role;insert into beacon_pilot.client_visits(link_id,visited,service)
+          select id,current_date-n,'Grooming' from beacon_pilot.pet_links cross join generate_series(30,51,2) n where snapshot->>'name'='Willow' and revoked_at is null;
+          insert into beacon_pilot.client_visits(link_id,visited,service)
+          select id,current_date-30,'Daycare' from beacon_pilot.pet_links where snapshot->>'name'='Willow' and revoked_at is null;
+          update beacon_pilot.pet_links set due=current_date-2 where snapshot->>'name'='Willow' and revoked_at is null;`);
         page=provider;
         await page.goto(root+'/business');
+        await page.getByText('Today · connected pets').waitFor();
+        requests.length=0;
+        const opened=Date.now();
         await click('Clients');
         await page.getByRole('button',{name:/Arlo/}).waitFor();
         await checkPrimary();
         const width=page.viewportSize().width;
+        const ready=Date.now()-opened;
         await shot('many'+width);
+        if(!process.env.PERF){
+          const filter=page.getByRole('combobox',{name:'Filter',exact:true});
+          await filter.selectOption('repeat');
+          await page.getByRole('button',{name:/Willow/}).waitFor();
+          assert.equal(await page.getByRole('button',{name:/Bella/}).count(),0);
+          await filter.selectOption('');
+          await page.getByRole('button',{name:/Bella/}).waitFor();
+        }
         await page.getByRole('button',{name:/Willow/}).count().then(n=>assert.equal(n,0));
+        const find=Date.now();
         await page.getByPlaceholder('Pet, owner or species').fill('Willow');
         await page.getByRole('button',{name:/Willow/}).press('Enter');
         await page.getByText('Log visit').waitFor();
+        if(process.env.PERF) console.log('METRIC',width,ready,Date.now()-find,requests.join(','),await page.evaluate(()=>window.shifts));
+        if(process.env.BASELINE)return;
+        await page.getByText(/Overdue ·/).waitFor();
+        await page.getByText(/13 visit days/).waitFor();
+        await page.getByText('Daycare · Grooming').first().waitFor();
         await shot('detail'+width);
+        await click('Next page');
+        await page.getByText('Previous page').waitFor();
+        await click('All connected pets');
+        await page.getByRole('button',{name:/Willow/}).waitFor();
+        assert.equal(await page.getByPlaceholder('Pet, owner or species').inputValue(),'Willow');
+        await page.getByRole('combobox',{name:'Filter',exact:true}).selectOption('past');
+        await page.getByRole('button',{name:/Willow/}).waitFor();
+        if(process.env.NAVCHECK){
+          page=family;
+          await page.goto(root+'/providers');
+          const back=page.getByRole('link',{name:'Go back',exact:true});
+          await back.waitFor();
+          const box=await back.boundingBox();
+          assert(box.width>=44 && box.height>=44);
+          await back.press('Enter');
+          await page.waitForURL('**/profile');
+          await click('My providers');
+          await back.waitFor();
+          await back.press('Enter');
+          await page.waitForURL('**/profile');
+          for(const name of ['home','care','discover','community','planner','profile']){
+            await page.goto(root+'/'+name);
+            await page.locator('nav').first().waitFor();
+            await shot('reflow'+name+width);
+            assert.doesNotMatch(await page.locator('body').innerText(), /could not load|unable to load/i);
+          }
+          console.log('PASS direct fallback and internal keyboard Back');
+        }
         console.log('PASS 23 pets, search beyond page one, keyboard selection',width);
       }
       console.log('PASS direct QR, signup, consent, visit, reminders, directory, unlink, replay, zero packs');
@@ -550,7 +625,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
     await page.getByText('Withdraw suggestion').waitFor();
     await click('Record today’s visit');
     await page.getByText(/Awaiting owner confirmation/).waitFor();
-    await click('← Back to workspace');
+    await click('Back to workspace');
     page = owner;
     await click('Refresh');
     await page.getByRole('button', { name: /Reviewed/ }).click();

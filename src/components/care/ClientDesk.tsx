@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { Back } from '@/components/layout/Back';
+import { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,8 @@ const patient = z.object({
   client: z.string().nullable(),
   portrait: z.string().nullable(),
   since: z.string(),
+  pet_days: z.number(),
+  client_days: z.number().nullable(),
   last_visit: z.string().nullable(),
   service: z.boolean(),
   missing: z.string().nullable(),
@@ -86,12 +89,75 @@ function Share({ invite, cancel }: { invite: z.infer<typeof invitation>; cancel:
   );
 }
 
+function followup(date: string) {
+  return date < today() ? 'Overdue' : date === today() ? 'Due today' : 'Next service';
+}
+
+function History({ pet, page, move }: { pet: Pet; page: number; move: (n: number) => void }) {
+  const days = new Map<string, string[]>();
+  for (const item of pet.history ?? [])
+    days.set(item.visited, [...(days.get(item.visited) ?? []), item.service]);
+  return (
+    <section
+      className="space-y-3 rounded-2xl bg-white p-4 dark:bg-stone-900"
+      aria-label="Service timeline"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-bold">Visit timeline</h3>
+        <span className={quiet}>
+          {pet.pet_days} {pet.pet_days === 1 ? 'day' : 'days'} logged
+        </span>
+      </div>
+      <p className={quiet}>Logged by this business · Attendance unconfirmed</p>
+      {pet.due && (
+        <div className="rounded-xl bg-harbor-50 p-3 text-harbor-900 dark:bg-harbor-900 dark:text-white">
+          <strong>
+            {followup(pet.due)} · {localDay(pet.due)}
+          </strong>
+          <p>Reminder only · No booking</p>
+        </div>
+      )}
+      {pet.last_visit && (
+        <p>
+          Last visit logged <strong>{localDay(pet.last_visit)}</strong>
+        </p>
+      )}
+      {days.size ? (
+        <ol className="ml-2 border-l-2 border-harbor-100 dark:border-harbor-700">
+          {[...days].map(([date, items]) => (
+            <li key={date} className="relative pb-4 pl-5 last:pb-0">
+              <span
+                aria-hidden
+                className="absolute -left-[7px] top-1 h-3 w-3 rounded-full bg-harbor-700 ring-4 ring-white dark:bg-harbor-100 dark:ring-stone-900"
+              />
+              <time
+                dateTime={date}
+                className="block font-semibold text-harbor-800 dark:text-harbor-100"
+              >
+                {localDay(date)}
+              </time>
+              <span className="text-base font-bold">{items.join(' · ')}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={quiet}>No visits logged here yet.</p>
+      )}
+      <Pages page={page} set={move} more={pet.pet_days > (page + 1) * 10} />
+    </section>
+  );
+}
+
 function Detail({
+  historyPage,
+  move,
   pet,
   active,
   back,
   notify,
 }: {
+  historyPage: number;
+  move: (n: number) => void;
   pet: Pet;
   active: boolean;
   back: () => void;
@@ -100,9 +166,7 @@ function Detail({
   const [busy, wait] = useState(false);
   return (
     <article className="space-y-4 text-sm">
-      <button className={textLink} onClick={back}>
-        ← All connected pets
-      </button>
+      <Back label="All connected pets" onBack={back} />
       <div className="flex items-center gap-3">
         <Tile name={pet.name} pixels={pet.portrait ?? undefined} />
         <div className="min-w-0 break-words">
@@ -111,24 +175,15 @@ function Detail({
         </div>
       </div>
       <p>Connected {localDay(pet.since)} · Identity only</p>
-      <section className="rounded-2xl bg-white dark:bg-stone-900 p-4">
-        <h3 className="text-lg font-bold">Visits at this business</h3>
-        <p className={quiet}>Latest 20 staff entries · Private to this business</p>
-        {pet.history?.length ? (
-          pet.history.map((v) => (
-            <div
-              className="flex justify-between border-t border-stone-200 dark:border-stone-700 py-2"
-              key={v.visited + v.service}
-            >
-              <strong>{v.service}</strong>
-              <time className="font-semibold text-base" dateTime={v.visited}>
-                {localDay(v.visited)}
-              </time>
-            </div>
-          ))
-        ) : (
-          <p className={quiet}>No visits logged here yet.</p>
-        )}
+      {pet.client_days !== null && (
+        <p className={quiet}>
+          {pet.client_days >= 2 ? 'Repeat client · ' : ''}
+          {pet.client_days} visit {pet.client_days === 1 ? 'day' : 'days'} across currently linked
+          pets here
+        </p>
+      )}
+      <History pet={pet} page={historyPage} move={move} />
+      <section>
         {active && (
           <form
             className="mt-3 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
@@ -143,6 +198,7 @@ function Detail({
                   day: String(data.get('date')),
                   service: String(data.get('service')),
                 });
+                if (ok) move(0);
                 notify(
                   ok
                     ? 'Visit logged.'
@@ -213,6 +269,7 @@ export function ClientDesk({
     [error, fail] = useState(false),
     [msg, say] = useState(''),
     [tick, refresh] = useState(0),
+    [historyPage, move] = useState(0),
     [selected, pick] = useState(''),
     [term, search] = useState(''),
     [filter, narrow] = useState(''),
@@ -221,7 +278,9 @@ export function ClientDesk({
     [batch, next] = useState(0),
     [newId, show] = useState(''),
     [busy, wait] = useState(false);
-  const query = JSON.stringify([term, filter, sort, page, batch, selected, tick]);
+  const query = JSON.stringify([term, filter, sort, page, batch, selected, historyPage, tick]);
+  // Only reuse the visible invitation page on in-place filters. No persisted data.
+  const queueStamp = useRef('');
   const [loaded, mark] = useState('');
   function notify(message: string) {
     say(message);
@@ -230,10 +289,13 @@ export function ClientDesk({
   useEffect(() => {
     let live = true,
       seq = 0;
-    async function load() {
+    async function load(force: boolean | Event = true) {
+      const key = batch + '-' + tick;
+      const skip = !force && queueStamp.current === key;
       const ticket = ++seq;
       if (document.hidden) {
         set(undefined);
+        queueStamp.current = '';
         inbox(undefined);
         return;
       }
@@ -242,26 +304,36 @@ export function ClientDesk({
           desk(
             z.array(patient).nullable(),
             'list',
-            selected ? { id: selected } : { term, filter, sort, page },
+            selected ? { id: selected, page: historyPage } : { term, filter, sort, page },
           ),
-          desk(z.array(invitation).nullable(), 'queue', { page: batch }),
+          skip ? undefined : desk(z.array(invitation).nullable(), 'queue', { page: batch }),
         ]);
         if (!live || ticket !== seq) return;
         fail(false);
         mark(query);
         set(list ?? []);
-        inbox(invites ?? undefined);
-        onAccess(list !== null && invites !== null);
+        if (list === null || invites === null) {
+          queueStamp.current = '';
+          inbox(undefined);
+          onAccess(false);
+        } else {
+          if (invites) {
+            inbox(invites);
+            queueStamp.current = key;
+          }
+          onAccess(true);
+        }
       } catch {
         if (live && ticket === seq) {
           set(undefined);
+          queueStamp.current = '';
           inbox(undefined);
           fail(true);
           onAccess(false);
         }
       }
     }
-    const timer = setTimeout(load, term ? 220 : 0);
+    const timer = setTimeout(() => void load(false), term && !selected ? 220 : 0);
     const poll = setInterval(() => {
       if (!document.hidden) void load();
     }, 30000);
@@ -274,7 +346,7 @@ export function ClientDesk({
       document.removeEventListener('visibilitychange', load);
       window.removeEventListener('focus', load);
     };
-  }, [query, selected, term, filter, sort, page, batch, onAccess]);
+  }, [query, selected, term, filter, sort, page, batch, historyPage, tick, onAccess]);
   const pending = queue?.filter((i) => i.state === 'Pending') ?? [];
   return (
     <section aria-label="Client directory" className="min-w-0 space-y-2 text-sm sm:space-y-3">
@@ -297,7 +369,14 @@ export function ClientDesk({
           </button>
         </p>
       ) : !rows ? (
-        <p role="status">Checking connections…</p>
+        <div role="status" className="space-y-3">
+          <span className="sr-only">Checking connections…</span>
+          <div aria-hidden className="h-11 rounded-xl bg-stone-100 dark:bg-stone-900" />
+          <div
+            aria-hidden
+            className="h-60 rounded-2xl bg-stone-100 dark:bg-stone-900 motion-safe:animate-pulse"
+          />
+        </div>
       ) : !queue ? (
         <div className="rounded-xl bg-harbor-50 p-4 text-harbor-900">
           <strong>Build a connected client list</strong>
@@ -322,6 +401,7 @@ export function ClientDesk({
                   const id = await desk(z.string().uuid().nullable(), 'create', { email });
                   if (!id) throw Error();
                   show(id);
+                  pick('');
                   next(0);
                   close();
                   notify('Invitation ready. Share the private link below.');
@@ -357,7 +437,7 @@ export function ClientDesk({
               </div>
             </form>
           )}
-          {(queue.length > 0 || batch > 0) && (
+          {!selected && (queue.length > 0 || batch > 0) && (
             <details
               key={newId}
               open={!!newId}
@@ -409,6 +489,8 @@ export function ClientDesk({
               <p role="status">Checking access…</p>
             ) : rows[0] ? (
               <Detail
+                historyPage={historyPage}
+                move={move}
                 pet={rows[0]}
                 active={active}
                 back={() => {
@@ -459,6 +541,9 @@ export function ClientDesk({
                       }}
                     >
                       <option value="">All pets</option>
+                      <option value="repeat">Repeat clients</option>
+                      <option value="today">Due today</option>
+                      <option value="past">Overdue</option>
                       <option value="new">No visits</option>
                       <option value="due">Date set</option>
                       <option value="eligible">No date yet</option>
@@ -506,6 +591,7 @@ export function ClientDesk({
                       <button
                         key={r.id}
                         onClick={() => {
+                          move(0);
                           pick(r.id);
                           say('');
                         }}
@@ -516,6 +602,11 @@ export function ClientDesk({
                           <span className="min-w-0 break-words">
                             <strong className="block text-lg leading-snug">{r.name}</strong>
                             {r.species} · {r.client || 'Owner not shared'}
+                            {r.client_days !== null && r.client_days >= 2 && (
+                              <span className="block font-semibold text-harbor-800 dark:text-harbor-100">
+                                Repeat client · {r.client_days} days
+                              </span>
+                            )}
                             {r.missing && (
                               <span className="block font-semibold">Owner reports missing</span>
                             )}
@@ -535,7 +626,16 @@ export function ClientDesk({
                           )}
                         </span>
                         <span>
-                          <span className={'block sm:sr-only ' + quiet}>Next service</span>
+                          <span
+                            className={
+                              'block ' +
+                              (r.due && r.due <= today()
+                                ? 'font-bold text-amber-900 dark:text-amber-200'
+                                : 'sm:sr-only ' + quiet)
+                            }
+                          >
+                            {r.due ? followup(r.due) : 'Next service'}
+                          </span>
                           {r.due ? (
                             <time
                               dateTime={r.due}
@@ -553,7 +653,8 @@ export function ClientDesk({
                     ))}
                   </div>
                   <p className={quiet}>
-                    Visits logged here · service dates are reminders, not bookings.
+                    Repeat clients have 2+ logged days across active linked pets here. Service dates
+                    are reminders.
                   </p>
                   {!overview && <Pages page={page} set={go} more={rows.length > 20} />}
                 </>

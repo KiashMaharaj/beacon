@@ -1,5 +1,6 @@
 'use client';
 
+import { Back } from '@/components/layout/Back';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -173,9 +174,9 @@ export default function WelcomePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-4 md:max-w-5xl md:px-10">
       <div className="flex items-center justify-between">
-        <Link href="/" aria-label="Beacon home">
+        <div className="flex items-center gap-1"><Back fallback="/"/><Link href="/" aria-label="Beacon home">
           <Wordmark />
-        </Link>
+        </Link></div>
         <ThemeToggle />
       </div>
 

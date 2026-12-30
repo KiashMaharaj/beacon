@@ -1,4 +1,5 @@
 'use client';
+import { Back } from '@/components/layout/Back';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useBeacon } from '@/lib/store';
@@ -48,9 +49,7 @@ export default function Invite() {
   }
   return (
     <main className="mx-auto max-w-lg space-y-5 px-5 py-16">
-      <Link href="/" className="font-bold">
-        Beacon · Private invitation
-      </Link>
+      <Back label="Beacon" fallback={signedIn?"/home":"/"}/>
       <h1 className="text-3xl font-extrabold">Review a pet record request</h1>
       <p>
         Use the exact email you gave the business. Confirm your email, then return to this tab or

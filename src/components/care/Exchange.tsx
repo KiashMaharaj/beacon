@@ -1,4 +1,5 @@
 'use client';
+import { Back } from '@/components/layout/Back';
 import { Offer } from './Connections';
 import { Followup } from './Followup';
 import { Workspace, type View } from './Workspace';
@@ -425,16 +426,7 @@ function Inbox({ business, owner }: { business: boolean; owner: string }) {
       }
     >
       {mode !== 'list' && (
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() => {
-            reset();
-            void load();
-          }}
-        >
-          {business ? '← Back to workspace' : '← Back to inbox'}
-        </Button>
+        <Back disabled={busy} label={business?'Back to workspace':'Back to inbox'} onBack={()=>{reset();void load()}}/>
       )}
       {message && (
         <p role="status" className="rounded-2xl bg-harbor-100 p-4 text-harbor-900">

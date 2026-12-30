@@ -1,4 +1,5 @@
 'use client';
+import { Back } from '@/components/layout/Back';
 import { useState, useEffect } from 'react';
 import { z } from 'zod';
 import Link from 'next/link';
@@ -42,9 +43,7 @@ export default function Connect() {
   }, []);
   return (
     <main className="mx-auto max-w-lg space-y-5 px-5 py-10 text-sm leading-relaxed">
-      <Link className={textLink} href="/">
-        Beacon
-      </Link>
+      <Back label="Beacon" fallback={signedIn?"/home":"/"}/>
       <h1 className="font-display text-2xl font-bold">Connect a pet</h1>
       {!ready || id === undefined ? (
         <p role="status">Checking account…</p>

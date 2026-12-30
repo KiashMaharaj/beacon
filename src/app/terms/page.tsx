@@ -1,3 +1,4 @@
+import { Back } from '@/components/layout/Back';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/Logo';
@@ -24,13 +25,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function TermsPage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-wrap items-center justify-between">
         <Link href="/">
           <Wordmark />
         </Link>
-        <Link href="/home" className="text-sm font-semibold text-beacon-600 dark:text-beacon-400">
-          Back to app
-        </Link>
+        <Back label="Back" fallback="/"/>
       </div>
 
       <h1 className="font-display text-3xl font-extrabold text-ink dark:text-cream-50">
