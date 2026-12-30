@@ -1,11 +1,7 @@
+import { PublicServices } from './PublicServices';
 import type { Metadata, Viewport } from 'next';
-import Script from 'next/script';
 import './globals.css';
-import { BeaconProvider } from '@/lib/store';
 import { ThemeScript } from '@/components/ThemeScript';
-import { PushListener } from '@/components/PushListener';
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import { siteUrl } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -139,23 +135,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-sans">
-        <BeaconProvider>{children}</BeaconProvider>
-        <PushListener />
-        <Analytics />
-        <SpeedInsights />
-        {/* Google Analytics (gtag.js) */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-02ESFJB4K1"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-02ESFJB4K1');
-          `}
-        </Script>
+        <PublicServices>{children}</PublicServices>
       </body>
     </html>
   );
