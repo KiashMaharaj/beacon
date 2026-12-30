@@ -69,6 +69,7 @@ export default function WelcomePage() {
     // Only internal destinations, never a user-supplied URL.
     setDestination(resolveDestination(params.get('next')));
     setResolved(true);
+    if (params.get('reason') === 'session') setInfo('Your session ended. Log in again to see pet photos.');
     const m = params.get('mode');
     if (m === 'login' || m === 'signup') setMode(m);
   }, []);

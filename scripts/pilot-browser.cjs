@@ -412,6 +412,26 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 
         console.log('PASS private photo draft, cancel, save, reload, detach');
       }
+      if(process.env.SESSION_QA){
+        const fake = [1,2].map(i=>({id:'00000000-0000-4000-8000-00000000000'+i,name:'Test pet '+i,kind:'missing',species:'dog',status:'active',has_photo:true,last_seen_at:new Date().toISOString(),created_at:new Date().toISOString()}));
+        await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**',r=>r.fulfill({json:fake,headers:{'access-control-allow-origin':'*'}}));
+        await page.route('https://pilot.invalid/rest/v1/sightings**',r=>r.fulfill({json:[],headers:{'access-control-allow-origin':'*'}}));
+        await page.route('**/api/report-photo/**',r=>r.fulfill({status:404,body:''}));
+        await page.goto(root+'/community');
+        await page.getByRole('button',{name:'Retry photo for Test pet 1'}).waitFor();
+        await page.getByRole('button',{name:'Retry photo for Test pet 2'}).waitFor();
+        let checks=0;
+        await page.route('https://pilot.invalid/auth/v1/user',r=>{
+          checks++;
+          return r.fulfill({status:403,json:{code:403,error_code:'session_not_found',msg:'Session not found'},headers:{'access-control-allow-origin':'*','x-supabase-api-version':'2024-01-01'}});
+        });
+        await page.getByRole('button',{name:'Retry photo for Test pet 1'}).click();
+        await page.waitForURL('**/welcome?mode=login&next=finder**');
+        assert.equal(checks,1);
+        await page.getByRole('button',{name:'Log in',exact:true}).first().waitFor();
+        console.log('PASS valid session retains retry, session_not_found returns to login with finder',new URL(page.url()).searchParams.get('reason'));
+        return;
+      }
       await page.goto(root+'/community');
       await click('Events');
       if(Date.now()<Date.parse('2027-01-23T20:00:00+02:00')){

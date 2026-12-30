@@ -1,8 +1,31 @@
 'use client';
 import { useState } from 'react';
+import { getBrowserClient } from '@/lib/supabase/client';
+import { loginPath } from '@/lib/destinations';
 import { cn } from '@/lib/cn';
 import type { Species } from '@/lib/types';
 import { SpeciesIllustration } from '@/components/illustrations/Pets';
+
+// An image error alone says nothing about access. Confirm with Auth before
+// prompting a member, sharing the check across simultaneously failing cards.
+let checking: Promise<void> | undefined;
+function checkPhotoSession(src: string) {
+  const path = location.pathname;
+  if (!src.startsWith('/api/report-photo/') ||
+      !['/community', '/nearby', '/home', '/profile'].includes(path) || checking) return;
+  const client = getBrowserClient();
+  if (!client) return;
+  checking = (async () => {
+    const { error } = await client.auth.getUser();
+    if (error?.name !== 'AuthSessionMissingError' && error?.code !== 'session_not_found') return;
+    // Supabase clears invalid sessions. Do not log out another device or
+    // redirect over a concurrent sign-in or a different page.
+    const { data } = await client.auth.getSession();
+    if (!data.session && location.pathname === path)
+      location.replace(loginPath(path) + '&reason=session');
+  })().catch(() => { /* Offline or unavailable: keep the ordinary photo retry. */ })
+    .finally(() => { checking = undefined; });
+}
 
 const speciesBg: Record<Species, string> = {
   dog: 'from-beacon-100 to-amber-200 dark:from-beacon-500/20 dark:to-amber-500/10',
@@ -76,6 +99,7 @@ function Picture({
         onError={() => {
           set('failed');
           onFailure?.();
+          checkPhotoSession(src);
         }}
         className={cn(
           'absolute inset-0 h-full w-full object-cover',
