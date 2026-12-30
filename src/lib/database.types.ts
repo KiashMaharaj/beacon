@@ -215,6 +215,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      branch_review: {Args:{op:string;item?:string;code?:string};Returns:Json};
       directory_logos: {Args:{op:string;places?:string[];pixels?:string|null};Returns:Json};
       account_setting: {Args:{op:string;val:string|null};Returns:Json};
       client_desk: { Args: {op:string;args:Json}; Returns: Json };

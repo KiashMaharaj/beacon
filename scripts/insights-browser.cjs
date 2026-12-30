@@ -60,7 +60,23 @@ const session = {
             id: "test",
             expires_at: Math.floor(Date.now() / 1000) + 120,
           };
-        else if (p.endsWith("/insights")) {
+        else if (p.endsWith("/branch_review")) {
+          assert.notEqual(width, 320);
+          const { op } = req.postDataJSON();
+          data =
+            op === "queue"
+              ? [
+                  {
+                    id: "fixture",
+                    business: "Fictional Clinic",
+                    town: "Durban",
+                    branch: "za-vetcare-sherwood",
+                    sector: "Clinic",
+                    submitted: new Date().toISOString(),
+                  },
+                ]
+              : true;
+        } else if (p.endsWith("/insights")) {
           let { op } = req.postDataJSON();
           if (op === "accept") data = true;
           else if (op === "read") {
@@ -153,6 +169,25 @@ const session = {
             .textContent.replace(/\D/g, "") === "1519",
       );
       assert.equal(assets, 1);
+      const review = page.getByText("Business verification", { exact: true });
+      assert.equal(await review.count(), width === 320 ? 0 : 1);
+      if (width !== 320) {
+        await review.click();
+        await page.getByText(/Fictional Clinic/).click();
+        await page.getByLabel("Private branch code").waitFor();
+        await shot("review");
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await page.getByText("Approve for 90 days").click();
+        assert(
+          await page
+            .getByLabel("Private branch code")
+            .evaluate((e) => !e.validity.valid),
+        );
+      }
       denied = true;
       await page.getByText("Refresh", { exact: true }).click();
       await page.getByText("Access denied").waitFor();

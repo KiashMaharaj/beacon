@@ -61,6 +61,61 @@ insert into verified_places values('listing',now()+interval '1 day'),('old',now(
   assert.equal(await call(), null);
   assert.equal(await call("accept", token), true);
   assert.equal(await call("accept", token), null);
+  await db.exec(
+    "reset role;" +
+      require("fs").readFileSync("supabase/ops/branch_review.sql", "utf8"),
+  );
+  const branch = async (op, item = "", code = "") =>
+    (
+      await db.query("select public.branch_review($1,$2,$3) v", [
+        op,
+        item,
+        code,
+      ])
+    ).rows[0].v;
+  await as("anon");
+  await assert.rejects(branch("mine"));
+  await as(2);
+  await db.exec(
+    "insert into public.provider_profiles(business,sector,role,town) values ('Example','Clinic','Owner','Test')",
+  );
+  assert.equal(await branch("apply", "unknown"), null);
+  const testID = require("../public/places.json").find(
+    (x) => x[4] === "Vets",
+  )[0];
+  const initial = await branch("apply", testID);
+  assert(initial.proof);
+  assert.equal(await branch("queue", "0", "Pending"), null);
+  assert.equal(await branch("approve", initial.id, initial.proof), null);
+  assert.equal((await branch("withdraw", initial.id)).state, "Withdrawn");
+  const second = await branch("apply", testID);
+  await as(0);
+  assert(await branch("decline", second.id));
+  await as(2);
+  const third = await branch("apply", testID);
+  await as(1);
+  assert.equal(await branch("queue", "0", "Pending"), null);
+  assert.equal(await branch("approve", third.id, third.proof), null);
+  await as(0);
+  const pending = await branch("queue", "0", "Pending");
+  assert.equal(pending.length, 1);
+  assert(!JSON.stringify(pending).includes(third.proof));
+  assert.equal(await branch("approve", third.id, "bad"), null);
+  assert(await branch("approve", third.id, third.proof));
+  assert.equal(await branch("approve", third.id, third.proof), null);
+  assert.equal((await call()).verifiedBusinesses, 1);
+  await as(2);
+  assert.equal((await branch("mine")).state, "Approved");
+  assert.equal(await branch("revoke", third.id), null);
+  await as(0);
+  assert(await branch("revoke", third.id));
+  assert.equal((await call()).verifiedBusinesses, 0);
+  await as(2);
+  assert.equal((await branch("mine")).state, "Revoked");
+  await as(1);
+  console.log(
+    "PASS private review, withdraw, decline, proof, approval, replay and revocation",
+  );
   let analyst = await call();
   assert.equal(analyst.owner, false);
   assert.deepEqual(analyst.team, []);

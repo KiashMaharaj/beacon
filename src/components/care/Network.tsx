@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
+import {BranchApplication} from './Branch'
 import Link from 'next/link';
 import { getBrowserClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Field';
-import { normal, type Venue } from '@/lib/discovery';
+
+
 import type { RequestRow } from '@/lib/intake';
 
 type State = {
@@ -64,24 +65,9 @@ const warning = (
 );
 export function NetworkSettings({ business = false }: { business?: boolean }) {
   const { state, act, busy, error } = useNetwork();
-  const [places, setPlaces] = useState<Venue[]>([]);
-  const [query, setQuery] = useState('');
-  const [failed, setFailed] = useState(false);
-  const [search, setSearch] = useState(false);
-  useEffect(() => {
-    if (!search || places.length) return;
-    const ctrl = new AbortController();
-    fetch('/places.json', { signal: ctrl.signal })
-      .then((r) => r.json())
-      .then((p) => setPlaces(p))
-      .catch(() => {
-        if (!ctrl.signal.aborted) setFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [search, places.length]);
   if (!state) return error ? warning : null;
   const key = business ? 'provider' : 'owner';
-  const selected = places.find((v) => v[0] === state.suggestion);
+
   return (
     <section className="my-2 space-y-3 rounded-2xl border border-harbor-100 p-4 text-sm dark:border-stone-700">
       <h2 className="font-bold">
@@ -89,72 +75,8 @@ export function NetworkSettings({ business = false }: { business?: boolean }) {
       </h2>
       {business && (
         <>
-          <p>
-            {state.verified
-              ? 'Verified Beacon listing · ' + state.verified
-              : state.suggestion
-                ? 'Private suggestion · Awaiting independent review'
-                : 'No verified listing yet'}
-          </p>
-          <details onToggle={(e) => setSearch(e.currentTarget.open)}>
-            <summary className="font-semibold">Match a directory listing</summary>
-            <p>
-              Suggest your own location for review. This never grants ownership or changes the
-              public directory.
-            </p>
-            {selected && (
-              <p role="status" className="py-2 font-bold">
-                Suggested · {selected[1]} · {selected[5]}
-              </p>
-            )}
-            <Input
-              aria-label="Find business"
-              placeholder="Business name or area"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              maxLength={80}
-            />
-            {failed ? (
-              <p role="alert">Directory unavailable</p>
-            ) : !places.length ? (
-              <p>Loading places…</p>
-            ) : normal(query).length >= 3 ? (
-              (() => {
-                const matches = places
-                  .filter(
-                    (v) =>
-                      !['Parks', 'Dog parks'].includes(v[4]) &&
-                      normal(v[1] + ' ' + v[5]).includes(normal(query)),
-                  )
-                  .slice(0, 6);
-                return matches.length ? (
-                  matches.map((v) => (
-                    <button
-                      className="block min-h-12 w-full border-b py-2 text-left"
-                      key={v[0]}
-                      disabled={busy}
-                      onClick={() => void act('suggest', v[0])}
-                    >
-                      Suggest {v[1]} · {v[5]}
-                    </button>
-                  ))
-                ) : (
-                  <p>No matching listings. You can still use the inbox.</p>
-                );
-              })()
-            ) : (
-              <p>Type at least three characters.</p>
-            )}
-            {state.suggestion && (
-              <button
-                className="min-h-11 underline"
-                disabled={busy}
-                onClick={() => void act('suggest', '')}
-              >
-                Withdraw suggestion
-              </button>
-            )}
-          </details>
+          <BranchApplication verified={state.verified}/>
+          {state.suggestion&&<p>Your earlier private suggestion is saved. Submit a review request to confirm the branch. <button disabled={busy} onClick={()=>void act('suggest','')}>Withdraw suggestion</button></p>}
         </>
       )}
       <label className="flex min-h-11 items-center gap-3 font-bold">
