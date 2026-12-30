@@ -7,8 +7,11 @@ import {
   isSupabaseConfigured,
 } from "@/lib/config";
 import { directory, group, publicReport, type Place } from "@/lib/coverage";
+import type {Json} from '@/lib/database.types'
+import dynamic from 'next/dynamic'
 import Reviews from "./Reviews";
 import s from "./ops.module.css";
+const Events=dynamic(()=>import('../community/Events'))
 
 type Snapshot = {
   owner: boolean;
@@ -327,6 +330,11 @@ export default function Dashboard() {
         })
       : null,
   );
+  const [moderate,setModerate]=useState(false)
+  const eventCall=useCallback(async(op:string,args:Json)=>{
+    const r=await client?.rpc('events',{op,args})
+    return r?.error?null:r?.data
+  },[client])
   const review = useCallback(
     async (op: string, item: string, code: string) => {
       if (!client) throw Error();
@@ -500,6 +508,7 @@ export default function Dashboard() {
                     {open && <Reviews call={review} />}
                   </details>
                 )}
+                {data.owner&&<details onToggle={e=>setModerate(e.currentTarget.open)}><summary>Event moderation</summary>{moderate&&<Events review={eventCall}/>}</details>}
                 <Summary d={data} />
                 {data.owner && (
                   <details>

@@ -60,6 +60,11 @@ const session = {
             id: "test",
             expires_at: Math.floor(Date.now() / 1000) + 120,
           };
+        else if(p.endsWith("/events")){
+          assert.notEqual(width,320);
+          const {op}=req.postDataJSON();
+          data=op==="review"?[{id:"event",title:"Fictional Park Day",venue:"Example Hall",starts:new Date(Date.now()+604800000).toISOString(),state:"Pending"}]:true;
+        }
         else if (p.endsWith("/branch_review")) {
           assert.notEqual(width, 320);
           const { op } = req.postDataJSON();
@@ -187,6 +192,15 @@ const session = {
             .getByLabel("Private branch code")
             .evaluate((e) => !e.validity.valid),
         );
+      }
+      const moderation=page.getByText("Event moderation",{exact:true});
+      assert.equal(await moderation.count(),width===320?0:1);
+      if(width!==320){
+        await moderation.click();
+        await page.getByText("Fictional Park Day").waitFor();
+        page.once("dialog",d=>d.accept());
+        await page.getByText("Approve",{exact:true}).click();
+        await page.getByText("Event updated.").waitFor();
       }
       denied = true;
       await page.getByText("Refresh", { exact: true }).click();

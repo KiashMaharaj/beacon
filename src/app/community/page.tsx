@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useBeacon } from '@/lib/store';
@@ -12,6 +13,7 @@ import { Card } from '@/components/ui/Card';
 import { CelebrationBurst } from '@/components/illustrations/Scenery';
 import { ChevronRightIcon } from '@/components/ui/icons';
 
+const Events=dynamic(()=>import('./Events'),{loading:()=> <p role="status">Loading events…</p>});
 const tips = [
   [
     'How can I help with a sighting?',
@@ -88,9 +90,9 @@ function HomeContent() {
       <div
         role="group"
         aria-label="Community sections"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
+        className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
       >
-        {['Lost & found', 'Care guides', 'Questions', 'Moments'].map((k) => (
+        {['Lost & found', 'Care guides', 'Questions', 'Moments', 'Events'].map((k) => (
           <button
             key={k}
             className={
@@ -202,6 +204,7 @@ function HomeContent() {
           )}
         </>
       )}
+      {tab === 'Events' && <Events />}
       {tab === 'Care guides' && <Guides />}
       {tab === 'Questions' && (
         <section className="mt-5 text-sm">
