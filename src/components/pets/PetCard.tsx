@@ -14,8 +14,10 @@ export function PetCard({
   report,
   className,
   priority,
+  preview,
 }: {
   priority?: boolean;
+  preview?: string | null;
   report: PetReport;
   className?: string;
 }) {
@@ -40,8 +42,8 @@ export function PetCard({
           <PetPhoto
             key={attempt}
             priority={priority}
-            onFailure={() => setFailed(true)}
-            photoUrl={report.photoUrl?.startsWith('/api/report-photo/') && !report.photoUrl.includes('?')
+            onFailure={() => preview && !attempt ? retry(1) : setFailed(true)}
+            photoUrl={attempt === 0 && preview !== undefined ? preview : report.photoUrl?.startsWith('/api/report-photo/') && !report.photoUrl.includes('?')
               ? report.photoUrl + '?view=card' : report.photoUrl}
             species={report.species}
             alt={title}

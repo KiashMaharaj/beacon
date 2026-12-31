@@ -222,6 +222,7 @@ export interface Database {
       client_desk: { Args: {op:string;args:Json}; Returns: Json };
       pet_connections: { Args: {op:string;target:string|null;pet:string|null;consent:Json;pg:number}; Returns: Json };
       provider_workspace: { Args: {section:string;term:string;status_filter:string;page_number:number}; Returns: Json };
+      member_report_cards: { Args: { targets: string[] }; Returns: Json };
       community_reports: { Args: {target?:string;before_time?:string;before_id?:string}; Returns: (Database['public']['Tables']['pet_reports']['Row'] & {has_photo:boolean})[] };
       report_contact: {Args:{target:string};Returns:{pref:'phone'|'email';value:string}|null};
       visit_history: { Args: {before_id?:string}; Returns: Json };
