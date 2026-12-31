@@ -23,7 +23,7 @@ const date = new Intl.DateTimeFormat('en-ZA', {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
-function Featured() {
+function useFeatureWindow() {
   const [visible, set] = useState(false);
   useEffect(() => {
     const check = () =>
@@ -32,6 +32,9 @@ function Featured() {
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
   }, []);
+  return visible;
+}
+function Featured() {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const dismiss = () => {
@@ -51,8 +54,8 @@ function Featured() {
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [visible]);
-  if (!visible) return null;
+  }, []);
+
   return (
     <article className="overflow-hidden rounded-3xl bg-harbor-900 text-white">
       <div className="flex items-center gap-4 p-4 sm:gap-6 sm:p-6">
@@ -252,6 +255,13 @@ export default function Events({ review }: { review?: Call }) {
       refresh((n) => n + 1);
     }
   }
+  const hasFeature =
+    useFeatureWindow() &&
+    mode === 'list' &&
+    page === 0 &&
+    match(
+      'Westville Durban KwaZulu-Natal KZN Chiltern Park Padel Ace Pitlochry Road',
+    );
   const listings = rows?.slice(0, 10);
   const visible =
     mode === 'list'
@@ -299,6 +309,51 @@ export default function Events({ review }: { review?: Call }) {
           Reload
         </button>
       </div>
+      {mode === 'list' && (
+        <>
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              go(0);
+              search(area.trim());
+            }}
+          >
+            <label className="min-w-0 grow font-semibold">
+              Where do you want to go?
+              <input
+                className={field}
+                type="search"
+                maxLength={60}
+                placeholder="Search town or venue"
+                value={area}
+                onChange={(e) => filter(e.target.value)}
+              />
+            </label>
+            <button className="min-h-12 rounded-xl bg-harbor-900 px-4 font-bold text-white">
+              Search
+            </button>
+          </form>
+          <div className="flex items-center justify-between gap-2 text-ink-soft dark:text-stone-300">
+            <span>
+              {query || 'All areas'} ·{' '}
+              {media ? 'No GPS needed' : 'Matches on this page only'}
+            </span>
+            {query && (
+              <button
+                className={control + ' shrink-0'}
+                onClick={() => {
+                  filter('');
+                  search('');
+                  go(0);
+                }}
+              >
+                All areas
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {!review && (
         <details className="rounded-2xl bg-harbor-50 px-4 pb-1 dark:bg-white/10">
           <summary className="cursor-pointer min-h-11 font-bold py-3">
@@ -441,55 +496,7 @@ export default function Events({ review }: { review?: Call }) {
           </form>
         </details>
       )}
-      {mode === 'list' && (
-        <>
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              go(0);
-              search(area.trim());
-            }}
-          >
-            <label className="min-w-0 grow font-semibold">
-              Find your area
-              <input
-                className={field}
-                type="search"
-                maxLength={60}
-                placeholder="Town or venue"
-                value={area}
-                onChange={(e) => filter(e.target.value)}
-              />
-            </label>
-            <button className="min-h-12 rounded-xl bg-harbor-900 px-4 font-bold text-white">
-              Search
-            </button>
-          </form>
-          <div className="flex items-center justify-between gap-2">
-            <span>
-              {query || 'All areas'} ·{' '}
-              {media ? 'No GPS needed' : 'Matches on this page only'}
-            </span>
-            {query && (
-              <button
-                className={control + ' shrink-0'}
-                onClick={() => {
-                  filter('');
-                  search('');
-                  go(0);
-                }}
-              >
-                All areas
-              </button>
-            )}
-          </div>
-          {page === 0 &&
-            match(
-              'Westville Durban KwaZulu-Natal KZN Chiltern Park Padel Ace Pitlochry Road',
-            ) && <Featured />}
-        </>
-      )}
+      {mode === 'list' && <>{hasFeature && <Featured />}</>}
       {review && (
         <p>
           Confirm the event independently. Reject private addresses, contact
@@ -497,17 +504,28 @@ export default function Events({ review }: { review?: Call }) {
           time.
         </p>
       )}
-      <p role="status">{notice}</p>
+      <p role="status" className="empty:hidden">
+        {notice}
+      </p>
       {failed ? (
         <p role="alert">Listings unavailable. Try reloading.</p>
       ) : !rows ? (
         <p role="status">Loading events…</p>
       ) : !visible?.length ? (
-        <p>
-          {mode === 'list'
-            ? 'No other matches on this page.'
-            : 'No events on this page.'}
-        </p>
+        mode === 'list' ? (
+          !hasFeature && (
+            <p
+              role="status"
+              className="rounded-xl bg-stone-100 p-4 dark:bg-white/5"
+            >
+              {query
+                ? 'No events here on this page. Try another town or choose All areas.'
+                : 'No upcoming events on this page.'}
+            </p>
+          )
+        ) : (
+          <p>No events on this page.</p>
+        )
       ) : (
         visible.map((r, i) => (
           <article key={r.id} className="border-t border-current/20 py-3">
@@ -515,13 +533,48 @@ export default function Events({ review }: { review?: Call }) {
               (!i || town(visible[i - 1].venue) !== town(r.venue)) && (
                 <h2 className="mb-2 text-lg font-bold">{town(r.venue)}</h2>
               )}
-            <p>
-              {date.format(new Date(r.starts))} SAST · {r.state}
-            </p>
-            <h3 className="font-bold text-base">{r.title}</h3>
-            <p>{r.venue}</p>
-            {r.summary && <p className="mt-2">{r.summary}</p>}
-            {r.cover && <Cover data={r.cover} />}
+            {mode === 'list' ? (
+              <div className="overflow-hidden rounded-2xl border border-current/10 p-3 sm:p-4">
+                <div className="flex items-center gap-3">
+                  {r.cover && (
+                    <div className="w-1/3 max-w-44 shrink-0">
+                      <Cover data={r.cover} />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <time
+                      dateTime={r.starts}
+                      className="text-xs font-bold text-harbor-800 dark:text-harbor-100"
+                    >
+                      {date.format(new Date(r.starts))} SAST
+                    </time>
+                    <h3 className="my-1 text-base font-bold leading-tight">
+                      {r.title}
+                    </h3>
+                    <p>{r.venue}</p>
+                  </div>
+                </div>
+                {r.summary && (
+                  <details className="mt-2 border-t border-current/10">
+                    <summary className="min-h-11 cursor-pointer py-3 font-bold">
+                      Event details
+                      <span className="sr-only"> for {r.title}</span>
+                    </summary>
+                    <p>{r.summary}</p>
+                  </details>
+                )}
+              </div>
+            ) : (
+              <>
+                <p>
+                  {date.format(new Date(r.starts))} SAST · {r.state}
+                </p>
+                <h3 className="font-bold text-base">{r.title}</h3>
+                <p>{r.venue}</p>
+                {r.summary && <p className="mt-2">{r.summary}</p>}
+                {r.cover && <Cover data={r.cover} />}
+              </>
+            )}
             {mode === 'review' && (
               <>
                 <button
