@@ -473,10 +473,39 @@ export function Controls({
           </Button>
         </div>
       )}
+      {!owner && !row.due && (
+        <section className="space-y-2 rounded-xl bg-stone-100 p-3 dark:bg-stone-900">
+          <h4 className="font-bold">Service follow-up</h4>
+          {!row.service ? (
+            <p>The owner can allow service reminders in My providers → Sharing preferences.</p>
+          ) : !canPost ? (
+            <p>Posting is paused. Check your plan in Settings.</p>
+          ) : (
+            <fieldset className="space-y-2" disabled={busy}>
+              <label className="block">
+                Follow-up date (South Africa)
+                <input
+                  className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-current/20 bg-transparent px-2"
+                  type="date"
+                  value={date}
+                  min={today}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+              <p>
+                In-app only · within 90 days. One per pet each week, up
+                to 20 per business per day.
+              </p>
+              <Button size="sm" disabled={!date || date < today} onClick={() => act('send')}>
+                Post service reminder
+              </Button>
+            </fieldset>
+          )}
+        </section>
+      )}
       <details>
         <summary className="cursor-pointer py-3 font-semibold">
-          {owner ? 'Sharing preferences' : 'Manage connection'} · reminders{' '}
-          {row.service ? 'on' : 'off'}
+          {owner ? 'Sharing preferences · reminders ' + (row.service ? 'on' : 'off') : 'Manage connection'}
         </summary>
         <fieldset disabled={busy} className="space-y-3">
           {owner ? (
@@ -507,29 +536,6 @@ export function Controls({
             </>
           ) : (
             <>
-              {canPost && row.service && !row.due ? (
-                <>
-                  <label className="block">
-                    Follow-up date (South Africa)
-                    <input
-                      className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-current/20 bg-transparent px-2"
-                      type="date"
-                      value={date}
-                      min={today}
-                      onChange={(e) => set(e.target.value)}
-                    />
-                  </label>
-                  <p>
-                    Appears in My providers. Choose a date within 90 days. One per pet each week, up
-                    to 20 per business per day.
-                  </p>
-                  <Button size="sm" disabled={!date || date < today} onClick={() => act('send')}>
-                    Post service reminder
-                  </Button>
-                </>
-              ) : (
-                !row.service && <p>The owner has not enabled service reminders.</p>
-              )}
               <Button size="sm" variant="ghost" onClick={() => act('disconnect')}>
                 End connection
               </Button>

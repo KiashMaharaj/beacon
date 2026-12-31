@@ -141,6 +141,12 @@ function Review({ owner, id, switchUser }: { owner: string; id: string; switchUs
         <p role="status" className="text-lg font-bold">
           {done}
         </p>
+        {done === 'Pet connected' && (
+          <div className="space-y-2">
+            <p>Service reminders are off. To receive dates in Beacon, open Sharing preferences in My providers.</p>
+            <p className="text-sm">You can unlink there at any time. Revoke separate record access in My record requests.</p>
+          </div>
+        )}
         <Link className={textLink} href="/providers">
           My providers · permissions and reminders →
         </Link>

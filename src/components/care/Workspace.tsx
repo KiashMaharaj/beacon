@@ -170,6 +170,11 @@ export function Workspace({
           <h2 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{profile.business}</h2>
           <p className={muted}>
             {profile.sector} · {profile.town} · {profile.role}
+            {(overview || directory) && verified && (
+              <span className="block font-semibold text-harbor-800 dark:text-harbor-100">
+                Verified branch
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -220,7 +225,7 @@ export function Workspace({
             Suggest a Discover match below. Your Maps link in Business settings is a shortcut only.
             Independent verification unlocks QR connections and visit confirmations.
           </p>
-          <details className="border-y dark:border-stone-700">
+          <details className="border-y dark:border-stone-700" key={growth ? "settings" : "closed"} open={growth && verified === false}>
             <summary className="cursor-pointer py-3 text-sm font-bold">
               Manage listing &amp; visits
             </summary>
