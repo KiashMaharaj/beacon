@@ -5,7 +5,7 @@ import { PetCard } from '@/components/pets/PetCard';
 import type { PetReport } from '@/lib/types';
 
 // Mounted only for the first visible pair. No shared or persisted thumbnail state.
-export function ReportPair({ reports }: { reports: PetReport[] }) {
+export function ReportPair({ reports, compact = false }: { reports: PetReport[]; compact?: boolean }) {
   const ids = reports.filter(r => r.photoUrl === '/api/report-photo/' + r.id).map(r => r.id).join(',');
   const [photos, set] = useState<Record<string, string> | null>(null);
   useEffect(() => {
@@ -53,7 +53,7 @@ export function ReportPair({ reports }: { reports: PetReport[] }) {
     };
   }, [ids]);
   return <>{reports.map(r => (
-    <PetCard key={r.id} priority report={r}
+    <PetCard key={r.id} compact={compact} priority report={r}
       preview={r.photoUrl === '/api/report-photo/' + r.id ? (photos === null ? null : photos[r.id]) : undefined} />
   ))}</>;
 }

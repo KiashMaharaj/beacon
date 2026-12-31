@@ -15,7 +15,9 @@ export function PetCard({
   className,
   priority,
   preview,
+  compact = false,
 }: {
+  compact?: boolean;
   priority?: boolean;
   preview?: string | null;
   report: PetReport;
@@ -28,6 +30,55 @@ export function PetCard({
     (report.kind === 'found'
       ? `Found ${speciesLabel(report.species).toLowerCase()}`
       : 'Unnamed pet');
+  const photo = (
+    <PetPhoto
+      key={attempt}
+      priority={priority}
+      onFailure={() => preview && !attempt ? retry(1) : setFailed(true)}
+      photoUrl={attempt === 0 && preview !== undefined ? preview : report.photoUrl?.startsWith('/api/report-photo/') && !report.photoUrl.includes('?')
+        ? report.photoUrl + '?view=card' : report.photoUrl}
+      species={report.species}
+      alt={title}
+      rounded="rounded-none"
+      className="transition-transform duration-500 group-hover:scale-105"
+    />
+  );
+  if (compact) {
+    const missing = report.kind === 'missing';
+    return (
+      <article className="flex min-w-0 items-center gap-2">
+        <Link
+          href={`/pets/${report.id}`}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2 focus-visible:ring-2 focus-visible:ring-harbor-500"
+        >
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl">{photo}</div>
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-x-2 text-xs">
+              <span className={missing ? 'font-bold text-orange-800 dark:text-orange-200' : 'font-bold text-harbor-800 dark:text-harbor-100'}>
+                {missing ? 'Missing' : 'Found'}
+              </span>
+              <span>{speciesLabel(report.species)}</span>
+            </p>
+            <h3 className="truncate text-base font-bold">{title}</h3>
+            <p className="truncate text-sm text-ink-soft dark:text-stone-300">
+              {report.location?.label || 'Area unavailable'}
+            </p>
+          </div>
+        </Link>
+        {failed && report.photoUrl && (
+          <button
+            type="button"
+            aria-label={'Retry photo for ' + title}
+            className="min-h-11 text-sm font-bold underline"
+            onClick={() => { setFailed(false); retry(n => n + 1); }}
+          >
+            Retry
+          </button>
+        )}
+        <ShareButton report={report} className="shrink-0 bg-harbor-50 text-harbor-900 hover:bg-harbor-100 focus-visible:ring-harbor-500 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
+      </article>
+    );
+  }
   return (
     <div className={cn('relative h-full', className)}>
       <Link
@@ -39,17 +90,7 @@ export function PetCard({
         )}
       >
         <div className="relative aspect-[4/3] shrink-0 overflow-hidden">
-          <PetPhoto
-            key={attempt}
-            priority={priority}
-            onFailure={() => preview && !attempt ? retry(1) : setFailed(true)}
-            photoUrl={attempt === 0 && preview !== undefined ? preview : report.photoUrl?.startsWith('/api/report-photo/') && !report.photoUrl.includes('?')
-              ? report.photoUrl + '?view=card' : report.photoUrl}
-            species={report.species}
-            alt={title}
-            rounded="rounded-none"
-            className="transition-transform duration-500 group-hover:scale-105"
-          />
+          {photo}
           <div className="absolute left-2.5 top-2.5">
             <StatusBadge report={report} overlay />
           </div>
