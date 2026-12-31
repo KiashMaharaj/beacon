@@ -379,10 +379,10 @@ export function ClientDesk({
         </div>
       ) : !queue ? (
         <div className="rounded-xl bg-harbor-50 p-4 text-harbor-900">
-          <strong>Build a connected client list</strong>
-          <p>
-            Match your listing in Settings. Once independently verified, invite clients by QR or
-            private link, open a connected pet to log a visit and follow up when the owner opts in.
+          <strong>Branch verification required</strong>
+          <p className="mt-1 text-sm leading-relaxed">
+            Choose your branch in Discover through Settings. If you’ve already submitted a match,
+            wait for Beacon to verify it. Then you can invite clients by QR or private link.
           </p>
           <button className={textLink + ' mr-4 dark:!text-harbor-800'} onClick={settings}>
             Check listing
