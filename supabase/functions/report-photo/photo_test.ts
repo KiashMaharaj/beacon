@@ -126,3 +126,47 @@ Deno.test('16 MP baseline camera frames only, either orientation', () => {
     assert.throws(() => clean(input(name)));
   }
 });
+Deno.test('private card hit, replacement, closure and failed cache writes', async () => {
+  for (const name of ['camera-high','portrait16']) {
+    const src=input(name);
+    let stored='', downloads=0, mode='ok', step=0;
+    const send = (async (url:string, init:RequestInit)=>{
+      const json=Response.json;
+      if(url.endsWith('/auth/v1/user')) return json({id,email_confirmed_at:mode!=='expired'});
+      if(url.includes('/community_reports?'))return json(mode==='revoke'&&++step===2?[]:[{id,has_photo:true}]);
+      if(url.includes('/pet_reports?'))return json([{reporter_id:owner,photo_url:locator}]);
+      if(url.endsWith('/private_report_card')){
+        const {expected,payload}=JSON.parse(String(init.body));
+        if(expected && mode==='replace')return json(null);
+        if(payload && mode==='fail')return new Response(null,{status:503});
+        if(payload)stored=payload;
+        return json({stamp:'a',jpg:expected?null:stored});
+      }
+      downloads++;
+      return new Response(src);
+    }) as unknown as typeof fetch;
+    const run=handler(base,'anon','service',clean,send,raw=>clean(raw,480));
+    const call=async(m:string,status=200)=>{
+      mode=m;step=0;
+      const start=performance.now();
+      const r=await run(new Request(base+'?id='+id+'&kind=report&view=card',{method:'POST',headers:{authorization:'Bearer fixture'}}));
+      assert.equal(r.status,status);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      const out=new Uint8Array(await r.arrayBuffer());
+      const ms=performance.now()-start;
+      if(status===200){
+        const {width,height}=imageSize(out);
+        assert.equal(Math.max(width,height),480);
+        assert(!/Exif|private fixture|ICC_PROFILE/.test(new TextDecoder().decode(out)));
+      } else assert.equal(out.length,0);
+      return [ms,out.length];
+    };
+    const [cold,size]=await call('cold');
+    const warm=[];
+    for(let i=0;i<5;i++)warm.push((await call('warm'))[0]);
+    console.log('BENCH',name,src.length,size,Math.round(cold),warm.sort((a,b)=>a-b)[2]);
+    await call('replace',404);await call('revoke',404);await call('expired',404);
+    assert.equal(downloads,1);
+    stored='';await call('fail');assert.equal(stored,'');
+  }
+});

@@ -17,8 +17,9 @@ export async function GET(req: Request, { params: { id } }: { params: { id: stri
     const token = (await client.auth.getSession()).data.session?.access_token;
     if (!token) return unavailable();
     const kind = new URL(req.url).searchParams.has('sighting') ? 'sighting' : 'report';
+    const card = kind === 'report' && new URL(req.url).searchParams.get('view') === 'card';
     const response = await fetch(
-      supabaseUrl + '/functions/v1/report-photo?id=' + id + '&kind=' + kind,
+      supabaseUrl + '/functions/v1/report-photo?id=' + id + '&kind=' + kind + (card ? '&view=card' : ''),
       {
         method: 'POST',
         headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + token },
@@ -35,7 +36,7 @@ export async function GET(req: Request, { params: { id } }: { params: { id: stri
     // Only resize an already authorised, metadata-stripped derivative. No
     // persistence, upstream URL override, extra storage access or raw uploads.
     let output = bytes;
-    if (kind === 'report' && new URL(req.url).searchParams.get('view') === 'card' && bytes.length > 65536) {
+    if (card && response.headers.get('x-beacon-card') !== '480' && bytes.length > 65536) {
       try {
         const { default: sharp } = await import('sharp');
         const small = await sharp(bytes, { limitInputPixels: 1440000 })
