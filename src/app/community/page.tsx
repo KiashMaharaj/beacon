@@ -173,29 +173,29 @@ function HomeContent() {
       }
     >
       <div hidden={!!tab}>
-        <section className="mt-3 rounded-3xl bg-harbor-900 p-4 text-white sm:p-6">
+        <section className="pt-1">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-xl font-bold">Lost &amp; found</h2>
+            <h2 className="font-display text-lg font-bold">Lost &amp; found</h2>
             <button
-              className="min-h-11 text-sm underline underline-offset-4"
+              className="min-h-11 text-sm font-bold underline underline-offset-4"
               onClick={open(0)}
             >
               All reports
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-center text-sm font-bold">
+          <div className="grid grid-cols-2 gap-2 text-center text-sm font-bold">
             <Link
               href="/report/missing"
-              className="rounded-xl bg-orange-100 py-3 text-orange-950"
+              className="grid min-h-11 place-items-center rounded-xl bg-orange-100 text-orange-950"
             >
               Report missing
             </Link>
-            <Link href="/report/found" className="rounded-xl bg-white/15 py-3">
+            <Link href="/report/found" className="grid min-h-11 place-items-center rounded-xl bg-harbor-800 text-white dark:bg-harbor-100 dark:text-harbor-900">
               Found a pet
             </Link>
           </div>
-          <details className="mt-1 text-sm leading-relaxed">
-            <summary className="cursor-pointer py-3 font-semibold">
+          <details className="text-sm leading-relaxed">
+            <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
               What to do if your pet goes missing
             </summary>
             <ol className="list-decimal space-y-2 pb-2 pl-5">
@@ -232,7 +232,7 @@ function HomeContent() {
         {feedLoading && !reports.length ? (
           <div
             role="status"
-            className="mt-3 h-28 rounded-2xl bg-harbor-100/30 p-4"
+            className="min-h-[190px] sm:min-h-28 rounded-2xl bg-harbor-100/30 p-4"
           >
             Loading reports…
           </div>
@@ -244,19 +244,19 @@ function HomeContent() {
             Retry reports
           </button>
         ) : nearby.length > 0 && !tab ? (
-          <section className="mt-4">
-            <h2 className="mb-2 text-sm font-bold">
+          <section className="border-y border-current/10 py-1">
+            <h2 className="pt-1 text-xs font-semibold text-ink-soft dark:text-stone-300">
               {nearby[0]?.local
                 ? 'Your alert areas first'
                 : 'Recent active reports'}
             </h2>
-            <div className="grid grid-cols-2 gap-3">
-              <ReportPair key={JSON.stringify([user.id, nearby.slice(0, 2).map(r => [r.id, r.updatedAt, r.photoUrl])])}
+            <div className="grid divide-y divide-current/10 sm:grid-cols-2 sm:gap-6 sm:divide-y-0">
+              <ReportPair compact key={JSON.stringify([user.id, nearby.slice(0, 2).map(r => [r.id, r.updatedAt, r.photoUrl])])}
                   reports={nearby.slice(0, 2)} />
             </div>
           </section>
         ) : null}
-        <section className="my-5">
+        <section className="mb-4 mt-1">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold">Upcoming events</h2>
             <button
@@ -267,34 +267,31 @@ function HomeContent() {
               View all
             </button>
           </div>
-          <p className="mb-2 text-sm">
-            Find a local gathering or submit one for review.
-          </p>
           <button
             onClick={open(1)}
-            className="mt-1 flex min-h-28 w-full items-center gap-4 rounded-2xl bg-harbor-50 p-3 text-left dark:bg-white/10"
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-harbor-50 p-2.5 text-left dark:bg-white/10"
           >
             {featured ? (
               <>
                 <Image
                   src="/padel-paws-jan-2027.jpg"
                   alt=""
-                  width={72}
-                  height={128}
-                  className="rounded-lg"
+                  width={54}
+                  height={96}
+                  className="h-24 w-[54px] shrink-0 rounded-lg"
                 />
                 <span className="min-w-0">
                   <span className="text-xs font-bold text-harbor-800 dark:text-harbor-100">
                     23 JAN 2027 · 15:00 SAST
                   </span>
-                  <strong className="my-1 block">
+                  <strong className="my-0.5 block leading-tight">
                     Padel Paws charity tournament
                   </strong>
                   <span className="text-sm">Westville · Rescheduled</span>
                 </span>
               </>
             ) : (
-              <span>Explore events by town</span>
+              <span>Find or submit a local event</span>
             )}
             <ChevronRightIcon className="ml-auto h-5 w-5 shrink-0" />
           </button>
@@ -310,7 +307,7 @@ function HomeContent() {
           <button
             key={desc}
             onClick={open(i + 2)}
-            className="flex w-full items-center gap-3 border-b border-current/10 py-4 text-left"
+            className="flex w-full items-center gap-3 border-b border-current/10 py-2.5 text-left"
           >
             <Icon className="h-5 w-5 shrink-0" />
             <span>
