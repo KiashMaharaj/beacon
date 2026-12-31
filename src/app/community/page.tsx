@@ -8,6 +8,7 @@ import { isWithinRadius } from '@/lib/geo';
 import Image from 'next/image';
 import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
+import { ReportPair } from './ReportPair';
 import { PetCard } from '@/components/pets/PetCard';
 import { Card } from '@/components/ui/Card';
 
@@ -65,6 +66,7 @@ const screens = [
 const destinations = ['reports', 'events', 'moments', 'guides', 'questions'];
 function HomeContent() {
   const {
+    user,
     feedLoading,
     feedError,
     refreshFeed,
@@ -249,9 +251,8 @@ function HomeContent() {
                 : 'Recent active reports'}
             </h2>
             <div className="grid grid-cols-2 gap-3">
-              {nearby.slice(0, 2).map((r) => (
-                <PetCard priority key={r.id} report={r} />
-              ))}
+              <ReportPair key={JSON.stringify([user.id, nearby.slice(0, 2).map(r => [r.id, r.updatedAt, r.photoUrl])])}
+                  reports={nearby.slice(0, 2)} />
             </div>
           </section>
         ) : null}
@@ -398,9 +399,9 @@ function HomeContent() {
               )
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                {nearby.map((r, i) => (
-                  <PetCard key={r.id} report={r} priority={i < 2} />
-                ))}
+                <ReportPair key={JSON.stringify([user.id, nearby.slice(0, 2).map(r => [r.id, r.updatedAt, r.photoUrl])])}
+                  reports={nearby.slice(0, 2)} />
+                {nearby.slice(2).map(r => <PetCard key={r.id} report={r} />)}
               </div>
             )}
           </section>

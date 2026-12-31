@@ -414,6 +414,43 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 
         console.log('PASS private photo draft, cancel, save, reload, detach');
       }
+      if(process.env.PAIR_QA){
+        const fake = [1,2].map(i=>({id:'00000000-0000-4000-8000-00000000000'+i,name:'Test pet '+i,kind:'missing',species:'dog',status:'active',has_photo:true,last_seen_at:new Date().toISOString(),created_at:new Date().toISOString()}));
+        await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**',r=>r.fulfill({json:fake,headers:{'access-control-allow-origin':'*'}}));
+        await page.route('https://pilot.invalid/rest/v1/sightings**',r=>r.fulfill({json:[],headers:{'access-control-allow-origin':'*'}}));
+        const sharp=require('sharp');
+        const images=await Promise.all([6,16].map(async sigma=>sharp({create:{width:360,height:480,channels:3,noise:{type:'gaussian',mean:110,sigma}}}).jpeg({quality:85}).toBuffer()));
+        console.log('JPEG lengths',images.map(v=>v.length));
+        let batches=0,workers=0,mode='hit';
+        await page.route('https://pilot.invalid/rest/v1/rpc/member_report_cards**',async r=>{
+          batches++;
+          assert.deepEqual(r.request().postDataJSON().targets.sort(),fake.map(x=>x.id));
+          const json=Object.fromEntries(fake.slice(0,mode==='hit'?2:1).map((x,i)=>[x.id,images[i].toString('base64')]));
+          return r.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+        });
+        await page.route('**/api/report-photo/**',r=>{
+          workers++;
+          return r.fulfill({contentType:'image/jpeg',body:images[1]});
+        });
+        const cdp=await page.context().newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:1250000,uploadThroughput:500000});
+        for(let trial=0;trial<4;trial++){
+          if(trial===3)mode='miss';
+          await page.goto(root+'/community');
+          await page.waitForFunction(()=>Array.from(document.images).filter(i=>(i.src.startsWith('data:image/jpeg')||i.src.includes('/api/report-photo/'))&&i.naturalWidth===360).length>=2,null,{timeout:9000});
+          const metric=await page.evaluate(async()=>{
+            const imgs=[...document.images].filter(i=>i.naturalWidth===360);
+            await Promise.all(imgs.map(i=>i.decode()));
+            await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            return Math.round(performance.now());
+          });
+          console.log('PAIR',trial,metric,batches,workers);
+          assert.equal(batches,trial+1);
+          assert.equal(workers,mode==='hit'?0:1);
+        }
+        return;
+      }
       if(process.env.SESSION_QA){
         const fake = [1,2].map(i=>({id:'00000000-0000-4000-8000-00000000000'+i,name:'Test pet '+i,kind:'missing',species:'dog',status:'active',has_photo:true,last_seen_at:new Date().toISOString(),created_at:new Date().toISOString()}));
         await page.route('https://pilot.invalid/rest/v1/rpc/community_reports**',r=>r.fulfill({json:fake,headers:{'access-control-allow-origin':'*'}}));
