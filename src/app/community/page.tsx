@@ -2,18 +2,27 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useBeacon } from '@/lib/store';
-import { useViewerLocation } from '@/lib/useViewerLocation';
+import { isWithinRadius } from '@/lib/geo';
+import Image from 'next/image';
 import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { PetCard } from '@/components/pets/PetCard';
 import { Card } from '@/components/ui/Card';
 
 import { CelebrationBurst } from '@/components/illustrations/Scenery';
-import { ChevronRightIcon } from '@/components/ui/icons';
+import {
+  ChevronRightIcon,
+  HeartIcon,
+  ShieldIcon,
+  SparkleIcon,
+  ArrowLeftIcon,
+} from '@/components/ui/icons';
 
-const Events=dynamic(()=>import('./Events'),{loading:()=> <p role="status">Loading events…</p>});
+const Events = dynamic(() => import('./Events'), {
+  loading: () => <p role="status">Loading events…</p>,
+});
 const tips = [
   [
     'How can I help with a sighting?',
@@ -46,75 +55,298 @@ const tips = [
     'Check my pets',
   ],
 ] as const;
+const screens = [
+  'Lost & found',
+  'Events',
+  'Moments',
+  'Care guides',
+  'Questions',
+];
+const destinations = ['reports', 'events', 'moments', 'guides', 'questions'];
 function HomeContent() {
-  const { feedLoading, feedError, refreshFeed, moreReports, reports, withDistance, prefs } =
-    useBeacon();
-  useViewerLocation();
-  const [tab, select] = useState('Lost & found');
-
-  const nearby = useMemo(() => {
-    const active = reports.filter((r) => r.status === 'active');
-    const withDist = withDistance(active);
-    return withDist
-      .sort((a, b) => {
-        const da = a.distanceKm ?? Infinity;
-        const db = b.distanceKm ?? Infinity;
-        if (da !== db) return da - db;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      })
-      .slice(0, 6);
-  }, [reports, withDistance]);
-
+  const {
+    feedLoading,
+    feedError,
+    refreshFeed,
+    moreReports,
+    reports,
+    areas,
+    prefs,
+  } = useBeacon();
+  const [tab, select] = useState('');
+  const [featured, setFeatured] = useState(false);
+  const previous = useRef<{ button: HTMLButtonElement; y: number }>();
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const sync = () =>
+      select(
+        screens[destinations.indexOf(location.hash.slice(1).split('/')[0])] ||
+          '',
+      );
+    sync();
+    const check = () =>
+      setFeatured(Date.now() < Date.parse('2027-01-23T20:00:00+02:00'));
+    check();
+    const timer = setInterval(check, 60000);
+    window.addEventListener('hashchange', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      clearInterval(timer);
+    };
+  }, []);
+  useEffect(() => {
+    if (tab) {
+      window.scrollTo(0, 0);
+      back.current?.focus({ preventScroll: true });
+    } else if (previous.current) {
+      const { button, y } = previous.current;
+      button.focus({ preventScroll: true });
+      window.scrollTo(0, y);
+    }
+  }, [tab]);
+  const open = (index: number) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    previous.current = { button: e.currentTarget, y: window.scrollY };
+    window.location.hash = destinations[index];
+  };
+  const close = () => {
+    if (previous.current) window.history.back();
+    else {
+      window.history.replaceState(
+        null,
+        '',
+        location.pathname + location.search,
+      );
+      select('');
+    }
+  };
+  const nearby = useMemo(
+    () =>
+      reports
+        .filter((r) => r.status === 'active')
+        .map((r) => ({
+          ...r,
+          distanceKm: undefined,
+          local: areas.some(
+            (a) =>
+              a.isActive &&
+              r.location &&
+              isWithinRadius(a, r.location, a.radiusKm),
+          ),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.local) - Number(a.local) ||
+            Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        )
+        .slice(0, 6),
+    [reports, areas],
+  );
   const reunited = useMemo(
     () =>
       reports
         .filter((r) => r.status === 'reunited')
         .sort(
-          (a, b) => new Date(b.reunitedAt ?? 0).getTime() - new Date(a.reunitedAt ?? 0).getTime(),
+          (a, b) =>
+            new Date(b.reunitedAt ?? 0).getTime() -
+            new Date(a.reunitedAt ?? 0).getTime(),
         )
         .slice(0, 5),
     [reports],
   );
 
-  const activeMissing = reports.filter((r) => r.status === 'active' && r.kind === 'missing').length;
+  const activeMissing = reports.filter(
+    (r) => r.status === 'active' && r.kind === 'missing',
+  ).length;
 
   return (
     <AppShell
       title="Community"
       action={
-        <Link href="/alerts" className="inline-flex min-h-11 items-center text-sm font-bold">
+        <Link
+          href="/alerts"
+          className="inline-flex min-h-11 items-center text-sm font-bold"
+        >
           Alerts
         </Link>
       }
     >
-      <div
-        role="group"
-        aria-label="Community sections"
-        className="flex flex-wrap items-center gap-1 rounded-2xl bg-harbor-100/70 dark:bg-white/10 p-1 text-sm"
-      >
-        {['Lost & found', 'Events', 'Moments', 'Care guides', 'Questions'].map((k) => (
-          <button
-            key={k}
-            className={
-              'min-h-11 grow px-3 rounded-xl ' +
-              (tab === k
-                ? 'font-bold bg-white text-harbor-900 shadow-sm dark:bg-harbor-800 dark:text-white'
-                : '')
-            }
-            aria-pressed={tab === k}
-            onClick={() => select(k)}
+      <div hidden={!!tab}>
+        <section className="mt-3 rounded-3xl bg-harbor-900 p-4 text-white sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold">Lost &amp; found</h2>
+            <button
+              className="min-h-11 text-sm underline underline-offset-4"
+              onClick={open(0)}
+            >
+              All reports
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-center text-sm font-bold">
+            <Link
+              href="/report/missing"
+              className="rounded-xl bg-orange-100 py-3 text-orange-950"
+            >
+              Report missing
+            </Link>
+            <Link href="/report/found" className="rounded-xl bg-white/15 py-3">
+              Found a pet
+            </Link>
+          </div>
+          <details className="mt-1 text-sm leading-relaxed">
+            <summary className="cursor-pointer py-3 font-semibold">
+              What to do if your pet goes missing
+            </summary>
+            <ol className="list-decimal space-y-2 pb-2 pl-5">
+              <li>
+                Search nearby hiding places with someone you trust. Ask
+                neighbours to check sheds and garages.
+              </li>
+              <li>
+                Contact local vets, shelters and your SPCA. Check your tag and
+                microchip contact details are current.
+              </li>
+              <li>
+                Share a recent photo and general area. Keep your home address
+                private and verify sightings before meeting.
+              </li>
+            </ol>
+            <p>Beacon alerts are not an emergency service.</p>
+            <div className="flex flex-wrap gap-x-4 font-bold underline">
+              <Link className="py-3" href="/discover">
+                Vets and shelters
+              </Link>
+              <a className="py-3" href="https://nspca.co.za/find-an-spca/">
+                Find an SPCA
+              </a>
+              <a
+                className="py-3"
+                href="https://nspca.co.za/pet-owners-need-to-look-further-than-the-spca-for-their-lost-pets/"
+              >
+                NSPCA search tips
+              </a>
+            </div>
+          </details>
+        </section>
+        {feedLoading && !reports.length ? (
+          <div
+            role="status"
+            className="mt-3 h-28 rounded-2xl bg-harbor-100/30 p-4"
           >
-            {k}
+            Loading reports…
+          </div>
+        ) : feedError ? (
+          <button
+            className="min-h-11 underline"
+            onClick={() => void refreshFeed()}
+          >
+            Retry reports
+          </button>
+        ) : nearby.length > 0 && !tab ? (
+          <section className="mt-4">
+            <h2 className="mb-2 text-sm font-bold">
+              {nearby[0]?.local
+                ? 'Your alert areas first'
+                : 'Recent active reports'}
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              {nearby.slice(0, 2).map((r) => (
+                <PetCard priority key={r.id} report={r} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+        <section className="my-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-lg font-bold">Upcoming events</h2>
+            <button
+              className="min-h-11 text-sm font-bold underline underline-offset-4"
+              aria-label="View all events"
+              onClick={open(1)}
+            >
+              View all
+            </button>
+          </div>
+          <p className="mb-2 text-sm">
+            Find a local gathering or submit one for review.
+          </p>
+          <button
+            onClick={open(1)}
+            className="mt-1 flex min-h-28 w-full items-center gap-4 rounded-2xl bg-harbor-50 p-3 text-left dark:bg-white/10"
+          >
+            {featured ? (
+              <>
+                <Image
+                  src="/padel-paws-jan-2027.jpg"
+                  alt=""
+                  width={72}
+                  height={128}
+                  className="rounded-lg"
+                />
+                <span className="min-w-0">
+                  <span className="text-xs font-bold text-harbor-800 dark:text-harbor-100">
+                    23 JAN 2027 · 15:00 SAST
+                  </span>
+                  <strong className="my-1 block">
+                    Padel Paws charity tournament
+                  </strong>
+                  <span className="text-sm">Westville · Rescheduled</span>
+                </span>
+              </>
+            ) : (
+              <span>Explore events by town</span>
+            )}
+            <ChevronRightIcon className="ml-auto h-5 w-5 shrink-0" />
+          </button>
+        </section>
+        <h2 className="font-display text-lg font-bold">Life with pets</h2>
+        {(
+          [
+            ['Private milestones and reunions', HeartIcon],
+            ['Advice by species and life stage', ShieldIcon],
+            ['Sightings, safe handovers and outings', SparkleIcon],
+          ] as const
+        ).map(([desc, Icon], i) => (
+          <button
+            key={desc}
+            onClick={open(i + 2)}
+            className="flex w-full items-center gap-3 border-b border-current/10 py-4 text-left"
+          >
+            <Icon className="h-5 w-5 shrink-0" />
+            <span>
+              <strong className="block">{screens[i + 2]}</strong>
+              <span className="text-sm">{desc}</span>
+            </span>
+            <ChevronRightIcon className="ml-auto h-4 w-4 shrink-0" />
           </button>
         ))}
       </div>
+      {tab && (
+        <div className="flex items-center gap-2">
+          <button
+            ref={back}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-bold"
+            onClick={close}
+          >
+            <ArrowLeftIcon className="h-5 w-5" />
+            Community
+          </button>
+          <span aria-hidden>/</span>
+          <h2 className="font-bold">{tab}</h2>
+        </div>
+      )}
       {tab === 'Lost & found' && (
         <>
           <div className="grid grid-cols-2 gap-2 text-sm font-bold text-center mt-4">
-            <Link href="/report/missing" className="py-3 rounded-xl bg-orange-100 text-orange-950">
+            <Link
+              href="/report/missing"
+              className="py-3 rounded-xl bg-orange-100 text-orange-950"
+            >
               Report missing
             </Link>
-            <Link href="/report/found" className="py-3 rounded-xl bg-harbor-800 text-white">
+            <Link
+              href="/report/found"
+              className="py-3 rounded-xl bg-harbor-800 text-white"
+            >
               Found a pet
             </Link>
           </div>
@@ -127,7 +359,12 @@ function HomeContent() {
               <p className="mt-4 text-sm">
                 {moreReports && 'Loaded reports · '}
                 {activeMissing} missing ·{' '}
-                {reports.filter((r) => r.kind === 'found' && r.status === 'active').length} found
+                {
+                  reports.filter(
+                    (r) => r.kind === 'found' && r.status === 'active',
+                  ).length
+                }{' '}
+                found
                 {!prefs.alertsEnabled && (
                   <Link className="ml-3 underline font-bold" href="/alerts">
                     Set nearby alerts
@@ -174,8 +411,8 @@ function HomeContent() {
           <section className="mt-5 text-sm space-y-2">
             <h2 className="text-base font-bold">Your pet’s milestones</h2>
             <p>
-              Remember an adoption day, a first walk or a favourite memory. These stay on your
-              private timeline.
+              Remember an adoption day, a first walk or a favourite memory.
+              These stay on your private timeline.
             </p>
             <Link
               className="inline-block py-3 font-bold underline"
@@ -184,7 +421,10 @@ function HomeContent() {
               Save a private moment →
             </Link>
             {!reunited.length && (
-              <p>Your closed reports can appear here after you mark a pet reunited.</p>
+              <p>
+                Your closed reports can appear here after you mark a pet
+                reunited.
+              </p>
             )}
           </section>
           {reunited.length > 0 && (
@@ -209,12 +449,19 @@ function HomeContent() {
       {tab === 'Questions' && (
         <section className="mt-5 text-sm">
           <h2 className="text-base font-bold">Common questions</h2>
-          <p className="my-2">Guides from Beacon. Public discussions are planned.</p>
+          <p className="my-2">
+            Guides from Beacon. Public discussions are planned.
+          </p>
           {tips.map(([title, body, url, label]) => (
             <details key={title} className="border-b py-1">
-              <summary className="cursor-pointer py-3 font-semibold">{title}</summary>
+              <summary className="cursor-pointer py-3 font-semibold">
+                {title}
+              </summary>
               <p>{body}</p>
-              <Link href={url} className="inline-block py-3 font-bold underline">
+              <Link
+                href={url}
+                className="inline-block py-3 font-bold underline"
+              >
                 {label} →
               </Link>
             </details>
@@ -222,10 +469,15 @@ function HomeContent() {
         </section>
       )}
       {tab === 'Lost & found' && feedError && (
-        <p role="alert">Reports could not refresh. The list may be incomplete.</p>
+        <p role="alert">
+          Reports could not refresh. The list may be incomplete.
+        </p>
       )}
       {tab === 'Lost & found' && (moreReports || feedError) && (
-        <button className="min-h-11 underline" onClick={() => refreshFeed(!feedError)}>
+        <button
+          className="min-h-11 underline"
+          onClick={() => refreshFeed(!feedError)}
+        >
           {feedError ? 'Retry reports' : 'Load more reports'}
         </button>
       )}
@@ -241,8 +493,10 @@ export default function HomePage() {
   );
 }
 
-const pdsa = 'https://www.pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/';
-const wellness = 'https://wsava.org/wp-content/uploads/2025/05/Principles-of-Wellness-FINAL.pdf';
+const pdsa =
+  'https://www.pdsa.org.uk/pet-help-and-advice/looking-after-your-pet/';
+const wellness =
+  'https://wsava.org/wp-content/uploads/2025/05/Principles-of-Wellness-FINAL.pdf';
 const guides = [
   [
     'New owners',
@@ -286,7 +540,11 @@ function Guides() {
   return (
     <section className="mt-5">
       <h2 className="font-display text-xl font-bold">Everyday care</h2>
-      <div role="group" aria-label="Choose a guide" className="my-3 flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Choose a guide"
+        className="my-3 flex flex-wrap gap-2"
+      >
         {guides.map(([label], i) => (
           <button
             key={label}
@@ -315,7 +573,10 @@ function Guides() {
           rel="noreferrer"
           href={source}
         >
-          {source === wellness ? 'WSAVA wellness guide (PDF)' : 'PDSA guidance · ' + category} <ChevronRightIcon aria-hidden className="ml-1 h-4 w-4" />
+          {source === wellness
+            ? 'WSAVA wellness guide (PDF)'
+            : 'PDSA guidance · ' + category}{' '}
+          <ChevronRightIcon aria-hidden className="ml-1 h-4 w-4" />
         </a>
       </Card>
       <p className="mt-3 text-sm">

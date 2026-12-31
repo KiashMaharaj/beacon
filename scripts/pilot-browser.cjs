@@ -5,8 +5,10 @@ const { chromium } = require('playwright'),
 const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
 (async () => {
   const { db, as, ids } = await setup();
+  await db.exec("reset role;create table if not exists auth.sessions(id uuid,user_id uuid,not_after timestamptz);create table if not exists auth.mfa_factors(user_id uuid,status text,factor_type text)");
   await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/client_directory.sql','utf8'));
   await db.exec('reset role;'+['insights','branch_review','community_events'].map(n=>require('node:fs').readFileSync('supabase/ops/'+n+'.sql','utf8')).join('\n'));
+  if(process.env.COVERS)await db.exec('reset role;'+require('fs').readFileSync('supabase/ops/event_covers.sql','utf8'));
   const logos=process.env.TEST_LOGOS==='1';
   if(logos) await db.exec('reset role;'+require('node:fs').readFileSync('supabase/ops/directory_logos.sql','utf8'));
   const b = await chromium.launch({
@@ -432,13 +434,59 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         console.log('PASS valid session retains retry, session_not_found returns to login with finder',new URL(page.url()).searchParams.get('reason'));
         return;
       }
+      await page.addInitScript(()=>{
+        window.shifts=0;
+        new PerformanceObserver(list=>{for(const e of list.getEntries()) if(!e.hadRecentInput) window.shifts+=e.value}).observe({type:'layout-shift',buffered:true});
+      });
+      if(process.env.HUB_WIDTH)await page.setViewportSize({width:+process.env.HUB_WIDTH,height:860});
       await page.goto(root+'/community');
-      await click('Events');
+      await page.getByText('All reports').waitFor();
+      await shot('communityHome');
+      console.log('Community initial unexpected layout shift sum',await page.evaluate(()=>window.shifts));
+      for(const [name,path] of [['Report missing','/report/missing'],['Found a pet','/report/found']]){
+        assert.equal(await page.getByRole('link',{name,exact:true}).getAttribute('href'),path);
+      }
+      const hub=page.getByRole('button',{name:'Community',exact:true});
+      await click('What to do if your pet goes missing');
+      await page.getByText('Find an SPCA').waitFor();
+      await shot('missingHelp');
+      await click('What to do if your pet goes missing');
+      await click('All reports');
+      await hub.waitFor();
+      await shot('lostFound');
+      await hub.click();
+      for(const section of ['Moments','Questions','Care guides']){
+        await click(section);
+        await hub.waitFor();
+        await shot(section.replace(' ',''));
+        await page.goBack();
+        await page.getByText('All reports').waitFor();
+      }
+      await page.getByRole('button',{name:'View all events'}).click();
+      const area=page.getByRole('searchbox');
+      await area.fill('Cape Town');
+      await click('Search');
+      await page.getByText('No other matches on this page.').waitFor();
+      await shot('alternateCity');
+      await click('All areas');
+      await area.fill('Westville');
+      await click('Search');
       if(Date.now()<Date.parse('2027-01-23T20:00:00+02:00')){
         const poster=page.getByRole('img',{name:/Padel Paws poster/});
         await poster.waitFor();
         await poster.evaluate(image=>image.decode());
-        assert.equal(await page.getByRole('link',{name:/Open full Padel Paws/}).getAttribute('href'),'/padel-paws-jan-2027.jpg');
+        const openPoster=page.getByRole('button',{name:/Open full Padel Paws/});
+        const lightbox=page.getByRole('dialog',{name:'Event poster'});
+        for(const method of ['close','escape','back']){
+          await openPoster.click();
+          await lightbox.waitFor();
+          if(method==='close'){await shot('fullPoster');await page.getByRole('button',{name:'Close poster'}).click()}
+          else if(method==='escape')await page.keyboard.press('Escape');
+          else await page.goBack();
+          await lightbox.waitFor({state:'hidden'});
+          assert.equal(await area.inputValue(),'Westville');
+          assert(await openPoster.evaluate(el=>el===document.activeElement));
+        }
         await page.evaluate(()=>window.scrollTo(0,0));
         await shot('poster');
         await page.getByText('Family activities and entry').click();
@@ -449,10 +497,25 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       await page.getByText('Submit an event').click();
       await page.fill('[name=title]','Fictional Pet Day');
       await page.fill('[name=venue]','Fictional Hall');
+      await page.fill('[name=area]','Fictional Town');
+      if(process.env.COVERS){
+        await page.fill('[name=summary]','Family games');
+        const picker=page.locator('input[type=file]');
+        await picker.setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('no')});
+        await page.getByText(/Choose a valid JPEG/).waitFor();
+        const PNG=require('pngjs').PNG;
+        const pic=new PNG({width:180,height:220});
+        for(let i=0;i<pic.data.length;i+=4)pic.data.set(i%720<280?[22,82,70,255]:[237,170,90,255],i);
+        const file={name:'example.png',mimeType:'image/png',buffer:PNG.sync.write(pic)};
+        await picker.setInputFiles(file);await click('Remove image');await picker.setInputFiles(file);
+        await page.getByText('Replace image').waitFor();
+      }else assert.equal(await page.locator('input[type=file]').count(),0);
+      await shot('submitEvent');
       await page.fill('[name=start]',new Date(Date.now()+604800000).toISOString().slice(0,16));
       await page.getByLabel(/I have permission/).check();
       await click('Submit for review');
       await page.getByText('Fictional Pet Day').waitFor();
+      if(process.env.COVERS)await page.getByRole('img',{name:'Event cover'}).waitFor();
       await shot('events');
       await click('Cancel listing');
       await page.getByText(/SAST · Cancelled/).waitFor();
@@ -851,6 +914,7 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
         await click('How can I help with a sighting?');
         await page.getByText('Browse reports').waitFor();
         await shot('questions');
+        await page.goBack();
         await click('Moments');
         await click('Save a private moment →');
         await page.waitForFunction(
