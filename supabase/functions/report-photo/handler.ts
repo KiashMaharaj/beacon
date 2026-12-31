@@ -12,6 +12,7 @@ export function handler(
   service: string,
   clean: (raw: Uint8Array) => Uint8Array,
   send = fetch,
+  thumbnail?: (raw: Uint8Array) => Uint8Array,
 ) {
   return async (req: Request) => {
     const deny = () => new Response(null, { status: 404, headers });
@@ -63,6 +64,29 @@ export function handler(
       };
       const key = await lookup();
       if (!key) return deny();
+      // Worker-only cache. Always bind a hit to both the caller projection and original version.
+      const card = async (expected?: string, payload?: string) => {
+        const r = await send(base + '/rest/v1/rpc/private_report_card', {
+          method: 'POST', redirect: 'error', cache: 'no-store',
+          headers: { apikey: service, Authorization: 'Bearer ' + service, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target: id, locator: key, expected, payload }),
+          signal: AbortSignal.timeout(2000),
+        });
+        if (!r.ok) throw Error('card unavailable');
+        return await r.json() as { stamp: string; jpg: string | null } | null;
+      };
+      const state = thumbnail && !sighting && query.get('view') === 'card'
+        ? await card().catch(() => null) : null;
+      const deliver = (bytes: Uint8Array) => new Response(new Uint8Array(bytes), {
+        headers: { ...headers, 'Content-Type': 'image/jpeg', ...(state ? { 'X-Beacon-Card': '480' } : {}) },
+      });
+      if (state?.jpg) {
+        const bytes = Uint8Array.from(atob(state.jpg), c => c.charCodeAt(0));
+        if (bytes.length > 196608 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) return deny();
+        const [current, version] = await Promise.all([lookup(), card(state.stamp)]);
+        if (current !== key || version?.stamp !== state.stamp) return deny();
+        return deliver(bytes);
+      }
       const object = await get('/storage/v1/object/authenticated/pet-photos/' + key, true);
       const reader = object.body?.getReader();
       if (!reader) return deny();
@@ -78,11 +102,20 @@ export function handler(
         raw.set(value, at);
         at += value.length;
       }
-      const jpg = clean(raw.subarray(0, at));
-      if (!jpg.length || jpg.length > limit || await lookup() !== key) return deny();
-      return new Response(new Uint8Array(jpg), {
-        headers: { ...headers, 'Content-Type': 'image/jpeg' },
-      });
+      const jpg = (state && thumbnail ? thumbnail : clean)(raw.subarray(0, at));
+      if (!jpg.length || jpg.length > limit) return deny();
+      if (state) {
+        let encoded = '';
+        if (jpg.length <= 196608) {
+          for (let i = 0; i < jpg.length; i += 8192)
+            encoded += String.fromCharCode(...jpg.subarray(i, i + 8192));
+        }
+        const version = await card(state.stamp, encoded ? btoa(encoded) : undefined)
+          .catch(() => card(state.stamp));
+        if (version?.stamp !== state.stamp) return deny();
+      }
+      if (await lookup() !== key) return deny();
+      return deliver(jpg);
     } catch {
       return deny();
     }

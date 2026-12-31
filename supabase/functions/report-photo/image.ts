@@ -14,7 +14,7 @@ const path = import.meta.resolve(
 );
 initSync({ module: await Deno.readFile(new URL(path)) });
 
-export function clean(raw: Uint8Array) {
+export function clean(raw: Uint8Array, edge: 480 | 1200 = 1200) {
   const known = raw[0] === 255 && raw[1] === 216 && raw[2] === 255 ||
     raw[0] === 137 && raw[1] === 80 && raw[2] === 78 && raw[3] === 71 ||
     String.fromCharCode(...raw.slice(0, 4)) === "RIFF" &&
@@ -42,13 +42,13 @@ export function clean(raw: Uint8Array) {
       img.get_width() !== (scaled?.x ?? width) ||
       img.get_height() !== (scaled?.y ?? height)
     ) throw Error("dimensions");
-    const scale = 1200 / Math.max(width, height);
-    if (!scaled && scale < 1) {
+    const scale = edge / Math.max(img.get_width(), img.get_height());
+    if (scale < 1 && (!scaled || edge === 480)) {
       replace(
         resize(
           img,
-          Math.max(1, Math.round(width * scale)),
-          Math.max(1, Math.round(height * scale)),
+          Math.max(1, Math.round(img.get_width() * scale)),
+          Math.max(1, Math.round(img.get_height() * scale)),
           SamplingFilter.Triangle,
         ),
       );
