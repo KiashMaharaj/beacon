@@ -23,12 +23,7 @@ export interface LatLng {
   lng: number;
 }
 
-// Standard OSM tiles use the browser cache and require visible attribution.
-const STANDARD = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const LIGHT_TILES = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim() || STANDARD;
-const DARK_TILES = process.env.NEXT_PUBLIC_MAP_TILE_URL_DARK?.trim() || LIGHT_TILES;
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+import {STANDARD,LIGHT_TILES,DARK_TILES,ATTRIBUTION,useIsDark} from './streets';
 
 /** On-brand teardrop pin as an inline-SVG divIcon (avoids Leaflet asset paths). */
 function pin(color: string, dot = '#fff7ed') {
@@ -74,19 +69,6 @@ function ClickToPlace({ onPick }: { onPick: (p: LatLng) => void }) {
     },
   });
   return null;
-}
-
-function useIsDark() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const root = document.documentElement;
-    const read = () => setDark(root.classList.contains('dark'));
-    read();
-    const obs = new MutationObserver(read);
-    obs.observe(root, { attributes: true, attributeFilter: ['class'] });
-    return () => obs.disconnect();
-  }, []);
-  return dark;
 }
 
 export interface LeafletMapProps {
