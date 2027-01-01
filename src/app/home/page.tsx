@@ -99,7 +99,7 @@ function Dashboard({ owner }: { owner: string }) {
   const visit = current?.events
     .filter(
       (t) =>
-        t.done &&
+        !t.treatment && t.done &&
         t.done <= today &&
         /\b(vet|clinic|checkup|check-up|consultation|grooming|boarding visit)\b/i.test(t.title),
     )
@@ -143,7 +143,7 @@ function Dashboard({ owner }: { owner: string }) {
             })}
             {task.time ? ' · ' + task.time : ''}
           </span>
-          <strong className="block">{task.title}</strong>
+          <strong className="block break-words">{task.title}</strong>
           {task.provider && <span className="block text-sm">{task.provider.name}</span>}
           {task.origin && (
             <span className="block text-xs text-ink-muted dark:text-stone-300">
@@ -358,6 +358,9 @@ function Dashboard({ owner }: { owner: string }) {
                       >
                         <CalendarIcon aria-hidden className="h-4 w-4" />
                         Add reminder
+                      </Link>
+                      <Link className={link + ' min-h-11 inline-flex items-center'} href={care + '&action=treatment'}>
+                        Log treatment
                       </Link>
                       <Link className={link} href={care + '&action=history'}>
                         <ClockIcon aria-hidden className="mr-1 h-4 w-4" />

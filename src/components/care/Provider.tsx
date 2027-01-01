@@ -194,7 +194,7 @@ export function Details({
           )}
         </details>
       )}
-      {task.done &&
+      {task.done && !task.treatment &&
         (edit ? (
           <form
             onSubmit={(e) => {

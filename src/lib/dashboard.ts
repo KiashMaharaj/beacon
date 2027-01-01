@@ -24,7 +24,7 @@ export function petFacts(pet: Pet, today: string) {
   const visit = pet.events
     .filter(
       (t) =>
-        t.done &&
+        !t.treatment && t.done &&
         t.done <= today &&
         /\b(vet|clinic|checkup|check-up|consultation)\b/i.test(t.title),
     )

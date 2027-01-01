@@ -1,4 +1,5 @@
 'use client';
+import { TreatmentForm } from '@/components/care/TreatmentForm';
 import { sampleCoat } from '@/lib/coat';
 import { ProfileSearch } from '@/components/care/ProfileSearch';
 import { Picker, Details, resolveProvider, type Provider } from '@/components/care/Provider';
@@ -211,7 +212,7 @@ function Care({ owner }: { owner: string }) {
   const router = useRouter();
   const [book, setBook] = useState<Book>();
   const [selected, select] = useState('');
-  const [panel, setPanel] = useState<'new' | 'edit' | 'task' | 'history' | 'share' | 'scan' | ''>(
+  const [panel, setPanel] = useState<'new' | 'edit' | 'treatment' | 'given' | 'task' | 'history' | 'share' | 'scan' | ''>(
     '',
   );
   const [message, setMessage] = useState('');
@@ -254,7 +255,7 @@ function Care({ owner }: { owner: string }) {
             setSection(action === 'new' ? 'Overview' : 'Timeline');
             if (value.pets.length)
               setPanel(
-                action === 'scan' || action === 'history' || action === 'new' ? action : 'task',
+                action === 'treatment' || action === 'scan' || action === 'history' || action === 'new' ? action : 'task',
               );
             window.history.replaceState(window.history.state, '', '/care');
           }
@@ -429,7 +430,7 @@ function Care({ owner }: { owner: string }) {
   }, [book, owner, reports]);
   useEffect(() => {
     if (panel === 'task' || panel === 'scan') setSection('Timeline');
-    if (panel === 'history') setSection('Timeline');
+    if (panel === 'history' || panel === 'treatment' || panel === 'given') setSection('Timeline');
     if (panel) document.getElementById('care-editor')?.scrollIntoView({ block: 'start' });
   }, [panel, editing, repeat, book]);
   const report = reports.find((r) => r.id === pet?.report && r.status === 'active');
@@ -439,7 +440,17 @@ function Care({ owner }: { owner: string }) {
   const done = (pet?.events ?? [])
     .filter((x) => x.done)
     .sort((a, b) => b.done!.localeCompare(a.done!));
+  function treatmentEditor(entry?: Task, complete = false) {
+    setEditing(entry);
+    setProvider(undefined);
+    setError('');
+    setMessage('');
+    setPanel(complete ? 'given' : 'treatment');
+  }
+  const eventIndex = new Map(pet?.events.map(t => [t.id, t]));
   function task(t: Task) {
+    const prior = t.treatment?.previous ? eventIndex.get(t.treatment.previous) : undefined;
+    const previous = prior?.title === t.title ? prior.done : undefined;
     return (
       <div
         key={t.id}
@@ -457,24 +468,31 @@ function Care({ owner }: { owner: string }) {
                   (t.time ? ' at ' + t.time : '')}
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              update(
-                {
-                  ...pet!,
-                  events: pet!.events.map((x) =>
-                    x.id === t.id ? { ...x, done: t.done ? undefined : day() } : x,
-                  ),
-                },
-                t.done ? 'Reminder restored.' : 'Added to care history.',
-              )
-            }
-          >
-            {t.done ? 'Reopen' : 'Done'}
-          </Button>
+          {t.treatment ? (
+            <Button variant="outline" size="sm" onClick={() => treatmentEditor(t, !t.done)}>
+              {t.done ? 'Edit record' : 'Mark given'}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                update(
+                  {
+                    ...pet!,
+                    events: pet!.events.map((x) =>
+                      x.id === t.id ? { ...x, done: t.done ? undefined : day() } : x,
+                    ),
+                  },
+                  t.done ? 'Reminder restored.' : 'Added to care history.',
+                )
+              }
+            >
+              {t.done ? 'Reopen' : 'Done'}
+            </Button>
+          )}
         </div>
+        {!t.done && previous && <p className={subtle}>Last given · {pretty(previous)}</p>}
         <Details
           task={t}
           pet={pet!.id}
@@ -510,6 +528,7 @@ function Care({ owner }: { owner: string }) {
               <button
                 className={link}
                 onClick={() => {
+                  if (t.treatment) return treatmentEditor(t);
                   setEditing(t);
                   setProvider(t.provider);
                   setPanel('task');
@@ -519,7 +538,7 @@ function Care({ owner }: { owner: string }) {
               </button>
             </>
           )}
-          {t.done && (
+          {t.done && !t.treatment && (
             <button
               className={link}
               onClick={() => {
@@ -605,7 +624,9 @@ function Care({ owner }: { owner: string }) {
                     key={p.id}
                     aria-pressed={pet.id === p.id}
                     onClick={() =>
-                      panel === 'task' && !editing && provider ? select(p.id) : choose(p.id)
+                      panel === 'treatment' && !editing
+                        ? select(p.id)
+                        : panel === 'task' && !editing && provider ? select(p.id) : choose(p.id)
                     }
                     className={
                       'max-w-full truncate rounded-full px-4 py-2 text-sm font-semibold ' +
@@ -782,7 +803,8 @@ function Care({ owner }: { owner: string }) {
                   </div>
                 )}
                 {(section === 'Health' || section === 'Timeline' || section === 'Overview') && (
-                  <div className="flex justify-around gap-2">
+                  <div className="flex flex-wrap items-center justify-around gap-2">
+                    <button className={link + ' min-h-11'} onClick={() => treatmentEditor()}>Log treatment</button>
                     <button
                       className={link + ' py-2'}
                       onClick={() => {
@@ -803,11 +825,17 @@ function Care({ owner }: { owner: string }) {
                     </button>
                   </div>
                 )}
-                {(panel === 'scan' ||
+                {(panel === 'treatment' || panel === 'given' || panel === 'scan' ||
                   panel === 'task' ||
                   panel === 'history' ||
                   panel === 'share') && (
                   <div id="care-editor" className="scroll-mt-24 scroll-mb-32">
+                    {(panel === 'treatment' || panel === 'given') && (
+                      <TreatmentForm key={pet.id + panel + editing?.id} pet={pet} entry={editing}
+                        completing={panel === 'given'} busy={busy}
+                        save={(events, notice) => void update({ ...pet, events }, notice)}
+                        cancel={() => choose(pet.id)} />
+                    )}
                     {panel === 'share' && <Handoff key={pet.id} pet={pet} />}
                     {panel === 'scan' && (
                       <>

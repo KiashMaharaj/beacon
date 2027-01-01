@@ -139,7 +139,7 @@ function Planner({ owner }: { owner: string }) {
                     <p className="text-xs font-bold text-harbor-700 dark:text-harbor-300">
                       {pet.name}
                     </p>
-                    <strong>{task.title}</strong>{task.provider&&<span className="block text-sm break-words">{task.provider.name}{task.origin==="provider"?" · Accepted suggestion":task.origin==="scan"?" · Approved scan":" · Added by you"}</span>}
+                    <strong className="break-words">{task.title}</strong>{task.provider&&<span className="block text-sm break-words">{task.provider.name}{task.origin==="provider"?" · Accepted suggestion":task.origin==="scan"?" · Approved scan":" · Added by you"}</span>}
                     {!history && task.time && <p className="text-sm font-medium">{task.time}</p>}
                   </div>
                   <ChevronRightIcon aria-hidden />
@@ -148,6 +148,10 @@ function Planner({ owner }: { owner: string }) {
             </section>
           ))
         )}
+        {!!pets?.length && <Link href="/care?action=treatment"
+          className="block min-h-11 rounded-full border border-current/30 px-5 py-3 text-center font-bold">
+          Log treatment
+        </Link>}
         <Link
           href={pets?.length ? '/care?add=1' : '/care'}
           className="block rounded-full bg-harbor-800 px-6 py-3 text-center font-bold text-white"
