@@ -232,7 +232,7 @@ function HomeContent() {
         {feedLoading && !reports.length ? (
           <div
             role="status"
-            className="min-h-[190px] sm:min-h-28 rounded-2xl bg-harbor-100/30 p-4"
+            className="min-h-[232px] sm:min-h-80 rounded-2xl bg-harbor-100/30 p-4"
           >
             Loading reports…
           </div>
@@ -244,19 +244,19 @@ function HomeContent() {
             Retry reports
           </button>
         ) : nearby.length > 0 && !tab ? (
-          <section className="border-y border-current/10 py-1">
-            <h2 className="pt-1 text-xs font-semibold text-ink-soft dark:text-stone-300">
+          <section className="pt-1">
+            <h2 className="mb-2 text-sm font-semibold text-ink-soft dark:text-stone-300">
               {nearby[0]?.local
                 ? 'Your alert areas first'
                 : 'Recent active reports'}
             </h2>
-            <div className="grid divide-y divide-current/10 sm:grid-cols-2 sm:gap-6 sm:divide-y-0">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <ReportPair compact key={JSON.stringify([user.id, nearby.slice(0, 2).map(r => [r.id, r.updatedAt, r.photoUrl])])}
                   reports={nearby.slice(0, 2)} />
             </div>
           </section>
         ) : null}
-        <section className="mb-4 mt-1">
+        <section className="my-5 border-y border-current/10 pb-5 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold">Upcoming events</h2>
             <button
@@ -269,7 +269,7 @@ function HomeContent() {
           </div>
           <button
             onClick={open(1)}
-            className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-harbor-50 p-2.5 text-left dark:bg-white/10"
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-harbor-50 p-3 text-left dark:bg-harbor-900/60"
           >
             {featured ? (
               <>
@@ -296,27 +296,29 @@ function HomeContent() {
             <ChevronRightIcon className="ml-auto h-5 w-5 shrink-0" />
           </button>
         </section>
-        <h2 className="font-display text-lg font-bold">Life with pets</h2>
-        {(
-          [
-            ['Private milestones and reunions', HeartIcon],
-            ['Advice by species and life stage', ShieldIcon],
-            ['Sightings, safe handovers and outings', SparkleIcon],
-          ] as const
-        ).map(([desc, Icon], i) => (
-          <button
-            key={desc}
-            onClick={open(i + 2)}
-            className="flex w-full items-center gap-3 border-b border-current/10 py-2.5 text-left"
-          >
-            <Icon className="h-5 w-5 shrink-0" />
-            <span>
-              <strong className="block">{screens[i + 2]}</strong>
-              <span className="text-sm">{desc}</span>
-            </span>
-            <ChevronRightIcon className="ml-auto h-4 w-4 shrink-0" />
-          </button>
-        ))}
+        <div className="grid gap-3">
+          {([
+            ['Private milestones and reunions', HeartIcon, 'bg-orange-100 text-orange-900'],
+            ['Advice by species and life stage', ShieldIcon, 'bg-harbor-100 text-harbor-900'],
+            ['Sightings, safe handovers and outings', SparkleIcon, 'bg-violet-100 text-violet-900'],
+          ] as const).map(([desc, Icon, tone], i) => (
+            <h2 key={desc}>
+              <button
+                onClick={open(i + 2)}
+                className="flex h-full w-full items-center gap-3 rounded-2xl border border-current/10 bg-white p-4 text-left focus-visible:ring-2 dark:bg-stone-900"
+              >
+                <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl ' + tone}>
+                  <Icon aria-hidden className="h-5 w-5" />
+                </span>
+                <span>
+                  <strong className="block font-display text-lg">{screens[i + 2]}</strong>
+                  <span className="text-sm text-ink-soft dark:text-stone-300">{desc}</span>
+                </span>
+                <ChevronRightIcon aria-hidden className="ml-auto h-4 w-4 shrink-0" />
+              </button>
+            </h2>
+          ))}
+        </div>
       </div>
       {tab && (
         <div className="flex items-center gap-2">
