@@ -88,10 +88,16 @@ const root = 'http://127.0.0.1:3040',
         if (u.hostname === 'tile.openstreetmap.org') {
           counts.tiles++;
           if (process.env.STREETS && width !== 320) return r.continue();
+          if (width !== 320)
+            return r.fulfill({
+              contentType: 'image/svg+xml',
+              body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dce8d9"/><text x="14" y="90" fill="#41604a">Test tile</text></svg>',
+            });
         }
         return r.abort();
       });
-      const btn = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
+      const btn = (name) =>
+        page.getByRole('button', { name, exact: typeof name === 'string' });
       const shot = async (name) => {
         assert(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -120,16 +126,20 @@ const root = 'http://127.0.0.1:3040',
         await choose.press('Enter');
         await btn('Save Westville Veterinary Hospital').waitFor();
         await page.evaluate(
-          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => r())),
+            ),
         );
         const elapsed = Math.round((await page.evaluate(() => performance.now())) - t);
         if (!baseline) {
           await page.locator('.leaflet-container, [data-failed]').first().waitFor();
-          if (!process.env.STREETS || width === 320) {
+          if (width === 320) {
             await btn('Retry map').waitFor();
             await btn('Retry map').click();
             await btn('Retry map').waitFor();
-          } else await page.locator('.leaflet-tile-loaded,[data-failed]').first().waitFor();
+          } else
+            await page.locator('.leaflet-tile-loaded,[data-failed]').first().waitFor();
         }
         await page.evaluate(() => scrollTo(0, 0));
         await page.waitForTimeout(350);
@@ -149,6 +159,23 @@ const root = 'http://127.0.0.1:3040',
         );
         if (baseline) continue;
         if (process.env.STREETS && width !== 320) continue;
+        if (width !== 320) {
+          const marker = page.locator('.leaflet-marker-icon').first();
+          await marker.focus();
+          await marker.press('Enter');
+          assert.equal(
+            await page.evaluate(() => document.activeElement.getAttribute('aria-label')),
+            'Westville Veterinary Hospital',
+          );
+          await btn('Show Westville Veterinary Hospital on map').click();
+          assert.equal(
+            await page.evaluate(() => document.activeElement.id),
+            'discover-map',
+          );
+          assert.equal(await page.getByText(/emergency care listed/).count(), 0);
+        }
+        await btn('Hide map').click();
+        assert.equal(await page.locator('.leaflet-container').count(), 0);
         await btn('Save Westville Veterinary Hospital').click();
         await btn(/Saved · 1/).click();
         await btn('Save Westville Veterinary Hospital').waitFor();
@@ -175,7 +202,11 @@ const root = 'http://127.0.0.1:3040',
           new URL(await dir.getAttribute('href')).searchParams.get('destination'),
           /36 Jersey Road/,
         );
-        await page.locator('summary').filter({ hasText: 'Care actions' }).first().press('Enter');
+        await page
+          .locator('summary')
+          .filter({ hasText: 'Care actions' })
+          .first()
+          .press('Enter');
         assert.match(
           await page
             .getByText(/Add to pet timeline/)
