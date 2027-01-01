@@ -1,4 +1,6 @@
 'use client';
+import { enabled as familyEnabled } from '@/components/care/FamilyStrip';
+import { Scrapbook,useHousehold } from '@/components/care/Household';
 import { RewardsLink } from '@/components/care/RewardsLink';
 import { Pending } from '@/components/care/Followup';
 import { useEffect, useState } from 'react';
@@ -57,6 +59,7 @@ function Dashboard({ owner }: { owner: string }) {
     };
   }, [owner]);
   const [book, setBook] = useState<Book>();
+  const {data:house,failed}=useHousehold(); const shared=!!house?.shared.length; const waitingFamily=familyEnabled&&!house&&!failed; const album=!!house?.name||shared;
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selected, setSelected] = useState('');
@@ -162,6 +165,7 @@ function Dashboard({ owner }: { owner: string }) {
   return (
     <AppShell title="Beacon" wide>
       <div className="mx-auto max-w-4xl space-y-3 pb-4">
+        {failed&&<Link className={link} href="/family">Retry Pet Family →</Link>}
         {error ? (
           <p role="alert">
             Could not load pets.{' '}
@@ -169,7 +173,7 @@ function Dashboard({ owner }: { owner: string }) {
               Retry
             </button>
           </p>
-        ) : !book ? (
+        ) : !book || waitingFamily ? (
           <div role="status" className="space-y-4 motion-safe:animate-pulse">
             <span className="sr-only">Loading pets…</span>
             <div className="h-11 w-44 rounded-xl bg-harbor-100 dark:bg-stone-800" />
@@ -185,7 +189,7 @@ function Dashboard({ owner }: { owner: string }) {
             </div>
             <div className="h-40 rounded-2xl bg-harbor-100 dark:bg-stone-800" />
           </div>
-        ) : current && facts ? (
+        ) : album && house ? (<><Scrapbook house={house} pets={pets}/>{!house.name&&<Link href="/care" className={link}>My own pets →</Link>}</>) : current && facts ? (
           <>
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -300,14 +304,14 @@ function Dashboard({ owner }: { owner: string }) {
           </>
         ) : (
           <section className="space-y-3 border-b pb-5">
-            <h2 className="text-xl font-bold">Start with your pet</h2>
-            <p>Add a name and species now. Add birthdays, visits and documents as you go.</p>
+            <h2 className="text-xl font-bold">{shared?'Have another pet?':'Start with your pet'}</h2>
+            <p>{shared?'Your family pet is already here. Only create a new ID for a different pet.':'Add a name and species now. Add birthdays, visits and documents as you go.'}</p>
             <Link className={link} href="/care">
               Create a pet ID →
             </Link>
           </section>
         )}
-        {(book || error) && (
+        {((book && !waitingFamily) || error) && (
           <>
             <Pending key={owner} />
             {waiting > 0 && (
@@ -320,9 +324,11 @@ function Dashboard({ owner }: { owner: string }) {
                 Review profiles saved on this device →
               </Link>
             )}
-            <div className="grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12">
+            {album&&current&&<label className="flex items-center gap-3 pt-3 font-bold">Pet shortcuts<select className="min-h-11 min-w-0 flex-1 rounded-xl bg-white px-3 dark:bg-stone-900" value={current.id} onChange={e=>setSelected(e.target.value)}>{pets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+            <div className={album&&!current?'pt-2':'grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12'}>
               <div className="min-w-0">
-                {current && (
+                {current && album && <div className="flex flex-wrap gap-x-5"><Link href={care+'&action=task'} className={link}>Add reminder</Link><Link href={care+'&action=treatment'} className={link}>Log treatment</Link><Link href={care+'&action=history'} className={link}>Add history</Link><Link href={care+'#lost'} className={link}>Lost Mode</Link></div>}
+                {current && !album && (
                   <section className="rounded-2xl border border-harbor-100 bg-white px-3 pb-3 dark:border-stone-700 dark:bg-stone-900 sm:px-5">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
                       <h2 className={heading}>

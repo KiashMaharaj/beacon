@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStrip,enabled } from '@/components/care/FamilyStrip';
 import { TreatmentForm } from '@/components/care/TreatmentForm';
 import { sampleCoat } from '@/lib/coat';
 import { ProfileSearch } from '@/components/care/ProfileSearch';
@@ -208,6 +209,7 @@ function ProfileForm({
 }
 
 function Care({ owner }: { owner: string }) {
+  const [shared, setShared] = useState(false);
   const { reports } = useBeacon();
   const router = useRouter();
   const [book, setBook] = useState<Book>();
@@ -581,6 +583,7 @@ function Care({ owner }: { owner: string }) {
       }
     >
       <div className="space-y-4 text-ink dark:text-cream-50">
+        <FamilyStrip key={owner} onShared={setShared} pet={pet} />
         {error && (
           <p className="rounded-2xl bg-rose-100 p-3 text-sm text-rose-900" role="alert">
             {error}{' '}
@@ -644,7 +647,10 @@ function Care({ owner }: { owner: string }) {
             <div role="status" className={link + ' empty:hidden'}>
               {busy ? 'Saving…' : message}
             </div>
-            {!pet && (
+            {!pet && shared && panel !== 'new' && (
+              <button className={link} onClick={()=>setPanel('new')}>Add a different pet</button>
+            )}
+            {!pet && !shared && (
               <div className="relative overflow-hidden rounded-3xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -654,7 +660,7 @@ function Care({ owner }: { owner: string }) {
                 />
               </div>
             )}
-            {!pet || panel === 'new' || panel === 'edit' ? (
+            {!pet && shared && panel !== 'new' ? null : !pet || panel === 'new' || panel === 'edit' ? (
               <ProfileForm
                 key={panel + pet?.id}
                 pet={panel === 'edit' ? pet : undefined}
@@ -775,6 +781,9 @@ function Care({ owner }: { owner: string }) {
                       </span>
                       →
                     </button>
+                    {enabled&&<Card className="p-4"><div className="flex items-center justify-between"><h3 className="font-bold">Care history</h3><button className="min-h-11 text-sm font-semibold" onClick={()=>setSection('Timeline')}>Full timeline →</button></div>
+                    {done.slice(0,4).map(t=><div key={t.id} className="ml-2 border-l-2 border-harbor-300 pb-3 pl-4 text-sm"><strong className="block break-words">{t.title}</strong>{pretty(t.done!)}{t.provider&&' · '+t.provider.name}</div>)}
+                    {!done.length&&<p className="text-sm">Completed care will appear here.</p>}<Link href="/providers" className="inline-block py-3 font-semibold">My providers →</Link></Card>}
                   </>
                 )}
                 {section === 'Timeline' && (

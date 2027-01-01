@@ -1,5 +1,6 @@
 const reportPath = /^\/pets\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:\/sighting)?$/i;
 const destinations = {
+  family: '/family',
   connect: '/connect',
   invite: '/invite',
   business: '/business',
