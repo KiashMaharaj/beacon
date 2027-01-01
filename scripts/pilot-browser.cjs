@@ -1245,9 +1245,9 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       [sample.id, ids[0]],
     );
     const guest = await actor(2, 360);
-    await guest.route('https://pilot.invalid/rest/v1/rpc/community_reports**', (r) =>
+    await guest.route('https://pilot.invalid/rest/v1/rpc/guest_report_preview**', (r) =>
       r.fulfill({
-        json: [{ id: sample.id, kind: 'missing', species: 'dog' }],
+        json: { name: 'Pip', kind: 'missing', species: 'dog', days: 1, province: 'Gauteng', jpg: null },
         headers: { 'access-control-allow-origin': '*' },
       }),
     );
@@ -1256,10 +1256,12 @@ const setup = require(process.cwd() + '/scripts/pilot-db.cjs');
       .getByText(/Missing · /)
       .first()
       .waitFor();
+    await guest.getByText('Pip', {exact:true}).waitFor();
+    assert.doesNotMatch(await guest.locator('body').innerText(), /Private location|Sprout/);
     await guest.getByText(/Sign in to view details/).click();
     await guest.waitForURL('**/welcome**');
     assert.equal(new URL(guest.url()).searchParams.get('next'), '/pets/' + sample.id);
-    await guest.unroute('https://pilot.invalid/rest/v1/rpc/community_reports**');
+    await guest.unroute('https://pilot.invalid/rest/v1/rpc/guest_report_preview**');
     await guest.fill('#email', 'user2@example.invalid');
     await guest.fill('#password', 'fictional123');
     await guest.click('button[type=submit]');

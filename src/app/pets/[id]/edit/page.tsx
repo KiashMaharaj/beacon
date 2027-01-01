@@ -340,6 +340,7 @@ function EditContent() {
           </p>
         )}
 
+        <p className="text-sm">Saving turns off any public preview. The reporter can review and publish a new one from the report.</p>
         <div className="flex gap-3">
           <Link href={`/pets/${report.id}`} className="flex-1">
             <Button type="button" variant="outline" fullWidth disabled={saving}>

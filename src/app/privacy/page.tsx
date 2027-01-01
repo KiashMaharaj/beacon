@@ -120,7 +120,7 @@ export default function PrivacyPage() {
 
       <Section title="What other people can see">
         <p>
-          Anyone with an active report link can see the species, report type and approximate area. Confirmed members with active accounts can see the pet description, photo and any contact details you agree to share. The person who posted the report, the person who submitted a sighting and moderators can see that sighting. Keep personal information out of descriptions and photos.
+          Reports start with public previews off. If you approve a preview, anyone with the link (including previous recipients) can see the preview photo if present, optional pet name, species, missing or found status, province and report age for seven days. Editing, closing or withdrawing stops new views. Existing copies may remain. Beacon retains your preview choices and consent timestamps with the report. Confirmed members with active accounts can see the pet description, photo and any contact details you agree to share. The person who posted the report, the person who submitted a sighting and moderators can see that sighting. Keep personal information out of descriptions and photos.
         </p>
       </Section>
 

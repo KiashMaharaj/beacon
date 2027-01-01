@@ -40,7 +40,7 @@ export function ConsentCheckbox({
             Privacy Policy
           </Link>
           , and consent to the details in this report, including any contact detail I add, being
-          shared with signed-in neighbours. They see an approximate area. Keep private details out of photos and descriptions. Anyone with the link can see species, report type and approximate area.
+          shared with signed-in neighbours. They see an approximate area. Keep private details out of photos and descriptions. A public link preview is optional and off by default. Review it after saving your report.
         </span>
       </label>
       <FieldError>{error}</FieldError>

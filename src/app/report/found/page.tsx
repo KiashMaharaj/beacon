@@ -269,7 +269,7 @@ function FoundForm() {
         <div className="mt-8 space-y-3">
           <Link href={`/pets/${created.id}`} className="block">
             <Button fullWidth size="lg">
-              View my report
+              View report and review public preview
             </Button>
           </Link>
           <Button variant="outline" fullWidth size="lg" onClick={() => router.replace('/home')}>
