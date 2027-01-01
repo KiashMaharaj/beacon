@@ -1,5 +1,5 @@
 'use client';
-import { FamilyStrip } from '@/components/care/FamilyStrip';
+import { Scrapbook,useHousehold } from '@/components/care/Household';
 import { RewardsLink } from '@/components/care/RewardsLink';
 import { Pending } from '@/components/care/Followup';
 import { useEffect, useState } from 'react';
@@ -58,7 +58,7 @@ function Dashboard({ owner }: { owner: string }) {
     };
   }, [owner]);
   const [book, setBook] = useState<Book>();
-  const [shared, setShared] = useState(false);
+  const {data:house,failed}=useHousehold(); const shared=!!house?.shared.length; const album=!!house?.name||shared;
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selected, setSelected] = useState('');
@@ -164,7 +164,7 @@ function Dashboard({ owner }: { owner: string }) {
   return (
     <AppShell title="Beacon" wide>
       <div className="mx-auto max-w-4xl space-y-3 pb-4">
-        <FamilyStrip key={owner} onShared={setShared} pet={current} />
+        {failed&&<Link className={link} href="/family">Retry Pet Family →</Link>}
         {error ? (
           <p role="alert">
             Could not load pets.{' '}
@@ -188,7 +188,7 @@ function Dashboard({ owner }: { owner: string }) {
             </div>
             <div className="h-40 rounded-2xl bg-harbor-100 dark:bg-stone-800" />
           </div>
-        ) : current && facts ? (
+        ) : album && house ? (<><Scrapbook house={house} pets={pets}/>{!house.name&&<Link href="/care" className={link}>My own pets →</Link>}</>) : current && facts ? (
           <>
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -325,7 +325,7 @@ function Dashboard({ owner }: { owner: string }) {
             )}
             <div className="grid gap-5 pt-2 md:grid-cols-[1.25fr_1fr] md:gap-12">
               <div className="min-w-0">
-                {current && (
+                {current && !album && (
                   <section className="rounded-2xl border border-harbor-100 bg-white px-3 pb-3 dark:border-stone-700 dark:bg-stone-900 sm:px-5">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
                       <h2 className={heading}>

@@ -1,5 +1,5 @@
 'use client';
-import { FamilyStrip } from '@/components/care/FamilyStrip';
+import { FamilyStrip,enabled } from '@/components/care/FamilyStrip';
 import { TreatmentForm } from '@/components/care/TreatmentForm';
 import { sampleCoat } from '@/lib/coat';
 import { ProfileSearch } from '@/components/care/ProfileSearch';
@@ -781,6 +781,9 @@ function Care({ owner }: { owner: string }) {
                       </span>
                       →
                     </button>
+                    {enabled&&<Card className="p-4"><div className="flex items-center justify-between"><h3 className="font-bold">Care history</h3><button className="min-h-11 text-sm font-semibold" onClick={()=>setSection('Timeline')}>Full timeline →</button></div>
+                    {done.slice(0,4).map(t=><div key={t.id} className="ml-2 border-l-2 border-harbor-300 pb-3 pl-4 text-sm"><strong className="block break-words">{t.title}</strong>{pretty(t.done!)}{t.provider&&' · '+t.provider.name}</div>)}
+                    {!done.length&&<p className="text-sm">Completed care will appear here.</p>}<Link href="/providers" className="inline-block py-3 font-semibold">My providers →</Link></Card>}
                   </>
                 )}
                 {section === 'Timeline' && (

@@ -1,5 +1,6 @@
 'use client';
 
+import {enabled} from '@/components/care/FamilyStrip';
 import { NetworkSettings } from '@/components/care/Network';
 import { useMemo } from 'react';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ const groups = [
     'My pets',
     [
       ['/care', 'My pets and timelines', 'Pet IDs, visits and documents', PetIDIcon],
+      ...(enabled? [['/family','Pet Family','Family tree, invitations and access',HeartIcon] as const]:[]),
       ['/planner', 'Household planner', 'Dates for all your pets', CalendarIcon],
       ['/providers', 'My providers', 'Pet connections and permissions', ShareIcon],
       ['/requests', 'My record requests', 'Review and manage access', ShareIcon],
