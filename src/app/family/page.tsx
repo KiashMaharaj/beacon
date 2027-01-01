@@ -5,6 +5,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { enabled, family } from '@/components/care/FamilyStrip';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
+import { SpeciesIllustration } from '@/components/illustrations/Pets';
+import { HeartIcon, CalendarIcon, CheckCircleIcon } from '@/components/ui/icons';
 import { Card } from '@/components/ui/Card';
 import { useBeacon } from '@/lib/store';
 import { field, localDay, textLink } from '@/lib/clientDesk';
@@ -28,7 +30,13 @@ type Member = {
   accepted: string | null;
   expires: string;
 };
-type Book = { name: string; species: string; revision: string | null; events: Entry[]; members: Member[] };
+type Book = {
+  name: string;
+  species: string;
+  revision: string | null;
+  events: Entry[];
+  members: Member[];
+};
 type Preview = { name: string; species: string; label: string; expires: string };
 type Route = { mode: 'manage' | 'view' | 'preview'; id: string };
 const pending = 'beacon.family.invitation';
@@ -37,15 +45,19 @@ const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 function Scope() {
   return (
     <div className="space-y-1 rounded-2xl bg-harbor-100/60 p-4 text-sm leading-relaxed dark:bg-harbor-900">
-      <strong>Caregiver access</strong>
+      <strong>What you’ll share</strong>
       <p>
-        See this pet’s name, species and past and future treatment labels and dates. Mark a
-        scheduled treatment given. The owner sees who updated it and when.
+        Caregivers see this pet’s name, species and past and future treatment labels and dates. They
+        can mark a treatment given. The owner sees who updated it and when.
       </p>
-      <p>
-        Keep personal details out of treatment labels. Photos, notes, documents, providers and
-        contact details stay private. Access continues until either person ends it.
-      </p>
+      <p>Either person can end access at any time.</p>
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">
+          What stays private?
+        </summary>
+        Photos, notes, documents, providers and contact details stay private. Keep personal details
+        out of treatment labels.
+      </details>
     </div>
   );
 }
@@ -150,12 +162,28 @@ function Workspace({ route }: { route: Route }) {
   const url = location.origin + '/family#' + share;
   return (
     <div className="space-y-4 text-sm leading-relaxed">
-      <header className="rounded-3xl bg-harbor-800 p-5 text-white">
-        <p>
-          {owner ? 'Your pet' : invite ? 'You’re invited' : 'Shared with you'} · {pet.species}
-        </p>
-        <h2 className="break-words font-display text-2xl font-bold">{pet.name}</h2>
-        {owner && <p>Share the little routines that keep your pet well.</p>}
+      <header className="flex items-center gap-4 rounded-3xl bg-harbor-800 p-5 text-white">
+        <div
+          className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-amber-100 ring-4 ring-white/10"
+          aria-hidden
+        >
+          <SpeciesIllustration
+            species={pet.species === 'dog' || pet.species === 'cat' ? pet.species : 'other'}
+            className="h-16 w-16"
+          />
+        </div>
+        <div className="min-w-0 break-words">
+          <p className="flex items-center gap-1.5 font-semibold text-harbor-100">
+            <HeartIcon className="h-4 w-4" aria-hidden />
+            {owner ? 'Owner' : invite ? 'You’re invited' : 'Caregiver'} · {pet.species}
+          </p>
+          <h2 className="my-1 font-display text-2xl font-bold leading-tight">
+            {pet.name}’s family
+          </h2>
+          <p>
+            {invite ? 'Help with the little routines.' : 'Caring for ' + pet.name + ' together.'}
+          </p>
+        </div>
       </header>
       <p role="status" className="font-bold empty:hidden">
         {notice}
@@ -191,68 +219,100 @@ function Workspace({ route }: { route: Route }) {
       )}
       {owner && data && (
         <>
-          {data.members.map((m) => (
-            <Card key={m.id} className="break-words p-4">
-              <strong>
-                {m.label} · {m.accepted ? 'Caregiver' : 'Invited'}
-              </strong>
-              <p>{m.email}</p>
-              {!m.accepted && (
-                <>
-                  <p>Accept by {localDay(m.expires)}</p>
-                  <button className={textLink} onClick={() => show(m.id === share ? '' : m.id)}>
-                    {m.id === share ? 'Hide link' : 'Show link & QR'}
-                  </button>
-                  {share === m.id && (
-                    <div className="space-y-2">
-                      <QRCodeSVG
-                        value={url}
-                        size={164}
-                        marginSize={4}
-                        title="Private Family invitation"
-                      />
-                      <input
-                        aria-label="Private invitation link"
-                        readOnly
-                        value={url}
-                        className={field}
-                        onFocus={(e) => e.target.select()}
-                      />
-                      <button
-                        className={textLink}
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(url);
-                            say('Link copied. Share it privately.');
-                          } catch {
-                            say('Select the link above and copy it manually.');
-                          }
-                        }}
-                      >
-                        Copy link
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
+          <Card className="space-y-3 p-4">
+            <h3 className="font-display text-lg font-bold">Family members</h3>
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden
+                className="grid h-10 w-10 place-items-center rounded-full bg-harbor-100 text-harbor-900"
+              >
+                <HeartIcon className="h-5 w-5" />
+              </span>
               <div>
-                <button
-                  className="min-h-11 font-bold underline"
-                  disabled={busy}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        'End Family access for ' + m.label + '? Recorded treatments will stay.',
-                      )
-                    )
-                      void act('revoke', { id: m.id }, 'Family access ended.');
-                  }}
-                >
-                  {m.accepted ? 'Revoke access' : 'Cancel invitation'}
-                </button>
+                <strong>You</strong>
+                <p>Pet owner</p>
               </div>
-            </Card>
-          ))}
+            </div>
+            {!data.members.length && edit !== 'new' && (
+              <p>
+                Who else looks after {pet.name}? Invite someone you trust to help keep track of
+                treatments.
+              </p>
+            )}
+            {data.members.map((m) => (
+              <div
+                key={m.id}
+                className="break-words border-t border-stone-200 pt-3 dark:border-stone-700"
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-100 font-bold text-amber-950"
+                  >
+                    {Array.from(m.label)[0]?.toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <strong>{m.label}</strong> · {m.accepted ? 'Caregiver' : 'Invited'}
+                    <p className="text-ink-muted dark:text-stone-300">{m.email}</p>
+                  </div>
+                </div>
+                {!m.accepted && (
+                  <>
+                    <p>Accept by {localDay(m.expires)}</p>
+                    <button className={textLink} onClick={() => show(m.id === share ? '' : m.id)}>
+                      {m.id === share ? 'Hide link' : 'Show link & QR'}
+                    </button>
+                    {share === m.id && (
+                      <div className="space-y-2">
+                        <QRCodeSVG
+                          value={url}
+                          size={164}
+                          marginSize={4}
+                          title="Private Family invitation"
+                        />
+                        <input
+                          aria-label="Private invitation link"
+                          readOnly
+                          value={url}
+                          className={field}
+                          onFocus={(e) => e.target.select()}
+                        />
+                        <button
+                          className={textLink}
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(url);
+                              say('Link copied. Share it privately.');
+                            } catch {
+                              say('Select the link above and copy it manually.');
+                            }
+                          }}
+                        >
+                          Copy link
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div>
+                  <button
+                    className="min-h-11 rounded-xl px-2 font-semibold text-rose-800 dark:text-rose-200"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'End Family access for ' + m.label + '? Recorded treatments will stay.',
+                        )
+                      )
+                        void act('revoke', { id: m.id }, 'Family access ended.');
+                    }}
+                  >
+                    {m.accepted ? 'Revoke access' : 'Cancel invitation'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </Card>
           {edit === 'new' ? (
             <form
               className="space-y-3"
@@ -312,8 +372,8 @@ function Workspace({ route }: { route: Route }) {
       {data && (
         <>
           {!owner && (
-            <details>
-              <summary className={textLink + ' cursor-pointer'}>What can I do?</summary>
+            <details className="rounded-2xl bg-harbor-100/50 px-4 dark:bg-stone-800">
+              <summary className="cursor-pointer py-3 font-semibold">Your caregiver role</summary>
               <Scope />
             </details>
           )}
@@ -326,86 +386,111 @@ function Workspace({ route }: { route: Route }) {
                 : 'The owner can add a treatment in Care.'}
             </p>
           )}
-          <div className="divide-y divide-stone-200 dark:divide-stone-700">
-            {[...data.events]
-              .sort(
-                (a, b) =>
-                  Number(!!a.done) - Number(!!b.done) ||
-                  (a.done ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)),
-              )
-              .map((t) => (
-                <article key={t.id} className="space-y-1 break-words py-3">
-                  <p>
-                    {t.done ? 'Given' : t.date < day() ? 'Overdue' : 'Due'} ·{' '}
-                    {localDay(t.done || t.date)} {t.time}
-                  </p>
-                  <h4 className="text-base font-bold">
-                    {[t.category, t.product].filter(Boolean).join(' · ')}
-                  </h4>
-                  {t.at && (
-                    <p>
-                      Updated by {t.by || 'Caregiver'} ·{' '}
-                      {new Date(t.at).toLocaleString('en-ZA', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
+          {[false, true].map((completed) => {
+            const entries = data.events
+              .filter((t) => !!t.done === completed)
+              .sort((a, b) =>
+                completed ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date),
+              );
+            if (!entries.length) return null;
+            const Icon = completed ? CheckCircleIcon : CalendarIcon;
+            return (
+              <section key={String(completed)} className="space-y-2">
+                <h4 className="flex items-center gap-2 font-bold">
+                  <Icon aria-hidden className="h-5 w-5 text-harbor-700 dark:text-harbor-200" />
+                  {completed ? 'Given' : 'Next up'} · {entries.length}
+                </h4>
+                {entries.map((t) => (
+                  <article
+                    key={t.id}
+                    className="space-y-2 break-words rounded-2xl bg-white p-4 shadow-soft dark:bg-stone-800"
+                  >
+                    <p
+                      className={
+                        'font-semibold ' +
+                        (!t.done && t.date < day()
+                          ? 'text-amber-900 dark:text-amber-200'
+                          : 'text-harbor-800 dark:text-harbor-100')
+                      }
+                    >
+                      {t.done
+                        ? 'Given'
+                        : t.date < day()
+                          ? 'Overdue'
+                          : t.date === day()
+                            ? 'Today'
+                            : 'Due'}{' '}
+                      · {localDay(t.done || t.date)} {t.time}
                     </p>
-                  )}
-                  {!owner &&
-                    !t.done &&
-                    (edit === t.id ? (
-                      <form
-                        className="space-y-3"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          void act(
-                            'given',
-                            {
-                              id,
-                              entry: t.id,
-                              revision: data.revision,
-                              date: String(f.get('date')),
-                              agree: true,
-                            },
-                            'Recorded for the family.',
-                          );
-                        }}
-                      >
-                        <label className="block">
-                          Date given
-                          <input className={field} type="date" max={day()} name="date" required />
-                        </label>
-                        <label className="flex gap-3">
-                          <input required type="checkbox" className="h-5 w-5 shrink-0" />I checked
-                          this treatment was given and the date is correct.
-                        </label>
-                        <Button type="submit" loading={busy}>
-                          Confirm given
-                        </Button>
-                        <button
-                          className={textLink + ' ml-3'}
-                          type="button"
-                          onClick={() => select('')}
+                    <h5 className="text-base font-bold">
+                      {[t.category, t.product].filter(Boolean).join(' · ')}
+                    </h5>
+                    {t.at && (
+                      <p className="text-ink-muted dark:text-stone-300">
+                        Updated by {t.by || 'Caregiver'} ·{' '}
+                        {new Date(t.at).toLocaleString('en-ZA', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </p>
+                    )}
+                    {!owner &&
+                      !t.done &&
+                      (edit === t.id ? (
+                        <form
+                          className="space-y-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            void act(
+                              'given',
+                              {
+                                id,
+                                entry: t.id,
+                                revision: data.revision,
+                                date: String(f.get('date')),
+                                agree: true,
+                              },
+                              'Recorded for the family.',
+                            );
+                          }}
                         >
-                          Cancel
-                        </button>
-                      </form>
-                    ) : (
-                      <button className={textLink} onClick={() => select(t.id)}>
-                        Mark given
-                      </button>
-                    ))}
-                </article>
-              ))}
-          </div>
+                          <label className="block">
+                            Date given
+                            <input className={field} type="date" max={day()} name="date" required />
+                          </label>
+                          <label className="flex gap-3">
+                            <input required type="checkbox" className="h-5 w-5 shrink-0" />I checked
+                            this treatment was given and the date is correct.
+                          </label>
+                          <Button type="submit" loading={busy}>
+                            Confirm given
+                          </Button>
+                          <button
+                            className={textLink + ' ml-3'}
+                            type="button"
+                            onClick={() => select('')}
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <Button fullWidth onClick={() => select(t.id)}>
+                          Mark given
+                        </Button>
+                      ))}
+                  </article>
+                ))}
+              </section>
+            );
+          })}
           {owner ? (
             <Link href={'/care?pet=' + id} className={textLink}>
               Manage dates in Care →
             </Link>
           ) : (
             <button
-              className={textLink}
+              className="min-h-11 px-2 font-semibold text-ink-muted dark:text-stone-300"
               disabled={busy}
               onClick={() => {
                 if (confirm('Leave this pet’s family? Your updates will stay.'))
@@ -456,7 +541,7 @@ export default function Family() {
     return () => window.removeEventListener('hashchange', capture);
   }, []);
   return (
-    <AppShell title="Pet Family" showNav={signedIn}>
+    <AppShell back title="Pet Family" showNav={signedIn}>
       {!enabled ? (
         <p>Pet Family isn’t available yet.</p>
       ) : !ready || route === undefined ? (
