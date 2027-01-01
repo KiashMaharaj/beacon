@@ -1,7 +1,7 @@
 'use client';
 
 import { getBrowserClient } from '@/lib/supabase/client';
-import { loginPath } from '@/lib/destinations';
+import { GuestPreview, PreviewControls } from './ReportPreview';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -248,6 +248,8 @@ function PetDetailContent() {
         </motion.div>
       )}
 
+      {live && isOwner && report.status === 'active' &&
+        <PreviewControls key={report.id + report.updatedAt} id={report.id} />}
       {/* Hero */}
       <div className="overflow-hidden rounded-4xl shadow-card">
         <div className="relative aspect-[4/3]">
@@ -649,43 +651,10 @@ function PetDetailContent() {
   );
 }
 
-function Guest() {
-  const { id } = useParams<{ id: string }>();
-  const [message, setMessage] = useState('Checking report…');
-  useEffect(() => {
-    let active = true;
-    const client = getBrowserClient();
-    if (client)
-      void client.rpc('community_reports', { target: id }).then(({ data, error }) => {
-        const r = data?.[0];
-        if (active)
-          setMessage(
-            error
-              ? 'Report unavailable. Try again later.'
-              : r
-                ? (r.kind === 'found' ? 'Found' : 'Missing') + ' · ' + speciesLabel(r.species)
-                : 'This report is no longer available.',
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-  return (
-    <main className="mx-auto max-w-lg p-6">
-      <h1 className="text-xl font-bold">Beacon · Community</h1>
-      <p role="status" className="my-6">
-        {message}
-      </p>
-      <Link className="underline" href={loginPath('/pets/' + id)}>
-        Sign in to view details or report a sighting
-      </Link>
-    </main>
-  );
-}
 export function PetDetailClient() {
   const { ready, signedIn, isLive, feedError, refreshFeed } = useBeacon();
-  if (ready && isLive && !signedIn) return <Guest />;
+  const { id } = useParams<{ id: string }>();
+  if (ready && isLive && !signedIn) return <GuestPreview key={id} id={id} />;
   if (ready && signedIn && feedError)
     return (
       <button className="p-6" onClick={() => refreshFeed()}>

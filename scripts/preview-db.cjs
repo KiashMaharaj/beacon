@@ -1,0 +1,81 @@
+// Synthetic fixture only. No connection to a hosted project.
+const assert = require('node:assert/strict');
+(async () => {
+  const { exec, val, ids, role, db } = await require('./privacy-db.cjs')(true);
+  await exec("alter table storage.objects add column version text default 'v1',add column id uuid default gen_random_uuid(),add column updated_at timestamptz default now()");
+  await exec(require('node:fs').readFileSync('supabase/ops/report_cards.sql', 'utf8'));
+  await exec(`create table auth.sessions(id uuid,user_id uuid,not_after timestamptz);
+    insert into auth.sessions select id,id,null from auth.users;
+    create or replace function auth.jwt() returns jsonb language sql stable as $$
+      select jsonb_build_object('email',current_setting('test.email',true),'session_id',auth.uid())$$;`);
+  await exec(require('node:fs').readFileSync('supabase/ops/member_report_cards.sql', 'utf8'));
+  const key = ids[0] + '/' + ids[1] + '.jpg';
+  await db.query("insert into storage.objects(bucket_id,name) values('pet-photos',$1)", [key]);
+  await db.query("insert into pet_reports(id,reporter_id,kind,species,photo_url) values($1,$2,'missing','dog',$3)", [ids[1], ids[0], 'https://pilot.invalid/storage/v1/object/public/pet-photos/' + key]);
+  const probe = (expected = null, payload = null) =>
+    val('select public.private_report_card($1,$2,$3,$4)', [ids[1], key, expected, payload]);
+  await exec(require('node:fs').readFileSync('supabase/ops/report_previews.sql','utf8'));
+  await exec(require('node:fs').readFileSync('supabase/ops/report_preview_budget.sql','utf8'));
+  const read=(id=ids[1])=>val('select public.guest_report_preview($1)',[id]);
+  const manage=(op='review',ticket=null,label='Milo',region='Gauteng',consent=true)=>
+    val('select public.manage_report_preview($1,$2,$3,$4,$5,$6)',[ids[1],op,ticket,label,region,consent]);
+  await role('anon');
+  await assert.rejects(val('select public.read_report_preview($1)',[ids[1]]), /permission denied/);
+  await assert.rejects(val('select * from beacon_pilot.preview_budget'), /permission denied/);
+  await assert.rejects(manage(), /permission denied/);
+  await assert.rejects(val('select public.community_reports($1)',[ids[1]]),/permission denied/);
+  await assert.rejects(val('select * from beacon_pilot.report_previews'), /permission denied/);
+  assert.equal(await read(),null);
+  await role(0);
+  assert.deepEqual(await manage(),{pending:true});
+  await role('service_role');
+  const jpg=(await require('sharp')({create:{width:40,height:30,channels:3,background:'#ff5500'}}).jpeg().toBuffer()).toString('base64');
+  await probe((await probe()).stamp,jpg);
+  await role(0);
+  const ticket=(await manage()).ticket;
+  assert.ok(ticket);
+  await assert.rejects(manage('publish',ticket,'Milo','Gauteng',false));
+  await assert.rejects(manage('publish',ticket,'Milo','12 Example Street'));
+  await assert.rejects(manage('publish',ticket,'0800000000'));
+  await role(1);
+  await assert.rejects(manage('publish',ticket));
+  await role(0);
+  const publish=async()=>manage('publish',(await manage()).ticket);
+  await publish();
+  await assert.rejects(manage('publish',ticket));
+  await role('anon');
+  assert.deepEqual(await read(),{name:'Milo',province:'Gauteng',days:0,kind:'missing',species:'dog',jpg});
+  assert.equal(await read(ids[4]),null);
+  assert.equal(await read(null),null);
+  await exec("reset role; update beacon_pilot.preview_budget set hits=59,minute=date_trunc('minute',now())+interval '1 minute'");
+  await role('anon');
+  assert.ok(await read());
+  assert.equal(await read(),null);
+  await role(0);
+  await assert.rejects(val('select public.read_report_preview($1)',[ids[1]]), /permission denied/);
+  assert.ok((await manage()).published);
+  await exec("reset role;update beacon_pilot.preview_budget set minute=now()-interval '1 minute'");
+  await role('anon');
+  assert.ok(await read());
+  await role(1);
+  await assert.rejects(manage('withdraw'));
+  await role(0);
+  await manage('withdraw');
+  assert.equal(await read(),null);
+  await assert.rejects(manage('publish',ticket));
+  for(const sql of ["update beacon_pilot.report_previews set expires_at=now()","update pet_reports set name='Other'","update pet_reports set status='reunited'","update storage.objects set version='v2'"]){
+    await publish();
+    assert.ok(await read());
+    await exec('reset role;'+sql);
+    await role('anon');
+    assert.equal(await read(),null);
+    if(sql.includes('reunited'))await exec("reset role; update pet_reports set status='active'");
+    await role(0);
+    assert.equal(await read(),null);
+  }
+  await exec('reset role; update auth.sessions set not_after=now()');
+  await role(0);
+  await assert.rejects(manage());
+  await db.close();
+  console.log('PASS opt-in, projection, sessions, replay, isolation, expiry, changes, closure, replacement');
+})().catch(e=>{console.error(e.message,e.where);process.exitCode=1});
