@@ -1,23 +1,39 @@
 // Isolated production build: NEXT_PUBLIC_PET_FAMILY=1, NEXT_PUBLIC_SUPABASE_URL=https://pilot.invalid,
 // NEXT_PUBLIC_SUPABASE_ANON_KEY=fixture. Auth/transport are doubles, SQL runs against local PGlite.
 const { chromium } = require('playwright'),
-  chrome = require('@sparticuz/chromium').default,
   assert = require('node:assert/strict');
 (async () => {
   const root = 'http://127.0.0.1:3040';
   const b = await chromium.launch({
-    executablePath: await chrome.executablePath(),
+    executablePath:
+      process.env.CHROME_PATH || (await require('@sparticuz/chromium').default.executablePath()),
     args: ['--no-sandbox'],
   });
   let pages = [];
   try {
     for (const [width, theme] of [
+      [320, 'light'],
       [360, 'dark'],
       [1366, 'light'],
       [390, 'light'],
       [1366, 'dark'],
     ]) {
-      const { db, ids, as } = await require('./family-db.cjs')();
+      const { db, ids, as } = await require('./household-db.cjs')();
+      // Fictional owner display data using Beacon's own generic pet illustration.
+      const jpg = await require('sharp')('public/pet-care.webp').resize(260, 260).jpeg().toBuffer();
+      const fixture = (await db.query('select pets from public.pet_care')).rows[0].pets;
+      fixture[0].photo = 'data:image/jpeg;base64,' + jpg.toString('base64');
+      fixture[1].name = 'Poppy';
+      fixture[1].species = 'other';
+      fixture[0].events[0].provider.name = 'Willow Vets';
+      fixture[0].events[1] = {
+        ...fixture[0].events[1],
+        title: 'Annual check-up',
+        done: '2026-04-03',
+      };
+      fixture[2].events[0].title = 'Tick and flea treatment';
+      fixture[2].events[0].treatment = { category: 'Tick and flea', product: '' };
+      await db.query('update public.pet_care set pets=$1', [JSON.stringify(fixture)]);
       let q = Promise.resolve(),
         errors = [];
       async function actor(i) {
@@ -29,7 +45,7 @@ const { chromium } = require('playwright'),
           reducedMotion: 'reduce',
         });
         pages.push(p);
-        p.setDefaultTimeout(6000);
+        p.setDefaultTimeout(13000);
         p.on('pageerror', (e) => errors.push(e.message));
         await p.route('**/*', (r) =>
           new URL(r.request().url()).origin === root ? r.continue() : r.abort(),
@@ -70,7 +86,7 @@ const { chromium } = require('playwright'),
               const data = (
                 await db.query('select public.pet_family($1,$2) as result', [body.op, body.args])
               ).rows[0].result;
-              if (i !== 0) assert(!JSON.stringify(data).includes('PRIVATE'));
+              if (i !== 0) assert(!/PRIVATE|Poppy|data:image/.test(JSON.stringify(data)));
               return r.fulfill({
                 body: JSON.stringify(data),
                 contentType: 'application/json',
@@ -104,10 +120,15 @@ const { chromium } = require('playwright'),
       await owner.goto(root + '/welcome?mode=login&next=care');
       await login(owner, 0);
       await owner.getByRole('link', { name: /Family · Maple/ }).press('Enter');
+      await owner.getByRole('link', { name: /Family tree/ }).click();
+      await owner.getByLabel('Family name').fill('The Willow family');
+      await btn(owner, 'Create family').click();
       await btn(owner, 'Invite a caregiver').click();
       await owner.getByLabel('Their Beacon email').fill('user1@example.invalid');
       await owner.getByLabel('Nickname for their updates').fill('Sam');
-      await owner.getByRole('checkbox').check();
+      await owner.getByLabel('Maple · dog').check();
+      await owner.getByLabel('Ivy · cat').check();
+      await owner.getByLabel(/Share these pets/).check();
       await shot(owner, 'invite');
       await btn(owner, 'Create private link').click();
       const url = await owner.getByLabel('Private invitation link').inputValue();
@@ -121,9 +142,27 @@ const { chromium } = require('playwright'),
       assert(!member.url().includes(url.split('#')[1]));
       await login(member, 1);
       await btn(member, 'Join Family').waitFor();
+      await member.evaluate(() => scrollTo(0, 0));
       await shot(member, 'consent');
       await member.getByRole('checkbox').press('Space');
       await btn(member, 'Join Family').press('Enter');
+      await member.getByRole('link', { name: 'Ivy', exact: true }).waitFor();
+      await owner.goto(root + '/home');
+      await owner.getByRole('link', { name: 'Ivy', exact: true }).waitFor();
+      await owner.locator('img[src^="data:image/jpeg"]').first().waitFor();
+      await shot(owner, 'scrapbook');
+      await owner.getByRole('link', { name: 'Maple', exact: true }).click();
+      await owner.getByText('Care history', { exact: true }).waitFor();
+      await owner.getByText('Annual check-up', { exact: true }).first().waitFor();
+      await owner
+        .getByText('Beacon ID', { exact: true })
+        .first()
+        .evaluate((e) =>
+          window.scrollTo(0, e.closest('.pet-passport').getBoundingClientRect().top + scrollY - 80),
+        );
+      await shot(owner, 'passport');
+      await owner.goto(root + '/family?pet=' + ids[3]);
+      await member.getByRole('link', { name: 'Maple', exact: true }).click();
       await btn(member, 'Mark given').waitFor();
       await shot(member, 'timeline');
       const active = member.url();
@@ -143,6 +182,13 @@ const { chromium } = require('playwright'),
       await owner.reload();
       await owner.getByText(/Updated by Sam/).waitFor();
       await shot(owner, 'record');
+      await owner.goto(root + '/profile');
+      await owner
+        .getByRole('link', { name: /Pet Family/ })
+        .first()
+        .click();
+      await owner.getByText('Family tree', { exact: true }).waitFor();
+      await shot(owner, 'tree');
       owner.once('dialog', (d) => d.accept());
       await btn(owner, 'Revoke access').click();
       await owner.getByText('Family access ended.').waitFor();

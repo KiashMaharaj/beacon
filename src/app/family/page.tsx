@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { QRCodeSVG } from 'qrcode.react';
+import { Tree, Scope } from './Tree';
 import { enabled, family } from '@/components/care/FamilyStrip';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
@@ -37,30 +38,17 @@ type Book = {
   events: Entry[];
   members: Member[];
 };
-type Preview = { name: string; species: string; label: string; expires: string };
+type Preview = {
+  name: string;
+  species?: never;
+  pets: { name: string; species: string }[];
+  label: string;
+  expires: string;
+};
 type Route = { mode: 'manage' | 'view' | 'preview'; id: string };
 const pending = 'beacon.family.invitation';
 const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
-function Scope() {
-  return (
-    <div className="space-y-1 rounded-2xl bg-harbor-100/60 p-4 text-sm leading-relaxed dark:bg-harbor-900">
-      <strong>What you’ll share</strong>
-      <p>
-        Caregivers see this pet’s name, species and past and future treatment labels and dates. They
-        can mark a treatment given. The owner sees who updated it and when.
-      </p>
-      <p>Either person can end access at any time.</p>
-      <details>
-        <summary className="min-h-11 cursor-pointer py-3 font-semibold">
-          What stays private?
-        </summary>
-        Photos, notes, documents, providers and contact details stay private. Keep personal details
-        out of treatment labels.
-      </details>
-    </div>
-  );
-}
 function Workspace({ route }: { route: Route }) {
   const { mode, id } = route;
   const owner = mode === 'manage';
@@ -71,7 +59,7 @@ function Workspace({ route }: { route: Route }) {
   const [notice, say] = useState('');
   const [reload, refresh] = useState(0);
   const [edit, select] = useState('');
-  const [share, show] = useState('');
+
   useEffect(() => {
     let version = 0;
     function read() {
@@ -84,7 +72,7 @@ function Workspace({ route }: { route: Route }) {
       }
       const request =
         mode === 'preview'
-          ? family<Preview>(mode, { id })
+          ? family<Preview>('review', { id })
           : family<Book>(mode, owner ? { pet: id } : { id });
       request
         .then((result) => {
@@ -115,27 +103,25 @@ function Workspace({ route }: { route: Route }) {
     wait(true);
     say('');
     try {
-      const result = await family<string | boolean>(op, args);
-      if (op === 'accept') {
+      await family<string | boolean>(op, args);
+      if (op === 'join') {
         sessionStorage.removeItem(pending);
-        location.replace('/family?link=' + id);
+        location.replace('/home');
         return;
       }
       if (op === 'leave') {
         location.replace('/home');
         return;
       }
-      show(op === 'invite' ? String(result) : '');
+
       say(success);
       select('');
       refresh((x) => x + 1);
     } catch {
       say(
-        op === 'invite'
-          ? 'Check the email and nickname. Use a different name for each person. An invitation may already exist or the limit may be reached.'
-          : 'Access or care details may have changed. Check the latest timeline before trying again.',
+        'Access or care details may have changed. Check the latest timeline before trying again.',
       );
-      if (op !== 'invite') select('');
+      select('');
       refresh((x) => x + 1);
     } finally {
       wait(false);
@@ -153,32 +139,46 @@ function Workspace({ route }: { route: Route }) {
         <button className={textLink} onClick={() => refresh((x) => x + 1)}>
           Try again
         </button>
+        <button
+          className={textLink}
+          onClick={() => {
+            sessionStorage.removeItem(pending);
+            location.replace('/family');
+          }}
+        >
+          Open my family
+        </button>
         <Link href="/home" className={textLink + ' ml-4'}>
           Home
         </Link>
       </Card>
     );
   const pet = data || invite!;
-  const url = location.origin + '/family#' + share;
+
   return (
-    <div className="space-y-4 text-sm leading-relaxed">
+    <div className="space-y-4 pb-6 text-sm leading-relaxed">
       <header className="flex items-center gap-4 rounded-3xl bg-harbor-800 p-5 text-white">
         <div
           className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-amber-100 ring-4 ring-white/10"
           aria-hidden
         >
-          <SpeciesIllustration
-            species={pet.species === 'dog' || pet.species === 'cat' ? pet.species : 'other'}
-            className="h-16 w-16"
-          />
+          {invite ? (
+            <HeartIcon className="h-10 w-10 fill-current text-orange-600" />
+          ) : (
+            <SpeciesIllustration
+              species={pet.species === 'dog' || pet.species === 'cat' ? pet.species : 'other'}
+              className="h-16 w-16"
+            />
+          )}
         </div>
         <div className="min-w-0 break-words">
           <p className="flex items-center gap-1.5 font-semibold text-harbor-100">
             <HeartIcon className="h-4 w-4" aria-hidden />
-            {owner ? 'Owner' : invite ? 'You’re invited' : 'Caregiver'} · {pet.species}
+            {owner ? 'Owner' : invite ? 'You’re invited' : 'Caregiver'}{' '}
+            {pet.species && ' · ' + pet.species}
           </p>
           <h2 className="my-1 font-display text-2xl font-bold leading-tight">
-            {pet.name}’s family
+            {invite ? pet.name : pet.name + '’s treatments'}
           </h2>
           <p>
             {invite ? 'Help with the little routines.' : 'Caring for ' + pet.name + ' together.'}
@@ -193,17 +193,24 @@ function Workspace({ route }: { route: Route }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void act('accept', { id, agree: true, name: invite.name, species: invite.species }, '');
+            void act('join', { id, agree: true, review: invite }, '');
           }}
         >
+          <ul>
+            {invite.pets.map((p, i) => (
+              <li className="py-1 font-bold" key={i}>
+                {p.name} · {p.species}
+              </li>
+            ))}
+          </ul>
           <Scope />
           <p className="break-words">
             The owner will see your updates as <strong>{invite.label}</strong>. Only accept if you
             recognise the invitation. Link expires {localDay(invite.expires)}.
           </p>
           <label className="flex gap-3">
-            <input required className="h-5 w-5 shrink-0" type="checkbox" />I agree to help with this
-            pet’s treatments.
+            <input required className="h-5 w-5 shrink-0" type="checkbox" />I agree to help with the
+            selected pets’ treatments.
           </label>
           <Button fullWidth loading={busy} type="submit">
             Join Family
@@ -233,140 +240,10 @@ function Workspace({ route }: { route: Route }) {
                 <p>Pet owner</p>
               </div>
             </div>
-            {!data.members.length && edit !== 'new' && (
-              <p>
-                Who else looks after {pet.name}? Invite someone you trust to help keep track of
-                treatments.
-              </p>
-            )}
-            {data.members.map((m) => (
-              <div
-                key={m.id}
-                className="break-words border-t border-stone-200 pt-3 dark:border-stone-700"
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-100 font-bold text-amber-950"
-                  >
-                    {Array.from(m.label)[0]?.toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <strong>{m.label}</strong> · {m.accepted ? 'Caregiver' : 'Invited'}
-                    <p className="text-ink-muted dark:text-stone-300">{m.email}</p>
-                  </div>
-                </div>
-                {!m.accepted && (
-                  <>
-                    <p>Accept by {localDay(m.expires)}</p>
-                    <button className={textLink} onClick={() => show(m.id === share ? '' : m.id)}>
-                      {m.id === share ? 'Hide link' : 'Show link & QR'}
-                    </button>
-                    {share === m.id && (
-                      <div className="space-y-2">
-                        <QRCodeSVG
-                          value={url}
-                          size={164}
-                          marginSize={4}
-                          title="Private Family invitation"
-                        />
-                        <input
-                          aria-label="Private invitation link"
-                          readOnly
-                          value={url}
-                          className={field}
-                          onFocus={(e) => e.target.select()}
-                        />
-                        <button
-                          className={textLink}
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(url);
-                              say('Link copied. Share it privately.');
-                            } catch {
-                              say('Select the link above and copy it manually.');
-                            }
-                          }}
-                        >
-                          Copy link
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-                <div>
-                  <button
-                    className="min-h-11 rounded-xl px-2 font-semibold text-rose-800 dark:text-rose-200"
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'End Family access for ' + m.label + '? Recorded treatments will stay.',
-                        )
-                      )
-                        void act('revoke', { id: m.id }, 'Family access ended.');
-                    }}
-                  >
-                    {m.accepted ? 'Revoke access' : 'Cancel invitation'}
-                  </button>
-                </div>
-              </div>
-            ))}
+            <Link className={textLink} href="/family">
+              Family tree &amp; invitations →
+            </Link>
           </Card>
-          {edit === 'new' ? (
-            <form
-              className="space-y-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                void act(
-                  'invite',
-                  {
-                    pet: id,
-                    email: String(f.get('email')),
-                    label: String(f.get('label')),
-                    agree: true,
-                  },
-                  'Private link ready. Send it yourself or show the QR code.',
-                );
-              }}
-            >
-              <Scope />
-              <label className="block">
-                Their Beacon email
-                <input type="email" name="email" className={field} maxLength={254} required />
-              </label>
-              <label className="block">
-                Nickname for their updates
-                <input name="label" className={field} maxLength={30} required />
-              </label>
-              <p>
-                Only the matching confirmed account can join. Share the link yourself within seven
-                days.
-              </p>
-              <label className="flex gap-3">
-                <input type="checkbox" className="h-5 w-5 shrink-0" required />I agree to share this
-                pet’s treatment timeline with this person.
-              </label>
-              <Button type="submit" fullWidth loading={busy}>
-                Create private link
-              </Button>
-              <button className={textLink} type="button" onClick={() => select('')}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <Button
-              fullWidth
-              onClick={() => {
-                select('new');
-                show('');
-                say('');
-              }}
-            >
-              Invite a caregiver
-            </Button>
-          )}
         </>
       )}
       {data && (
@@ -493,11 +370,11 @@ function Workspace({ route }: { route: Route }) {
               className="min-h-11 px-2 font-semibold text-ink-muted dark:text-stone-300"
               disabled={busy}
               onClick={() => {
-                if (confirm('Leave this pet’s family? Your updates will stay.'))
+                if (confirm('Stop caring for this pet? Your updates will stay.'))
                   void act('leave', { id }, '');
               }}
             >
-              Leave family
+              Stop caring for this pet
             </button>
           )}
         </>
@@ -507,6 +384,14 @@ function Workspace({ route }: { route: Route }) {
 }
 
 export default function Family() {
+  return (
+    <Suspense fallback={<p role="status">Opening Family…</p>}>
+      <FamilyPage />
+    </Suspense>
+  );
+}
+function FamilyPage() {
+  const query = useSearchParams().toString();
   const { user, ready, signedIn } = useBeacon();
   const [route, set] = useState<Route | null>();
   useEffect(() => {
@@ -539,17 +424,13 @@ export default function Family() {
     capture();
     window.addEventListener('hashchange', capture);
     return () => window.removeEventListener('hashchange', capture);
-  }, []);
+  }, [query]);
   return (
     <AppShell back title="Pet Family" showNav={signedIn}>
       {!enabled ? (
         <p>Pet Family isn’t available yet.</p>
       ) : !ready || route === undefined ? (
         <p role="status">Checking account…</p>
-      ) : !route ? (
-        <Link className={textLink} href="/care">
-          Choose a pet in Care
-        </Link>
       ) : !signedIn ? (
         <div className="space-y-4">
           <h2 className="text-xl font-bold">Care for a pet together</h2>
@@ -561,6 +442,8 @@ export default function Family() {
             Sign in
           </Link>
         </div>
+      ) : !route ? (
+        <Tree key={user.id + query} owner={user.id} />
       ) : (
         <Workspace key={user.id + route.mode + route.id} route={route} />
       )}

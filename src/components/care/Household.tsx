@@ -62,7 +62,7 @@ export function useHousehold(reload = 0) {
 }
 export function Person({ label }: { label: string }) {
   return (
-    <span className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-harbor-100 font-bold text-harbor-900 dark:bg-harbor-800 dark:text-white">
+    <span className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-harbor-100 ring-2 ring-white/60 font-bold text-harbor-900 dark:bg-harbor-800 dark:text-white">
       {Array.from(label)[0]?.toUpperCase()}
     </span>
   );
@@ -98,7 +98,7 @@ export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
   ].sort((a, b) => a.date.localeCompare(b.date));
   function hero(title: string, animals: Animal[], own: boolean) {
     return (
-      <section className="rounded-[1.75rem] bg-harbor-100 px-4 py-5 text-harbor-950 dark:bg-harbor-900 dark:text-white sm:p-6">
+      <section className="rounded-[1.75rem] bg-harbor-100 px-4 py-5 text-harbor-900 dark:bg-harbor-900 dark:text-white sm:p-6">
         <HeartIcon aria-hidden className="float-right h-6 w-6 fill-current text-orange-500" />
         <p className="text-xs font-bold uppercase tracking-widest">
           {own ? 'Our pet family' : 'Family · Caregiver'}
@@ -183,10 +183,13 @@ export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
               href={t.href}
             >
               <strong className="min-w-0 break-words">
-                {t.name} · {t.title}
+                {t.name}
+                <span className="block font-normal">{t.title}</span>
               </strong>
-              <span className="shrink-0 text-right font-semibold">
-                {t.date < day() ? 'Overdue · ' : ''}
+              <span className="max-w-[44%] shrink-0 text-right text-xs font-semibold">
+                {t.date < day() && (
+                  <span className="block text-orange-800 dark:text-orange-200">Overdue</span>
+                )}
                 {t.date === day() ? 'Today' : localDay(t.date)} ›
               </span>
             </Link>
