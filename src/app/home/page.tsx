@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStrip } from '@/components/care/FamilyStrip';
 import { RewardsLink } from '@/components/care/RewardsLink';
 import { Pending } from '@/components/care/Followup';
 import { useEffect, useState } from 'react';
@@ -57,6 +58,7 @@ function Dashboard({ owner }: { owner: string }) {
     };
   }, [owner]);
   const [book, setBook] = useState<Book>();
+  const [shared, setShared] = useState(false);
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selected, setSelected] = useState('');
@@ -162,6 +164,7 @@ function Dashboard({ owner }: { owner: string }) {
   return (
     <AppShell title="Beacon" wide>
       <div className="mx-auto max-w-4xl space-y-3 pb-4">
+        <FamilyStrip key={owner} onShared={setShared} pet={current} />
         {error ? (
           <p role="alert">
             Could not load pets.{' '}
@@ -300,8 +303,8 @@ function Dashboard({ owner }: { owner: string }) {
           </>
         ) : (
           <section className="space-y-3 border-b pb-5">
-            <h2 className="text-xl font-bold">Start with your pet</h2>
-            <p>Add a name and species now. Add birthdays, visits and documents as you go.</p>
+            <h2 className="text-xl font-bold">{shared?'Have another pet?':'Start with your pet'}</h2>
+            <p>{shared?'Your family pet is already here. Only create a new ID for a different pet.':'Add a name and species now. Add birthdays, visits and documents as you go.'}</p>
             <Link className={link} href="/care">
               Create a pet ID →
             </Link>

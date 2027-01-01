@@ -4,6 +4,7 @@ create table beacon_pilot.family_links(
  id uuid primary key default gen_random_uuid(),
  owner_id uuid not null references auth.users on delete cascade,
  pet_id uuid not null,
+ stamp uuid not null default gen_random_uuid(),
  recipient text not null,
  label text not null,
  created timestamptz not null default now(),
@@ -41,6 +42,9 @@ begin
      if (select count(*) from jsonb_array_elements(new.pets) x where x->>'id'=target::text)<>1
        or exists(select 1 from jsonb_array_elements(after_pet->'events') x group by x->>'id' having count(*)>1)
        then raise exception 'Ambiguous care record'; end if;
+     -- Invalidate stale actions without exposing the account revision to caregivers.
+     update beacon_pilot.family_links set stamp=gen_random_uuid()
+       where owner_id=old.owner_id and pet_id=target and ended is null and accepted is not null;
      insert into beacon_pilot.family_log(owner_id,pet_id,entry,revision,actor)
      select old.owner_id,target,n->>'id',new.revision,auth.uid()
      from jsonb_array_elements(after_pet->'events') n
@@ -65,7 +69,7 @@ begin
    and (s.not_after is null or s.not_after>clock_timestamp())) then return null; end if;
  if op='list' then
    select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'name',p->>'name','species',p->>'species',
-     'next',(select min(t->>'date') from jsonb_array_elements(p->'events') t where t ? 'treatment' and t->>'done' is null)) order by l.created),'[]')
+     'last',(select max(t->>'done') from jsonb_array_elements(p->'events') t where t ? 'treatment'),'next',(select min(t->>'date') from jsonb_array_elements(p->'events') t where t ? 'treatment' and t->>'done' is null)) order by l.created),'[]')
    into result from beacon_pilot.family_links l join public.pet_care c on c.owner_id=l.owner_id
    join auth.users u on u.id=l.owner_id cross join lateral jsonb_array_elements(c.pets) p
    where l.member_id=me and l.recipient=mail and l.ended is null and l.accepted is not null and p->>'id'=l.pet_id::text
@@ -78,6 +82,8 @@ begin
    select * into link from beacon_pilot.family_links l where l.id=(args->>'id')::uuid and l.ended is null
      and ((l.recipient=mail and (l.member_id is null or l.member_id=me)) or (op='revoke' and l.owner_id=me));
    if not found then return null; end if;
+   if op in ('view','given') and link.member_id is distinct from me then return null; end if;
+   if op in ('preview','accept') and (link.member_id is not null or link.expires<=clock_timestamp()) then return null; end if;
    who:=link.owner_id; pet:=link.pet_id;
    if (op='revoke' and who=me) or (op='leave' and link.member_id=me) then
      update beacon_pilot.family_links set ended=clock_timestamp() where id=link.id and ended is null;
@@ -116,7 +122,7 @@ begin
    update beacon_pilot.family_links set member_id=me,accepted=clock_timestamp() where id=link.id;
    return to_jsonb(link.id);
  elsif op='manage' or (op='view' and link.member_id=me and link.accepted is not null) then
-   select jsonb_build_object('name',profile->>'name','species',profile->>'species','revision',rev,
+   select jsonb_build_object('name',profile->>'name','species',profile->>'species','revision',link.stamp,
     'members',case when op='manage' then (select coalesce(jsonb_agg(jsonb_build_object('id',id,'label',label,'email',recipient,
       'accepted',accepted,'expires',expires) order by created),'[]') from beacon_pilot.family_links
       where owner_id=me and pet_id=pet and ended is null and (accepted is not null or expires>now())) else '[]'::jsonb end,
@@ -131,7 +137,7 @@ begin
       where jsonb_typeof(t->'treatment')='object')) into result;
    return result;
  elsif op='given' and link.member_id=me and link.accepted is not null then
-   if args->'agree' is distinct from 'true'::jsonb or args->>'revision' is distinct from rev::text then return null; end if;
+   if args->'agree' is distinct from 'true'::jsonb or args->>'revision' is distinct from link.stamp::text then return null; end if;
    given:=(args->>'date')::date;
    if given is null or not isfinite(given) or given::text<>args->>'date' or given>(now() at time zone 'Africa/Johannesburg')::date then return null; end if;
    select t,(n-1)::int into strict item,idx from jsonb_array_elements(profile->'events') with ordinality x(t,n)

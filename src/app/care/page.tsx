@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStrip } from '@/components/care/FamilyStrip';
 import { TreatmentForm } from '@/components/care/TreatmentForm';
 import { sampleCoat } from '@/lib/coat';
 import { ProfileSearch } from '@/components/care/ProfileSearch';
@@ -208,6 +209,7 @@ function ProfileForm({
 }
 
 function Care({ owner }: { owner: string }) {
+  const [shared, setShared] = useState(false);
   const { reports } = useBeacon();
   const router = useRouter();
   const [book, setBook] = useState<Book>();
@@ -581,6 +583,7 @@ function Care({ owner }: { owner: string }) {
       }
     >
       <div className="space-y-4 text-ink dark:text-cream-50">
+        <FamilyStrip key={owner} onShared={setShared} pet={pet} />
         {error && (
           <p className="rounded-2xl bg-rose-100 p-3 text-sm text-rose-900" role="alert">
             {error}{' '}
@@ -644,7 +647,10 @@ function Care({ owner }: { owner: string }) {
             <div role="status" className={link + ' empty:hidden'}>
               {busy ? 'Saving…' : message}
             </div>
-            {!pet && (
+            {!pet && shared && panel !== 'new' && (
+              <button className={link} onClick={()=>setPanel('new')}>Add a different pet</button>
+            )}
+            {!pet && !shared && (
               <div className="relative overflow-hidden rounded-3xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -654,7 +660,7 @@ function Care({ owner }: { owner: string }) {
                 />
               </div>
             )}
-            {!pet || panel === 'new' || panel === 'edit' ? (
+            {!pet && shared && panel !== 'new' ? null : !pet || panel === 'new' || panel === 'edit' ? (
               <ProfileForm
                 key={panel + pet?.id}
                 pet={panel === 'edit' ? pet : undefined}

@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStrip } from '@/components/care/FamilyStrip';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import { day, readBook, type Pet } from '@/lib/care';
 function Planner({ owner }: { owner: string }) {
   const [pets, setPets] = useState<Pet[]>();
   const [history, setHistory] = useState(false);
+  const [shared, setShared] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
     let current = true;
@@ -71,7 +73,7 @@ function Planner({ owner }: { owner: string }) {
                     ' overdue · ' +
                     entries.filter((e) => e.date === today).length +
                     ' due today'
-                  : 'Create a pet ID to start planning.'}
+                  : shared ? 'Open a family pet below to see every treatment.' : 'Create a pet ID to start planning.'}
           </p>
         </div>
         <div className="grid grid-cols-2 rounded-full bg-harbor-100/70 p-1 dark:bg-stone-800">
@@ -89,6 +91,7 @@ function Planner({ owner }: { owner: string }) {
             </button>
           ))}
         </div>
+        <FamilyStrip key={owner} onShared={setShared} planner history={history} />
         {error ? (
           <p role="alert">
             Couldn’t load the planner.{' '}
@@ -98,7 +101,7 @@ function Planner({ owner }: { owner: string }) {
           </p>
         ) : !pets ? (
           <p>Loading your calendar…</p>
-        ) : entries.length === 0 ? (
+        ) : !pets.length && shared ? null : entries.length === 0 ? (
           <Card className="p-7 text-center">
             <CalendarIcon className="mx-auto mb-4 h-12 w-12 text-harbor-600" />
             <h3 className="text-xl font-extrabold">
@@ -156,7 +159,7 @@ function Planner({ owner }: { owner: string }) {
           href={pets?.length ? '/care?add=1' : '/care'}
           className="block rounded-full bg-harbor-800 px-6 py-3 text-center font-bold text-white"
         >
-          {pets?.length ? '+ Add reminder' : 'Create a pet ID'}
+          {pets?.length ? '+ Add reminder' : shared ? 'My pets' : 'Create a pet ID'}
         </Link>
       </div>
     </AppShell>

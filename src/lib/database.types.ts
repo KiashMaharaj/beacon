@@ -221,6 +221,7 @@ export interface Database {
       branch_review: {Args:{op:string;item?:string;code?:string};Returns:Json};
       directory_logos: {Args:{op:string;places?:string[];pixels?:string|null};Returns:Json};
       account_setting: {Args:{op:string;val:string|null};Returns:Json};
+      pet_family: { Args: {op:string;args:Json}; Returns: Json };
       client_desk: { Args: {op:string;args:Json}; Returns: Json };
       pet_connections: { Args: {op:string;target:string|null;pet:string|null;consent:Json;pg:number}; Returns: Json };
       provider_workspace: { Args: {section:string;term:string;status_filter:string;page_number:number}; Returns: Json };
