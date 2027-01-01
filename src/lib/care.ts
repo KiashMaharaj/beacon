@@ -1,7 +1,9 @@
+import { treatment } from './treatments';
 import { z } from 'zod';
 import { getBrowserClient } from './supabase/client';
 
 const event = z.object({
+  treatment: treatment.optional(),
   provider:z.object({id:z.string().min(1).max(100).optional(),name:z.string().trim().min(1).max(180),kind:z.enum(["Clinic","Grooming","Boarding","Shelter","Other"])}).optional(),
   origin:z.enum(["owner","scan","provider"]).optional(),
   id: z.string().uuid(),
