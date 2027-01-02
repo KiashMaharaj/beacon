@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 // Contact address shown on the policy; Google requires a working privacy contact.
 const CONTACT_EMAIL = 'support@usebeacon.co.za';
-const LAST_UPDATED = '28 December 2026';
+const LAST_UPDATED = '2 January 2027';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -45,9 +45,56 @@ export default function PrivacyPage() {
 
       <p className="mt-6 text-[15px] leading-relaxed text-ink-soft dark:text-stone-300">
         Beacon helps owners manage pet care, share selected records with providers and find missing pets. This policy explains what information we collect, how we use it, and the choices you
-        have. By using Beacon you agree to this policy.
+        have. Kiash Maharaj operates Beacon in South Africa.
       </p>
 
+      <Section title="Signing in with Google">
+        <p>
+          Google sign-in is optional. If you choose it, Google provides Supabase, our sign-in
+          service, with a Google account identifier, email address and verification status,
+          and basic profile details such as your name and picture URL when available.
+          Beacon does not request access to your Gmail messages, contacts, Drive or calendar.
+        </p>
+        <p>
+          We use the identifier to recognise your account, your email to check invitations and
+          deliver account messages, and your name to personalise Beacon. Supabase stores the
+          linked identity and account details in its authentication service. Our profile
+          database can also store your name and picture URL. The app uses session cookies
+          to keep you signed in. Signing in does not publish your Google picture to Pet Family.
+        </p>
+        <p>
+          Our hosting and email providers process information needed to run Beacon and
+          deliver service messages. A business using record requests can see the account
+          email associated with a request. We do not sell Google account data or use it
+          to target advertising.
+        </p>
+        <p>
+          You can remove Beacon from your{' '}
+          <a href="https://myaccount.google.com/connections" className="font-semibold underline">
+            Google Account connections
+          </a>
+          . That stops future Google authorisation and can affect your ability to sign in.
+          It does not erase the Beacon account or information already saved. To request
+          deletion, use More → Privacy and security → Delete my account or email{' '}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline">{CONTACT_EMAIL}</a>.
+        </p>
+      </Section>
+      <Section title="Pet Family and treatment history">
+        <p>
+          We store the family name, invited email, nickname, selected pets and invitation status.
+          When you choose a messaging or email app to share an invitation, that app receives
+          the private link. Beacon does not send the invitation automatically. Only the matching
+          confirmed account can accept it within seven days.
+        </p>
+        <p>
+          Your pet’s care record can include treatments, products, dates, notes and reminders.
+          A caregiver who accepts your invitation can see the selected pets’ names, species,
+          treatment labels and dates, and mark an existing treatment given. We record who
+          marked it and when. Joining does not grant access to private notes, documents,
+          original photos or pets added later. You can revoke access in Family. A caregiver
+          can leave. These changes do not undo recorded care or remove calendar copies.
+        </p>
+      </Section>
       <Section title="Business requests">
         <p>Directory suggestions stay private pending independent verification. We save your visit confirmation preference and the reminder, reported visit, confirmation and cancellation dates associated with a request. Each eligible confirmation is counted once internally. Opting out stops new counts. Deleting a request removes its visit from the total. Rewards are not available yet.</p>
         <p>Business setup saves your business name, town, role and service type to your account. Directory verification is separate. New invitation links contain a random request reference. We keep that reference in this tab during sign-in and record the accepting account and time on the server. Only the invited, confirmed email can accept. Acceptance alone shares no pet records.</p>
@@ -60,8 +107,30 @@ export default function PrivacyPage() {
         <p>Service reminders are off by default. You can allow a linked business to post a follow-up date in Beacon. This does not make a booking or give marketing permission. You can dismiss the date or turn reminders off. Separately, you can tell that provider your pet is missing for seven days, or clear the flag sooner. This flag includes no location or contact details and creates no public report.</p>
         <p>We keep connection snapshots (including any shared thumbnail and display name), invitation emails and references, visit entries, consent and revocation details, reminder dates and missing-status expiry for access checks and abuse prevention. Visibility can end before stored data is removed. There is no scheduled purge. Pet Rewind shows confirmed household visits, excluding cancellations, while the associated records remain available.</p>
       </Section>
-      <Section title="Personal photos and business settings">
-        <p>Your optional personal picture is separate from pet photos. We store a small square crop without the original file metadata. Your picture is private by default. If you choose to share it in a Pet Family, current and future active members of that family can see that picture. You can stop sharing in Family. Leaving, losing access or changing the picture stops future access, but people may keep copies. We retain your last choice and its time for each family. Removing or replacing it detaches the old picture. Its bytes remain stored until account deletion.</p>
+      <Section title="Your profile photo in Pet Family">
+        <p>
+          You choose a photo in Edit profile. Beacon stores a small square crop without the
+          original file metadata. It is private by default. Signing in with Google does not
+          share your Google picture. Creating or joining a family does not share a photo either.
+        </p>
+        <p>
+          Each person can choose “Share my photo with this family” separately for each household.
+          Only that family’s owner and active caregivers who have accepted an invitation can see
+          the shared thumbnail. This includes people who join later. This choice gives them no
+          access to the original file or other profile details.
+        </p>
+        <p>
+          Choose “Stop sharing my photo” in Family to withdraw. Leaving or losing access ends
+          access through that membership. Removing or replacing your picture stops sharing the
+          old one. A replacement stays private until you choose to share it. People may keep
+          copies they already saved.
+        </p>
+        <p>
+          We keep the latest choice and its time for each family. Removing or replacing a
+          picture disconnects it from your profile. The old crop remains stored until account deletion.
+        </p>
+      </Section>
+      <Section title="Business settings and local previews">
         <p>Businesses may save a public Google Maps listing link. This does not verify ownership. Opening it takes you to Google, whose privacy policy applies. We store the trial start and any plan interest or decline. A preference does not authorise billing, automatic upgrades or marketing.</p>
         <p>Beacon Neighbourhood is a fictional preview. The selected region and preview choice stay in this browser for this account. Unsubscribe in the preview to clear that selection. Clearing site data removes local preferences. Neither opting in here nor allowing service reminders subscribes you to promotional email.</p>
       </Section>
@@ -72,7 +141,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Account information</strong>: your name and email address. If you sign in with
-            Google, we receive your name, email and profile photo from Google.
+            Google, the identity details described above also apply.
           </li>
           <li>
             <strong>Pet reports</strong>: photos, descriptions and the locations you choose to share
@@ -87,9 +156,9 @@ export default function PrivacyPage() {
             notification settings.
           </li>
           <li>
-            <strong>Approximate location</strong>: only when you tap &ldquo;Use my location&rdquo;, we
-            request a single device location to place a pin or compute distances. Beacon never tracks
-            your location continuously or in the background.
+            <strong>Device location</strong>: when you choose to use your location, your device
+            may provide precise coordinates to place a pin or calculate distances. Beacon
+            does not track your location continuously or in the background.
           </li>
         </ul>
       </Section>
@@ -104,22 +173,15 @@ export default function PrivacyPage() {
         <p>We do not sell your personal information, and we do not use it for advertising.</p>
       </Section>
 
-      <Section title="Marketing emails">
+      <Section title="Email choices">
         <p>
-          If you choose to opt in - by ticking the box when you sign up, or subscribing on our
-          website - we will send you occasional Beacon updates, safety tips and reunion stories. This
-          is entirely optional and separate from the essential service emails we send to run your
-          account, such as sign-up confirmation and password resets.
-        </p>
-        <p>
-          You can unsubscribe at any time using the link in any marketing email, or by emailing us at{' '}
-          <a
-            href={`mailto:${CONTACT_EMAIL}`}
-            className="font-semibold text-beacon-600 underline dark:text-beacon-400"
-          >
-            {CONTACT_EMAIL}
-          </a>
-          . We store your opt-in so we can honour and evidence your consent, as POPIA requires.
+          If you tick the optional email updates box at sign-up, Beacon can store your email,
+          sign-up source, time and preference separately from your account. Signing in with
+          Google alone does not opt you in. Deleting your account does not automatically
+          remove that separate email entry. To withdraw or request removal, contact{' '}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline">{CONTACT_EMAIL}</a>{' '}
+          for help. Account messages such as sign-up confirmations and
+          password resets are separate.
         </p>
       </Section>
 
@@ -129,8 +191,16 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Community events">
+        <p>
+          We store the submitter’s account reference and the event details, including any
+          summary and cover image. Authorised reviewers can check submissions. Approved
+          upcoming listings are visible to members. Withdrawing a listing takes it out
+          of upcoming events but does not delete the submission.
+        </p>
+      </Section>
       <Section title="Service providers">
-        <p>We rely on a small number of processors to run Beacon:</p>
+        <p>These services help run Beacon. Some only receive data when you use a particular feature.</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Supabase</strong> - authentication, database and photo storage.
@@ -139,22 +209,40 @@ export default function PrivacyPage() {
             <strong>Google</strong> - optional sign-in.
           </li>
           <li>
-            <strong>OpenStreetMap / Nominatim</strong> - maps and place search. Location text you
-            search may be sent to the geocoding provider to return results.
+            <strong>OpenStreetMap / Nominatim</strong> - maps and place search. Map requests identify
+            the area being viewed. Place searches can send search text or coordinates to the
+            geocoding provider to find a place or label a map pin.
           </li>
           <li>
-            <strong>Vercel</strong> - application hosting.
+            <strong>Vercel</strong> hosts Beacon and serves its pages. Where enabled,
+            Vercel Web Analytics and Speed Insights measure page use and performance.
+          </li>
+          <li>Where configured, Sentry receives technical error and performance reports.</li>
+          <li>Google Analytics measures site use. Firebase Cloud Messaging uses a device
+            token for optional browser alerts. Resend processes the recipient address and
+            message to deliver welcome emails.</li>
+          <li>When you choose a directions app, it receives the destination. Its own privacy
+            policy and location permissions apply.
           </li>
         </ul>
       </Section>
 
       <Section title="Data retention & your choices">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>You can mark reports as reunited and edit or remove content you created.</li>
+          <li>You can edit your reports or mark a pet as reunited. Closing a report does not erase it.</li>
           <li>
             You can request account deletion from{' '}
-            <strong>Profile &rarr; Delete my account</strong>, or by contacting us at the address
-            below. When the account is deleted, its personal photo rows, business preferences, linked identities and associated requests are removed through the account relationships. Deleting a pet alone does not do this. Account deletion cannot recall saved copies, erase another person’s own records or clear local preferences on other devices. We may retain information where legally required.
+            <strong>More &rarr; Privacy and security &rarr; Delete my account</strong>, or by contacting us at the address
+            below. Removing Google access alone does not delete your Beacon account. Account
+            deletion removes the linked sign-in identity and associated profile photo rows.
+            Beacon also attempts to remove uploaded pet photos from your storage folder.
+            We cannot guarantee that every file is removed in that step. Deleting a pet alone
+            does not delete the account.
+          </li>
+          <li>
+            Account deletion cannot recall saved copies, erase another person’s own records
+            or clear local preferences on other devices. See Email choices for separately
+            stored addresses.
           </li>
           <li>You can turn alerts off at any time in the app&rsquo;s settings.</li>
         </ul>
@@ -162,10 +250,8 @@ export default function PrivacyPage() {
 
       <Section title="Your rights (POPIA)">
         <p>
-          Beacon operates from South Africa and processes your personal information in line with the
-          Protection of Personal Information Act, 2013 (POPIA). We are the responsible party for the
-          information you share with us. We only process personal information that is adequate,
-          relevant and necessary to run the lost-and-found service.
+          Kiash Maharaj is the responsible party for Beacon under South Africa’s
+          Protection of Personal Information Act, 2013 (POPIA).
         </p>
         <p>Under POPIA you have the right to:</p>
         <ul className="list-disc space-y-1.5 pl-5">
