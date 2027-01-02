@@ -155,7 +155,7 @@ const { chromium } = require('playwright'),
       await owner.getByRole('link', { name: /Family tree/ }).click();
       await owner.getByLabel('Family name').fill('The Willow family');
       await btn(owner, 'Create family').click();
-      await btn(owner, 'Invite a caregiver').click();
+      await btn(owner, 'Add family member').click();
       await owner.getByLabel('Their Beacon email').fill('user1@example.invalid');
       await owner.getByLabel('Nickname for their updates').fill('Sam');
       await owner.getByLabel('Maple · dog').check();
@@ -163,12 +163,32 @@ const { chromium } = require('playwright'),
       await owner.getByLabel(/Share these pets/).check();
       await shot(owner, 'invite');
       await btn(owner, 'Create private link').click();
+      await owner.getByRole('dialog', {name:'Share invitation'}).waitFor();
+      await owner.evaluate(() => {
+        window.open = (dest) => { window.testDestination = dest; };
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.testCopy=s;}}});
+      });
       const url = await owner.getByLabel('Private invitation link').inputValue();
       assert(url.startsWith(root + '/family#'));
+      assert.equal(await owner.evaluate(()=>window.testDestination), undefined);
+      await shot(owner, 'sheet');
+      await btn(owner,'Copy link').press('Enter');
+      assert.equal(await owner.evaluate(()=>window.testCopy),url);
+      await btn(owner,'WhatsApp').click();
+      const dest = new URL(await owner.evaluate(()=>window.testDestination));
+      assert.equal(dest.origin,'https://wa.me');
+      assert(dest.searchParams.get('text').endsWith(url));
+      assert(!/Maple|Ivy|@|Sam/.test(dest.searchParams.get('text')));
+      await owner.keyboard.press('Escape');
+      assert.equal(await owner.getByRole('dialog').count(),0);
+      await btn(owner,'Share invitation').press('Enter');
+      await owner.getByText('Show QR code').click();
       assert.equal(
         (await owner.locator('svg[title="Private Family invitation"],svg title').count()) > 0,
         true,
       );
+      await btn(owner, 'Close').press('Enter');
+      assert.equal(await owner.evaluate(()=>document.activeElement.textContent.trim()),'Share invitation');
       await member.goto(url);
       await member.getByRole('link', { name: 'Sign in', exact: true }).click();
       assert(!member.url().includes(url.split('#')[1]));
