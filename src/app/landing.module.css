@@ -34,7 +34,7 @@
   font-size: 14px;
   color: var(--link);
 }
-.site a:hover {
+.site p a {
   text-decoration: underline;
   text-underline-offset: 4px;
 }

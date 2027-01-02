@@ -1,4 +1,5 @@
 'use client';
+import { Directions } from '@/components/ui/Directions';
 import { Tile, useLogos } from '@/components/care/DirectoryLogo';
 import { MapsReviews } from '@/components/care/MapsReviews';
 
@@ -179,19 +180,13 @@ function Place({
             Call
           </a>
         )}
-        <a
-          href={
-            'https://www.google.com/maps/dir/?api=1&destination=' +
-            (place[0].startsWith('za-')
-              ? encodeURIComponent(name + ', ' + address + ', South Africa')
-              : lat + ',' + lng)
-          }
-          target="_blank"
-          rel="noreferrer"
+        <Directions
           className={action}
-        >
-          <MapPinIcon aria-hidden className="mr-1 h-4 w-4" /> Directions
-        </a>
+          coordinates={!place[0].startsWith('za-')}
+          destination={place[0].startsWith('za-')
+            ? [name, address, 'South Africa'].filter(Boolean).join(', ')
+            : lat + ',' + lng}
+        />
         {returnToMap && (
           <button
             type="button"

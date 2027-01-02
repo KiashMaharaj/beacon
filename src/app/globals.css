@@ -138,3 +138,19 @@ html.dark { color-scheme: dark; }
  .beacon-app > main { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
  .beacon-app > header h1 { font-size: 1rem; }
 }
+
+/* Standalone actions use weight and a hover surface. Keep inline prose links identifiable. */
+:is(button,summary,nav a,a.block,a.inline-flex,a.inline-block,a.flex,a.touch-link).underline,
+:where(main,header,footer,section,div,nav,form) > a.underline,
+div.flex.underline, a > span.underline {
+  text-decoration-line: none;
+  font-weight: 700;
+}
+:is(a,button,summary):is(.underline,.touch-link):hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: .5rem;
+}
+:is(p,li,label) a.underline:not(.block,.inline-flex,.inline-block,.flex,.touch-link) {
+  text-decoration-line: underline;
+  text-underline-offset: .18em;
+}

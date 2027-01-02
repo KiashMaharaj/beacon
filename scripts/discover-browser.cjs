@@ -96,8 +96,7 @@ const root = 'http://127.0.0.1:3040',
         }
         return r.abort();
       });
-      const btn = (name) =>
-        page.getByRole('button', { name, exact: typeof name === 'string' });
+      const btn = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
       const shot = async (name) => {
         assert(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -126,10 +125,7 @@ const root = 'http://127.0.0.1:3040',
         await choose.press('Enter');
         await btn('Save Westville Veterinary Hospital').waitFor();
         await page.evaluate(
-          () =>
-            new Promise((r) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => r())),
-            ),
+          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
         );
         const elapsed = Math.round((await page.evaluate(() => performance.now())) - t);
         if (!baseline) {
@@ -138,8 +134,7 @@ const root = 'http://127.0.0.1:3040',
             await btn('Retry map').waitFor();
             await btn('Retry map').click();
             await btn('Retry map').waitFor();
-          } else
-            await page.locator('.leaflet-tile-loaded,[data-failed]').first().waitFor();
+          } else await page.locator('.leaflet-tile-loaded,[data-failed]').first().waitFor();
         }
         await page.evaluate(() => scrollTo(0, 0));
         await page.waitForTimeout(350);
@@ -168,10 +163,7 @@ const root = 'http://127.0.0.1:3040',
             'Westville Veterinary Hospital',
           );
           await btn('Show Westville Veterinary Hospital on map').click();
-          assert.equal(
-            await page.evaluate(() => document.activeElement.id),
-            'discover-map',
-          );
+          assert.equal(await page.evaluate(() => document.activeElement.id), 'discover-map');
           assert.equal(await page.getByText(/emergency care listed/).count(), 0);
         }
         await btn('Hide map').click();
@@ -197,16 +189,32 @@ const root = 'http://127.0.0.1:3040',
           .first()
           .click();
         await page.getByLabel('Search places').fill('VetCare');
-        const dir = page.getByRole('link', { name: /Directions/ }).first();
+        const trigger = btn('Directions').first();
+        await trigger.press('Enter');
+        const modal = page.getByRole('dialog', { name: 'Choose a map' });
+        await modal.waitFor();
+        await shot('directions');
+        const dir = modal.getByRole('link', { name: 'Google Maps' });
         assert.match(
           new URL(await dir.getAttribute('href')).searchParams.get('destination'),
           /36 Jersey Road/,
         );
-        await page
-          .locator('summary')
-          .filter({ hasText: 'Care actions' })
-          .first()
-          .press('Enter');
+        for (const [app, key] of [
+          ['Waze', 'q'],
+          ['Apple Maps', 'daddr'],
+        ]) {
+          const u = new URL(await modal.getByRole('link', { name: app }).getAttribute('href'));
+          assert.match(u.searchParams.get(key), /36 Jersey Road/);
+        }
+        await page.keyboard.press('Escape');
+        await modal.waitFor({ state: 'hidden' });
+        assert(await trigger.evaluate((e) => e === document.activeElement));
+        await trigger.click();
+        await modal.waitFor();
+        await page.goBack();
+        await modal.waitFor({ state: 'hidden' });
+        assert.equal(await page.getByLabel('Search places').inputValue(), 'VetCare');
+        await page.locator('summary').filter({ hasText: 'Care actions' }).first().press('Enter');
         assert.match(
           await page
             .getByText(/Add to pet timeline/)

@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useBeacon } from '@/lib/store';
+import { MyPortrait, useMyPortrait } from './PrivateAvatar';
 import Link from 'next/link';
 import { enabled, family } from './FamilyStrip';
 import { PetPhoto } from '@/components/pets/PetPhoto';
@@ -60,15 +62,17 @@ export function useHousehold(reload = 0) {
   }, [reload]);
   return { data, failed };
 }
-export function Person({ label }: { label: string }) {
+export function Person({ label, pixels }: { label: string; pixels?: string | null }) {
   return (
     <span className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-harbor-100 ring-2 ring-white/60 font-bold text-harbor-900 dark:bg-harbor-800 dark:text-white">
-      {Array.from(label)[0]?.toUpperCase()}
+      {pixels ? <MyPortrait pixels={pixels} /> : Array.from(label)[0]?.toUpperCase()}
     </span>
   );
 }
 const surface = 'rounded-3xl bg-white dark:bg-stone-900 shadow-card';
 export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
+  const { user } = useBeacon();
+  const pixels = useMyPortrait(user.id);
   const members = house.members.filter((x) => x.accepted);
   const dates = [
     ...pets.flatMap((p) =>
@@ -152,11 +156,16 @@ export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
         </div>
         <div className={surface + ' flex flex-wrap gap-3 p-3 text-center text-sm font-semibold'}>
           {[
-            ...(house.name ? ['You', ...members.map((m) => m.label)] : []),
-            ...house.shared.map((g) => g.label + ' (you)'),
-          ].map((name, i) => (
+            ...(house.name
+              ? [
+                  { name: 'You', self: true },
+                  ...members.map((m) => ({ name: m.label, self: false })),
+                ]
+              : []),
+            ...house.shared.map((g) => ({ name: g.label + ' (you)', self: true })),
+          ].map(({ name, self }, i) => (
             <Link key={i} className="w-16 break-words" href="/family">
-              <Person label={name} />
+              <Person label={self ? user.name || name : name} pixels={self ? pixels : null} />
               <span className="mt-1 block">{name}</span>
             </Link>
           ))}

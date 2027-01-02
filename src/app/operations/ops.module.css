@@ -200,6 +200,9 @@
 }
 .root a {
   color: var(--green);
+  font-weight: 700;
+}
+.root p a {
   text-decoration: underline;
 }
 .root [role="alert"] {
