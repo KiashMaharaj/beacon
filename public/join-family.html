@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Beacon · Private invitation</title>
+</head>
+<body>
+<p>Open the full invitation in a browser with JavaScript and tab storage enabled.</p>
+<script>
+  // No analytics, third-party resources or network requests on this page.
+  const pass = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  try {
+    sessionStorage.removeItem('beacon.family.invitation');
+    sessionStorage.removeItem('beacon.family.pass');
+    if (/^[a-f0-9]{64}$/.test(pass)) {
+      sessionStorage.setItem('beacon.family.pass', pass);
+      location.replace('/family');
+    } else {
+      document.querySelector('p').textContent = 'Incomplete invitation. Ask the family admin for a new link.';
+    }
+  } catch {}
+</script>
+</body>
+</html>

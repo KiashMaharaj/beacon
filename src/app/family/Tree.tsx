@@ -72,14 +72,14 @@ export function Tree({ owner }: { owner: string }) {
     say('');
     try {
       const result = await family<string | boolean>(op, args);
-      show(op === 'offer' ? String(result) : '');
+      show(op === 'issue' ? String(result) : '');
       edit('');
       say(success);
       refresh((x) => x + 1);
     } catch {
       say(
-        op === 'offer'
-          ? 'Check your selection, email and nickname. Use a different name for each person. An invitation may already exist or the limit may be reached.'
+        op === 'issue'
+          ? 'Check your selection and nickname. Use a different name for each person. An invitation may already exist or the limit may be reached.'
           : 'Could not update your family. Check your connection and refresh.',
       );
     } finally {
@@ -164,7 +164,7 @@ export function Tree({ owner }: { owner: string }) {
               void act('end', { id: g.id }, 'Family access ended.');
           }}
         >
-          {own ? (g.accepted ? 'Revoke access' : 'Cancel invitation') : 'Leave family'}
+          {own ? (g.accepted ? 'Remove member' : 'Cancel invitation') : 'Leave family'}
         </button>
       </Card>
     );
@@ -227,7 +227,7 @@ export function Tree({ owner }: { owner: string }) {
             <div className="flex flex-wrap justify-center gap-3">
               <span className="grid justify-items-center">
                 <Person label={user.name || 'You'} pixels={pixels} />
-                You · Owner
+                You · Family admin
               </span>
               {data.members
                 .filter((g) => g.accepted)
@@ -279,10 +279,9 @@ export function Tree({ owner }: { owner: string }) {
                   if (!selection.length || selection.length > 12)
                     return say('Choose between one and twelve pets.');
                   void act(
-                    'offer',
+                    'issue',
                     {
                       pets: selection,
-                      email: String(f.get('email')),
                       label: String(f.get('label')),
                       agree: true,
                     },
@@ -291,11 +290,9 @@ export function Tree({ owner }: { owner: string }) {
                 }}
               >
                 <h3 className="text-lg font-bold">Add family member</h3>
-                <p>Choose their pets, then share the invitation yourself. Only their confirmed Beacon account can accept.</p>
-                <label className="block font-bold">
-                  Their Beacon email
-                  <input type="email" name="email" required maxLength={254} className={field} />
-                </label>
+                <p>Choose the pets they can help with. Share the link privately with one trusted person.
+                  The first eligible person to accept joins immediately. No further approval is needed.</p>
+                <p>The link expires in 24 hours. Copy or send it before closing the share sheet.</p>
                 <label className="block font-bold">
                   Nickname for their updates
                   <input name="label" required maxLength={30} className={field} />
@@ -320,10 +317,25 @@ export function Tree({ owner }: { owner: string }) {
                 </Button>
               </form>
             ) : (
-              <Button fullWidth onClick={() => edit('invite')}>
+              <Button id="add-member" fullWidth onClick={() => edit('invite')}>
                 Add family member
               </Button>
             ))}
+          {share.length === 64 && (
+            <InviteSheet url={location.origin + '/join-family.html#' + share} close={() => show('')} single />
+          )}
+          {data.passes?.map((pass) => (
+            <Card key={pass.id} className="space-y-2 p-4">
+              <strong>{pass.label} · Link pending</strong>
+              <p>{pets.filter(p => pass.pets.includes(p.id)).map(p => p.name).join(', ')}</p>
+              <p>Expires {new Date(pass.expires).toLocaleString('en-ZA', {dateStyle:'medium',timeStyle:'short'})}.
+                Lost the link? Cancel it before creating another.</p>
+              <Button variant="outline" disabled={busy} onClick={() => {
+                if (confirm('Cancel this link and end access if it was just used?'))
+                  void act('cancel_pass', {id:pass.id}, 'Link cancelled.');
+              }}>Cancel link</Button>
+            </Card>
+          ))}
           {photos.controls('mine')}
           {data.members.map((g) => (
             <div key={g.id} id={g.id} tabIndex={-1}>
@@ -340,21 +352,21 @@ export function Tree({ owner }: { owner: string }) {
   );
 }
 
-function InviteSheet({ url, close }: { url: string; close: () => void }) {
+function InviteSheet({ url, close, single = false }: { single?: boolean; url: string; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState('');
-  const text = 'Join my Pet Family on Beacon with the email I invited.';
+  const text = single ? 'Join my Pet Family on Beacon. This private link is for you only.' : 'Join my Pet Family on Beacon with the email I invited.';
   const body = encodeURIComponent(text + '\n' + url);
   useEffect(() => {
     const el = dialog.current!;
-    const trigger = el.parentElement?.querySelector('button[aria-haspopup="dialog"]');
+    const trigger = single ? document.getElementById('add-member') : el.parentElement?.querySelector('button[aria-haspopup="dialog"]');
     el.showModal();
     return () => {
       el.close();
       if (trigger instanceof HTMLElement) trigger.focus();
     };
-  }, []);
+  }, [single]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -385,7 +397,7 @@ function InviteSheet({ url, close }: { url: string; close: () => void }) {
         <h3 id="invite-title" className="text-lg font-bold">Share invitation</h3>
         <Button type="button" variant="ghost" onClick={close}>Close</Button>
       </div>
-      <p>Only the invited account can join. The link lasts seven days from creation. Beacon hasn’t sent a message.</p>
+      <p>{single ? 'One use · 24 hours. The first eligible person to accept joins immediately. Save or send this link now. You cannot reopen it.' : 'Only the invited account can join. The link lasts seven days from creation.'} Beacon hasn’t sent a message.</p>
       <p className="text-sm">Choose an app to pass it the private link. Check the recipient before sending.</p>
       <div className="grid gap-2">
         {typeof navigator.share === 'function' && <Button onClick={share}>Share via device</Button>}

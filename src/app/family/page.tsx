@@ -46,6 +46,7 @@ type Preview = {
   expires: string;
 };
 type Route = { mode: 'manage' | 'view' | 'preview'; id: string };
+const passKey = 'beacon.family.pass';
 const pending = 'beacon.family.invitation';
 const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
@@ -390,9 +391,47 @@ export default function Family() {
     </Suspense>
   );
 }
+function JoinByLink({ token }: { token: string }) {
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState(false);
+  function finish(path: string) {
+    sessionStorage.removeItem(passKey);
+    location.replace(path);
+  }
+  return (
+    <form className="space-y-4" onSubmit={async e => {
+      e.preventDefault();
+      if (busy) return;
+      wait(true);
+      try {
+        await family('claim', { token, agree: true });
+        finish('/home');
+      } catch {
+        fail(true);
+        wait(false);
+      }
+    }}>
+      <h2 className="text-xl font-bold">Join a Pet Family</h2>
+      <p>Only join if you know who sent this link. You’ll be a caregiver for the pets the admin selected.
+        Their details appear after you join. The admin can remove you and you can leave at any time.</p>
+      <Scope />
+      <p>Active members may see profile photos shared with this family. Your photo stays private unless you choose to share it.</p>
+      <label className="flex min-h-11 items-center gap-3">
+        <input required type="checkbox" className="h-5 w-5 shrink-0" />
+        I trust the sender and agree to join as a caregiver.
+      </label>
+      {error && <p role="alert">Couldn’t join. Check your connection and confirm your account.
+        This link may be expired, used or cancelled, or you may already belong to this family.
+        Ask the admin for a new link if needed.</p>}
+      <Button loading={busy}>Join Family</Button>
+      <Button type="button" variant="ghost" disabled={busy} onClick={() => finish('/family')}>Cancel</Button>
+    </form>
+  );
+}
 function FamilyPage() {
   const query = useSearchParams().toString();
   const { user, ready, signedIn } = useBeacon();
+  const [pass, setPass] = useState('');
   const [route, set] = useState<Route | null>();
   useEffect(() => {
     function capture() {
@@ -403,6 +442,9 @@ function FamilyPage() {
           history.replaceState(history.state, '', '/family');
           sessionStorage.removeItem(pending);
         }
+        if (token) sessionStorage.removeItem(passKey);
+        const saved = sessionStorage.getItem(passKey) || '';
+        setPass(!url.search && /^[a-f0-9]{64}$/.test(saved) ? saved : '');
         const mode = token
           ? 'preview'
           : url.searchParams.has('pet')
@@ -435,13 +477,16 @@ function FamilyPage() {
         <div className="space-y-4">
           <h2 className="text-xl font-bold">Care for a pet together</h2>
           <p>
-            Sign in with the invited email to review this invitation. You can also create an
-            account, confirm your email and reopen the link.
+            {pass ? 'Sign in or create a Beacon account. After confirming your email, reopen the link if needed. You choose whether to join.' :
+              'Sign in with the invited email to review this invitation. You can also create an account, confirm your email and reopen the link.'}
           </p>
           <Link className={textLink} href="/welcome?mode=login&next=family">
             Sign in
           </Link>
+          {pass && <Link className={textLink} href="/welcome?mode=signup&next=family">Create account</Link>}
         </div>
+      ) : pass ? (
+        <JoinByLink token={pass} key={user.id + pass} />
       ) : !route ? (
         <Tree key={user.id + query} owner={user.id} />
       ) : (
