@@ -21,6 +21,9 @@ const { chromium } = require('playwright'),
       const { db, ids, as } = await require('./household-db.cjs')();
       // Fictional owner display data using Beacon's own generic pet illustration.
       const jpg = await require('sharp')('public/pet-care.webp').resize(260, 260).jpeg().toBuffer();
+      const pixels = (
+        await require('sharp')(jpg).resize(128, 128).removeAlpha().raw().toBuffer()
+      ).toString('base64');
       const fixture = (await db.query('select pets from public.pet_care')).rows[0].pets;
       fixture[0].photo = 'data:image/jpeg;base64,' + jpg.toString('base64');
       fixture[1].name = 'Poppy';
@@ -33,11 +36,20 @@ const { chromium } = require('playwright'),
       };
       fixture[2].events[0].title = 'Tick and flea treatment';
       fixture[2].events[0].treatment = { category: 'Tick and flea', product: '' };
+      const today = new Date().toISOString().slice(0, 10);
+      fixture[0].events.push({
+        id: '00000000-0000-4000-8000-000000000099',
+        title: 'Grooming',
+        date: today,
+        time: '13:00',
+        source: 'Added by you',
+      });
       await db.query('update public.pet_care set pets=$1', [JSON.stringify(fixture)]);
       let q = Promise.resolve(),
         errors = [];
       async function actor(i) {
         const p = await b.newPage({
+          timezoneId: 'UTC',
           viewport: { width, height: 880 },
           isMobile: width < 600,
           hasTouch: width < 600,
@@ -60,7 +72,7 @@ const { chromium } = require('playwright'),
             role: 'authenticated',
             aud: 'authenticated',
             app_metadata: {},
-            user_metadata: {},
+            user_metadata: { full_name: i ? 'Sam Willow' : 'Alex Willow' },
             created_at: new Date().toISOString(),
           };
           const reply = (json) =>
@@ -77,6 +89,9 @@ const { chromium } = require('playwright'),
                     token_type: 'bearer',
                   },
             );
+          if (t === 'account_setting' && body.op === 'portrait') {
+            return reply({ pixels: i ? null : pixels });
+          }
           if (!['pet_care', 'pet_family'].includes(t)) return reply([]);
           q = q
             .then(async () => {
@@ -150,6 +165,9 @@ const { chromium } = require('playwright'),
       await owner.goto(root + '/home');
       await owner.getByRole('link', { name: 'Ivy', exact: true }).waitFor();
       await owner.locator('img[src^="data:image/jpeg"]').first().waitFor();
+      const myPhoto = owner.getByRole('img', { name: 'Your private profile picture' });
+      await myPhoto.waitFor();
+      assert.equal(await myPhoto.count(), 1);
       await shot(owner, 'scrapbook');
       await owner.getByRole('link', { name: 'Maple', exact: true }).click();
       await owner.getByText('Care history', { exact: true }).waitFor();
@@ -171,7 +189,10 @@ const { chromium } = require('playwright'),
         await member.goto(root + '/' + route);
         const pet = member.getByRole('link', { name: /Maple/ }).first();
         await pet.waitFor();
-        if (route === 'home') await shot(member, 'home');
+        if (route === 'home') {
+          await shot(member, 'home');
+          assert.equal(await member.locator('canvas').count(), 0);
+        }
         if (route === 'planner') await pet.click();
       }
       await btn(member, 'Mark given').click();
@@ -183,17 +204,46 @@ const { chromium } = require('playwright'),
       await owner.getByText(/Updated by Sam/).waitFor();
       await shot(owner, 'record');
       await owner.goto(root + '/profile');
+      await myPhoto.waitFor();
+      await shot(owner, 'more');
+      await owner.getByRole('link', { name: /Planner/ }).press('Enter');
+      await btn(owner, 'Maple').click();
+      await owner.getByText('Grooming', { exact: true }).waitFor();
+      await shot(owner, 'calendar');
+      await owner.locator('button[aria-current=date]').press('Enter');
+      assert.equal(await owner.getByText('Grooming', { exact: true }).count(), 1);
+      await btn(owner, 'Show all dates').click();
+      await btn(owner, 'Next week').press('Enter');
+      await owner
+        .getByRole('button', { name: /scheduled$/ })
+        .first()
+        .click();
+      await btn(owner, 'Show all dates').click();
+      await btn(owner, 'Completed').click();
+      await owner.getByText('Annual check-up', { exact: true }).first().waitFor();
+      await btn(owner, 'Ivy').click();
+      assert.equal(await owner.getByText('Annual check-up', { exact: true }).count(), 0);
+      await owner.goBack();
+      await owner.getByText('Quick access').waitFor();
       await owner
         .getByRole('link', { name: /Pet Family/ })
         .first()
         .click();
       await owner.getByText('Family tree', { exact: true }).waitFor();
+      await myPhoto.waitFor();
+      assert.equal(await myPhoto.count(), 1);
       await shot(owner, 'tree');
       owner.once('dialog', (d) => d.accept());
       await btn(owner, 'Revoke access').click();
       await owner.getByText('Family access ended.').waitFor();
       await member.goto(active);
       await member.getByText('Family access unavailable').waitFor();
+      await owner.goto(root + '/community');
+      await owner.getByRole('heading', { name: 'Upcoming events' }).waitFor();
+      await shot(owner, 'community');
+      await owner.goto(root + '/business');
+      await owner.locator('main').waitFor();
+      await shot(owner, 'business');
       assert.deepEqual(errors, []);
       console.log('PASS', width, theme);
       for (const p of pages) await p.close();

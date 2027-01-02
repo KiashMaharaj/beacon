@@ -1,6 +1,6 @@
 'use client';
 
-import {enabled} from '@/components/care/FamilyStrip';
+import { enabled } from '@/components/care/FamilyStrip';
 import { NetworkSettings } from '@/components/care/Network';
 import { useMemo } from 'react';
 import Link from 'next/link';
@@ -24,30 +24,31 @@ import {
   BellIcon,
   ShieldIcon,
   ChevronRightIcon,
-  UserIcon,
 } from '@/components/ui/icons';
 
+const shortcuts = [
+  ...(enabled ? [['/family', 'Pet Family', 'Members & pets', HeartIcon] as const] : []),
+  ['/providers', 'My providers', 'Connections', ShareIcon],
+  ['/planner', 'Planner', 'Care calendar', CalendarIcon],
+  ['/alerts', 'Notifications', 'Local alerts', BellIcon],
+] as const;
 const groups = [
   [
-    'My pets',
+    'Pets and records',
     [
-      ['/care', 'My pets and timelines', 'Pet IDs, visits and documents', PetIDIcon],
-      ...(enabled? [['/family','Pet Family','Family tree, invitations and access',HeartIcon] as const]:[]),
-      ['/planner', 'Household planner', 'Dates for all your pets', CalendarIcon],
-      ['/providers', 'My providers', 'Pet connections and permissions', ShareIcon],
-      ['/requests', 'My record requests', 'Review and manage access', ShareIcon],
+      ['/care', 'My pets', 'Pet IDs, visits and documents', PetIDIcon],
+      ['/requests', 'Record requests', 'Review and manage access', ShareIcon],
     ],
   ],
   [
-    'My account',
+    'Account settings',
     [
-      ['/profile/settings', 'Account settings', 'Privacy and account deletion', UserIcon],
-      ['/alerts', 'Neighbourhood notifications', 'Areas and alert preferences', BellIcon],
-      ['/rewards', 'Rewards · Coming soon', '', SparkleIcon],
+      ['/profile/settings', 'Privacy and security', 'Manage your account', ShieldIcon],
+      ['/rewards', 'Rewards', 'Coming soon', SparkleIcon],
     ],
   ],
   [
-    'Other spaces',
+    'Switch workspace',
     [
       ['/business', 'Business workspace', 'Clients, requests and follow-ups', HomeIcon],
       ['/home', 'Pet owner home', '', HeartIcon],
@@ -69,6 +70,27 @@ function ProfileContent() {
     <AppShell title="More" wide>
       <div className="mx-auto max-w-4xl pb-5">
         <PrivateAvatar key={user.id} name={user.name} />
+        <section className="my-5">
+          <h2 className="mb-3 text-lg font-bold">Quick access</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {shortcuts.map(([href, label, hint, Icon]) => (
+              <Link
+                key={href}
+                href={href}
+                className="group min-w-0 rounded-2xl bg-white p-3 shadow-soft ring-1 ring-harbor-900/5 hover:bg-harbor-50 dark:bg-stone-900 dark:hover:bg-stone-800"
+              >
+                <span className="flex items-center justify-between">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-harbor-100 text-harbor-900 dark:bg-harbor-900 dark:text-harbor-100">
+                    <Icon aria-hidden className="h-5 w-5" />
+                  </span>
+                  <ChevronRightIcon aria-hidden className="h-4 w-4" />
+                </span>
+                <strong className="mt-2 block break-words text-sm">{label}</strong>
+                <span className="text-sm text-ink-muted dark:text-stone-300">{hint}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 md:items-start">
           {groups.map(([title, links]) => (
             <section key={title} className="min-w-0">
@@ -156,18 +178,21 @@ function ProfileContent() {
         </details>
 
         <div className="mt-8">
-          <h2 className="font-bold">Privacy and terms</h2>
+          <h2 className="font-bold">Help and policies</h2>
+          <Link href="/community" className="inline-flex min-h-11 items-center gap-2 font-bold">
+            Community help and guides <ChevronRightIcon aria-hidden className="h-4 w-4" />
+          </Link>
           <p className="text-sm">
             <Link
               href="/privacy"
-              className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white"
+              className="inline-flex min-h-11 items-center font-semibold hover:text-harbor-700 dark:hover:text-white"
             >
               Privacy Policy
             </Link>{' '}
             ·{' '}
             <Link
               href="/terms"
-              className="inline-flex min-h-11 items-center underline hover:text-harbor-700 dark:hover:text-white"
+              className="inline-flex min-h-11 items-center font-semibold hover:text-harbor-700 dark:hover:text-white"
             >
               Terms of Service
             </Link>

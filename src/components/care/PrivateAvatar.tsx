@@ -152,7 +152,7 @@ export function PrivateAvatar({ name }: { name: string }) {
     }
   }
   return (
-    <div className="my-3 rounded-3xl bg-harbor-50 p-4 dark:bg-white/5">
+    <div className="pet-passport my-3 rounded-3xl p-4 text-white shadow-card sm:p-5">
       <div className="flex items-center gap-4">
         <div className="relative shrink-0">
           {visible ? (
@@ -183,9 +183,11 @@ export function PrivateAvatar({ name }: { name: string }) {
           </button>
         </div>
         <div className="min-w-0">
-          <h2 className="break-words text-xl font-bold">{name}</h2>
-          <p className="text-sm text-ink-muted dark:text-stone-300">
-            {draft ? 'Preview · Not saved' : 'Beacon member · Free'}
+          <h2 className="break-words text-xl font-bold">
+            {name.trim() ? 'Hey, ' + name.trim().split(/\s+/)[0] + '!' : 'Your profile'}
+          </h2>
+          <p className="text-sm text-harbor-100">
+            {draft ? 'Preview · Not saved' : name.trim() || 'Beacon member'}
           </p>
         </div>
       </div>
@@ -199,7 +201,7 @@ export function PrivateAvatar({ name }: { name: string }) {
           }
         }}
       >
-        <summary className="min-h-11 cursor-pointer py-3 font-bold text-harbor-800 dark:text-harbor-100">
+        <summary className="mb-2 min-h-11 cursor-pointer rounded-xl bg-white/15 px-4 py-3 text-center font-bold text-white hover:bg-white/25">
           Edit profile
         </summary>
         <p>Your photo is private. Choose a JPEG or PNG up to 4 MB.</p>

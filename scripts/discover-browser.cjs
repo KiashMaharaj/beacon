@@ -192,6 +192,8 @@ const root = 'http://127.0.0.1:3040',
         const trigger = btn('Directions').first();
         await trigger.press('Enter');
         const modal = page.getByRole('dialog', { name: 'Choose a map' });
+        await modal.waitFor();
+        await shot('directions');
         const dir = modal.getByRole('link', { name: 'Google Maps' });
         assert.match(
           new URL(await dir.getAttribute('href')).searchParams.get('destination'),
