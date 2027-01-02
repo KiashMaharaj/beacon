@@ -199,9 +199,9 @@ export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
             </div>
           ))}
           {house.name && (
-            <Link className="w-16" href="/family?invite=1">
+            <Link className="w-20" href="/family?invite=1">
               <Person label="+" />
-              <span className="mt-1 block">Invite</span>
+              <span className="mt-1 block">Add family member</span>
             </Link>
           )}
         </div>

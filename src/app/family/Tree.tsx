@@ -3,7 +3,7 @@ import { useBeacon } from '@/lib/store';
 import { useFamilyPictures, SharedFaces } from '@/components/care/FamilyPictures';
 import { useMyPortrait } from '@/components/care/PrivateAvatar';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Person, useHousehold, type Group } from '@/components/care/Household';
 import { family } from '@/components/care/FamilyStrip';
@@ -144,42 +144,10 @@ export function Tree({ owner }: { owner: string }) {
         </div>
         {own && !g.accepted && (
           <>
-            <Button variant="secondary" onClick={() => show(share === g.id ? '' : g.id)}>
-              {share === g.id ? 'Hide link' : 'Show link & QR'}
+            <Button variant="secondary" aria-haspopup="dialog" onClick={() => show(g.id)}>
+              Share invitation
             </Button>
-            {share === g.id && (
-              <div className="space-y-2">
-                <p>
-                  Share privately with this person. Valid for seven days from creation. No email was
-                  sent.
-                </p>
-                <QRCodeSVG
-                  value={url}
-                  title="Private Family invitation"
-                  marginSize={4}
-                  size={156}
-                />
-                <input
-                  className={field}
-                  aria-label="Private invitation link"
-                  readOnly
-                  onFocus={(e) => e.target.select()}
-                  value={url}
-                />
-                <Button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(url);
-                      say('Private link copied.');
-                    } catch {
-                      say('Select the link above and copy it.');
-                    }
-                  }}
-                >
-                  Copy link
-                </Button>
-              </div>
-            )}
+            {share === g.id && <InviteSheet url={url} close={() => show('')} />}
           </>
         )}
         <button
@@ -300,6 +268,7 @@ export function Tree({ owner }: { owner: string }) {
           {pets.length > 0 &&
             (mode === 'invite' ? (
               <form
+                aria-label="Add family member"
                 className="space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -321,6 +290,8 @@ export function Tree({ owner }: { owner: string }) {
                   );
                 }}
               >
+                <h3 className="text-lg font-bold">Add family member</h3>
+                <p>Choose their pets, then share the invitation yourself. Only their confirmed Beacon account can accept.</p>
                 <label className="block font-bold">
                   Their Beacon email
                   <input type="email" name="email" required maxLength={254} className={field} />
@@ -350,7 +321,7 @@ export function Tree({ owner }: { owner: string }) {
               </form>
             ) : (
               <Button fullWidth onClick={() => edit('invite')}>
-                Invite a caregiver
+                Add family member
               </Button>
             ))}
           {photos.controls('mine')}
@@ -366,5 +337,69 @@ export function Tree({ owner }: { owner: string }) {
         Back to Home →
       </Link>
     </div>
+  );
+}
+
+function InviteSheet({ url, close }: { url: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState('');
+  const text = 'Join my Pet Family on Beacon with the email I invited.';
+  const body = encodeURIComponent(text + '\n' + url);
+  useEffect(() => {
+    const el = dialog.current!;
+    const trigger = el.parentElement?.querySelector('button[aria-haspopup="dialog"]');
+    el.showModal();
+    return () => {
+      el.close();
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus('Private link copied.');
+    } catch {
+      input.current?.focus();
+      input.current?.select();
+      setStatus('Copy the selected link below.');
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ text, url });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setStatus('Sharing is unavailable. Try copying the link.');
+      }
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="invite-title"
+      onCancel={close}
+      className="m-auto max-h-[85dvh] w-[92%] max-w-sm space-y-3 overflow-auto rounded-3xl bg-cream-50 p-5 text-ink shadow-float backdrop:bg-black/50 dark:bg-stone-900 dark:text-cream-50"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="invite-title" className="text-lg font-bold">Share invitation</h3>
+        <Button type="button" variant="ghost" onClick={close}>Close</Button>
+      </div>
+      <p>Only the invited account can join. The link lasts seven days from creation. Beacon hasn’t sent a message.</p>
+      <p className="text-sm">Choose an app to pass it the private link. Check the recipient before sending.</p>
+      <div className="grid gap-2">
+        {typeof navigator.share === 'function' && <Button onClick={share}>Share via device</Button>}
+        <Button variant="secondary" onClick={copy}>Copy link</Button>
+        <Button variant="outline" onClick={() => window.open('https://wa.me/?text=' + body, '_blank', 'noopener,noreferrer')}>WhatsApp</Button>
+        <Button variant="outline" onClick={() => { location.href = 'mailto:?subject=Beacon%20Pet%20Family&body=' + body; }}>Email</Button>
+      </div>
+      <p role="status">{status}</p>
+      <input ref={input} className={field} aria-label="Private invitation link" readOnly
+        onFocus={(e) => e.target.select()} value={url} />
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Show QR code</summary>
+        <QRCodeSVG className="mx-auto" value={url} title="Private Family invitation" marginSize={4} size={192} />
+      </details>
+    </dialog>
   );
 }
