@@ -24,6 +24,18 @@ const { chromium } = require('playwright'),
       const pixels = (
         await require('sharp')(jpg).resize(128, 128).removeAlpha().raw().toBuffer()
       ).toString('base64');
+      const photos = process.env.NEXT_PUBLIC_FAMILY_PORTRAITS === '1';
+      const memberPixels = (
+        await require('sharp')(jpg).flop().resize(128, 128).removeAlpha().raw().toBuffer()
+      ).toString('base64');
+      if (photos) {
+        await db.exec(require('fs').readFileSync('supabase/ops/family_portraits.sql', 'utf8'));
+        for (const id of ids.slice(0, 2))
+          await db.query(
+            "insert into beacon_pilot.portraits(account,pixels) values($1,decode($2,'base64'))",
+            [id, id === ids[0] ? pixels : memberPixels],
+          );
+      }
       const fixture = (await db.query('select pets from public.pet_care')).rows[0].pets;
       fixture[0].photo = 'data:image/jpeg;base64,' + jpg.toString('base64');
       fixture[1].name = 'Poppy';
@@ -90,16 +102,21 @@ const { chromium } = require('playwright'),
                   },
             );
           if (t === 'account_setting' && body.op === 'portrait') {
-            return reply({ pixels: i ? null : pixels });
+            return reply({ pixels: i ? (photos ? memberPixels : null) : pixels });
           }
-          if (!['pet_care', 'pet_family'].includes(t)) return reply([]);
+          if (!['pet_care', 'pet_family', 'family_portraits'].includes(t)) return reply([]);
           q = q
             .then(async () => {
               await as(i);
               if (t === 'pet_care')
                 return reply((await db.query('select pets,revision from public.pet_care')).rows);
               const data = (
-                await db.query('select public.pet_family($1,$2) as result', [body.op, body.args])
+                await db.query(
+                  t === 'family_portraits'
+                    ? 'select public.family_portraits($1,$2) as result'
+                    : 'select public.pet_family($1,$2) as result',
+                  [body.op, body.args],
+                )
               ).rows[0].result;
               if (i !== 0) assert(!/PRIVATE|Poppy|data:image/.test(JSON.stringify(data)));
               return r.fulfill({
@@ -162,12 +179,38 @@ const { chromium } = require('playwright'),
       await member.getByRole('checkbox').press('Space');
       await btn(member, 'Join Family').press('Enter');
       await member.getByRole('link', { name: 'Ivy', exact: true }).waitFor();
+      if (photos) {
+        const share = 'Share my photo with this family',
+          stop = 'Stop sharing my photo';
+        const shared = (p) => p.getByRole('img', { name: 'Shared family photo' });
+        await member.getByRole('link', { name: /Family tree/ }).click();
+        await btn(member, share).waitFor();
+        assert.equal(await shared(member).count(), 0);
+        await btn(member, share).press('Enter');
+        await btn(member, stop).waitFor();
+        await owner.goto(root + '/family');
+        await shared(owner).first().waitFor();
+        await btn(owner, share).click();
+        await btn(owner, stop).waitFor();
+        await member.goto(root + '/family');
+        await shared(member).waitFor();
+        await shot(member, 'sharing');
+        await btn(member, stop).click();
+        await btn(member, share).waitFor();
+        await owner.reload();
+        await btn(owner, stop).waitFor();
+        assert.equal(await shared(owner).count(), 0);
+        await btn(member, share).click();
+        await btn(member, stop).waitFor();
+      }
+      if (photos) await member.goto(root + '/home');
       await owner.goto(root + '/home');
       await owner.getByRole('link', { name: 'Ivy', exact: true }).waitFor();
       await owner.locator('img[src^="data:image/jpeg"]').first().waitFor();
       const myPhoto = owner.getByRole('img', { name: 'Your private profile picture' });
       await myPhoto.waitFor();
       assert.equal(await myPhoto.count(), 1);
+      if (photos) await owner.getByRole('img', { name: 'Shared family photo' }).waitFor();
       await shot(owner, 'scrapbook');
       await owner.getByRole('link', { name: 'Maple', exact: true }).click();
       await owner.getByText('Care history', { exact: true }).waitFor();
@@ -191,7 +234,11 @@ const { chromium } = require('playwright'),
         await pet.waitFor();
         if (route === 'home') {
           await shot(member, 'home');
-          assert.equal(await member.locator('canvas').count(), 0);
+          if (photos) {
+            await member.getByRole('img', { name: 'Shared family photo' }).waitFor();
+            await member.getByRole('img', { name: 'Your private profile picture' }).waitFor();
+          }
+          assert.equal(await member.locator('canvas').count(), photos ? 2 : 0);
         }
         if (route === 'planner') await pet.click();
       }
