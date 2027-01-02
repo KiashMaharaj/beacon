@@ -3,7 +3,7 @@ import Landing from './Landing';
 
 const title = 'Beacon · Everyday care and a community for lost pets';
 const description =
-  'A free digital home for your pet. Track care, save favourite moments and help neighbours look for missing pets in South Africa.';
+  'Beacon helps South African families track pet care and find lost pets. Pet businesses can manage visits and follow up with connected owners.';
 const url = 'https://www.usebeacon.co.za/';
 const image = {
   url: url + 'pet-care.webp',
@@ -13,7 +13,7 @@ const image = {
 };
 
 export const metadata: Metadata = {
-  title: { absolute: title },
+  title: { absolute: 'Beacon' },
   description,
   alternates: { canonical: url },
   openGraph: { type: 'website', siteName: 'Beacon', title, description, url, images: [image] },
