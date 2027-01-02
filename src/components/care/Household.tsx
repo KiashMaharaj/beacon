@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useBeacon } from '@/lib/store';
+import { useFamilyPictures, SharedFaces } from './FamilyPictures';
 import { MyPortrait, useMyPortrait } from './PrivateAvatar';
 import Link from 'next/link';
 import { enabled, family } from './FamilyStrip';
@@ -62,10 +63,22 @@ export function useHousehold(reload = 0) {
   }, [reload]);
   return { data, failed };
 }
-export function Person({ label, pixels }: { label: string; pixels?: string | null }) {
+export function Person({
+  label,
+  pixels,
+  shared,
+}: {
+  label: string;
+  shared?: boolean;
+  pixels?: string | null;
+}) {
   return (
     <span className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-harbor-100 ring-2 ring-white/60 font-bold text-harbor-900 dark:bg-harbor-800 dark:text-white">
-      {pixels ? <MyPortrait pixels={pixels} /> : Array.from(label)[0]?.toUpperCase()}
+      {pixels ? (
+        <MyPortrait pixels={pixels} label={shared ? 'Shared family photo' : undefined} />
+      ) : (
+        Array.from(label)[0]?.toUpperCase()
+      )}
     </span>
   );
 }
@@ -73,6 +86,10 @@ const surface = 'rounded-3xl bg-white dark:bg-stone-900 shadow-card';
 export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
   const { user } = useBeacon();
   const pixels = useMyPortrait(user.id);
+  const photos = useFamilyPictures(user.id, [
+    ...(house.name ? ['mine'] : []),
+    ...house.shared.map((g) => g.id),
+  ]);
   const members = house.members.filter((x) => x.accepted);
   const dates = [
     ...pets.flatMap((p) =>
@@ -158,16 +175,28 @@ export function Scrapbook({ house, pets }: { house: Household; pets: Pet[] }) {
           {[
             ...(house.name
               ? [
-                  { name: 'You', self: true },
-                  ...members.map((m) => ({ name: m.label, self: false })),
+                  { name: 'You', self: true, id: '' },
+                  ...members.map((m) => ({ name: m.label, self: false, id: m.id })),
                 ]
               : []),
-            ...house.shared.map((g) => ({ name: g.label + ' (you)', self: true })),
-          ].map(({ name, self }, i) => (
-            <Link key={i} className="w-16 break-words" href="/family">
-              <Person label={self ? user.name || name : name} pixels={self ? pixels : null} />
-              <span className="mt-1 block">{name}</span>
-            </Link>
+            ...house.shared.map((g) => ({ name: g.label + ' (you)', self: true, id: g.id })),
+          ].map(({ name, self, id }, i) => (
+            <div key={i} className="flex min-w-0 flex-wrap gap-3">
+              <Link className="w-16 break-words" href="/family">
+                <Person
+                  label={self ? user.name || name : name}
+                  shared={!self}
+                  pixels={self ? pixels : photos.member(id)}
+                />
+                <span className="mt-1 block">{name}</span>
+              </Link>
+              {self && id && photos.faces(id).length > 0 && (
+                <div className="min-w-0 break-words">
+                  <p className="mb-1">{house.shared.find((g) => g.id === id)?.name}</p>
+                  <SharedFaces faces={photos.faces(id)} />
+                </div>
+              )}
+            </div>
           ))}
           {house.name && (
             <Link className="w-16" href="/family?invite=1">

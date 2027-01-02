@@ -1,5 +1,6 @@
 'use client';
 import { useBeacon } from '@/lib/store';
+import { useFamilyPictures, SharedFaces } from '@/components/care/FamilyPictures';
 import { useMyPortrait } from '@/components/care/PrivateAvatar';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
@@ -26,18 +27,23 @@ export function Scope() {
         <summary className="min-h-11 cursor-pointer py-3 font-semibold">
           What stays private?
         </summary>
-        Photos, notes, providers, contact details, other people and future pets stay private. Keep
-        personal details out of names and treatment labels. Either person can end access. Past
-        updates stay in the owner’s history.
+        Pet photos, notes, providers, contact details, other people’s details and future pets stay
+        private. Keep personal details out of names and treatment labels. Either person can end
+        access. Past updates stay in the owner’s history.
       </details>
     </div>
   );
 }
 export function Tree({ owner }: { owner: string }) {
-  const {user}=useBeacon();
-  const pixels=useMyPortrait(owner);
+  const { user } = useBeacon();
+  const pixels = useMyPortrait(owner);
   const [reload, refresh] = useState(0);
   const { data, failed } = useHousehold(reload);
+  const photos = useFamilyPictures(
+    owner,
+    data ? [...(data.name ? ['mine'] : []), ...data.shared.map((g) => g.id)] : [],
+    pixels,
+  );
   const [pets, setPets] = useState<Pet[]>();
   const [bad, error] = useState(false);
   const [busy, wait] = useState(false);
@@ -92,7 +98,7 @@ export function Tree({ owner }: { owner: string }) {
     return (
       <Card key={g.id} className="space-y-3 p-4">
         <div className="flex items-center gap-3">
-          <Person label={g.label} pixels={own ? null : pixels} />
+          <Person label={g.label} shared={own} pixels={own ? photos.member(g.id) : pixels} />
           <div className="min-w-0 break-words">
             <strong>{own ? g.label : g.name}</strong>
             <p>
@@ -105,6 +111,12 @@ export function Tree({ owner }: { owner: string }) {
             {own && <p>{g.email}</p>}
           </div>
         </div>
+        {!own && (
+          <>
+            <SharedFaces faces={photos.faces(g.id)} />
+            {photos.controls(g.id)}
+          </>
+        )}
         <div className="ml-5 border-l-2 border-harbor-300 pl-4">
           {g.pets.map((p) => (
             <div key={p.id} className="flex flex-wrap items-center justify-between gap-x-3">
@@ -196,6 +208,7 @@ export function Tree({ owner }: { owner: string }) {
           {message}
         </p>
       )}
+      {photos.message && <p role="status">{photos.message}</p>}
       {data.shared.map((g) => branch(g, false))}
       {(!data.name || mode === 'name') && (
         <Card className="space-y-3 p-5">
@@ -245,7 +258,7 @@ export function Tree({ owner }: { owner: string }) {
             </button>
             <div className="flex flex-wrap justify-center gap-3">
               <span className="grid justify-items-center">
-                <Person label={user.name || "You"} pixels={pixels} />
+                <Person label={user.name || 'You'} pixels={pixels} />
                 You · Owner
               </span>
               {data.members
@@ -256,7 +269,7 @@ export function Tree({ owner }: { owner: string }) {
                     className="grid max-w-24 justify-items-center"
                     onClick={() => document.getElementById(g.id)?.focus()}
                   >
-                    <Person label={g.label} />
+                    <Person label={g.label} shared pixels={photos.member(g.id)} />
                     {g.label}
                   </button>
                 ))}
@@ -340,6 +353,7 @@ export function Tree({ owner }: { owner: string }) {
                 Invite a caregiver
               </Button>
             ))}
+          {photos.controls('mine')}
           {data.members.map((g) => (
             <div key={g.id} id={g.id} tabIndex={-1}>
               {branch(g, true)}

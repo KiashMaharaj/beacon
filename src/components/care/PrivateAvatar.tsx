@@ -79,12 +79,12 @@ export function useMyPortrait(userId: string) {
   }, [userId]);
   return data?.userId === userId ? data.pixels : null;
 }
-export function MyPortrait({ pixels }: { pixels: string }) {
+export function MyPortrait({ pixels,label="Your private profile picture" }: { pixels: string;label?:string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   usePortraitCanvas(canvas, pixels);
   return (
     <canvas
-      aria-label="Your private profile picture"
+      aria-label={label}
       role="img"
       ref={canvas}
       width={side}
@@ -204,10 +204,10 @@ export function PrivateAvatar({ name }: { name: string }) {
         <summary className="mb-2 min-h-11 cursor-pointer rounded-xl bg-white/15 px-4 py-3 text-center font-bold text-white hover:bg-white/25">
           Edit profile
         </summary>
-        <p>Your photo is private. Choose a JPEG or PNG up to 4 MB.</p>
+        <p>Your photo is private by default. Choose a JPEG or PNG up to 4 MB.</p>
         {pixels && (
           <p className="mt-2">
-            Changing or removing your photo keeps the previous copy in private storage.
+            Changing or removing your photo stops Family photo sharing and keeps the previous copy in private storage.
           </p>
         )}
         <label className="relative mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-white font-bold text-harbor-900 ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-harbor-600">
