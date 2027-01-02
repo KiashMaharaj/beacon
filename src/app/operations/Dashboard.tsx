@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import { QRCodeSVG } from "qrcode.react";
 import Reviews from "./Reviews";
 import s from "./ops.module.css";
+const Studio = dynamic(() => import("./Studio"));
 const Events = dynamic(() => import("../community/Events"));
 
 type Snapshot = {
@@ -354,6 +355,7 @@ export default function Dashboard() {
       ? staffClient()
       : null,
   );
+  const [studio, setStudio] = useState(false);
   const [moderate, setModerate] = useState(false);
   const eventCall = useCallback(
     async (op: string, args: Json) => {
@@ -606,6 +608,16 @@ export default function Dashboard() {
                   <details onToggle={(e) => setModerate(e.currentTarget.open)}>
                     <summary>Event moderation</summary>
                     {moderate && <Events review={eventCall} />}
+                  </details>
+                )}
+                {data.owner && process.env.NEXT_PUBLIC_NEWSLETTER_DRAFTS === "1" && (
+                  <details onToggle={(e) => setStudio(e.currentTarget.open)}>
+                    <summary>Newsletter studio</summary>
+                    {studio && <Studio call={async (op,args) => {
+                      const result=await client?.rpc("newsletter",{op,args});
+                      if (!result || result.error) throw Error();
+                      return result.data;
+                    }} />}
                   </details>
                 )}
                 <Summary d={data} />

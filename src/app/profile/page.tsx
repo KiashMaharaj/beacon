@@ -10,6 +10,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Guard } from '@/components/layout/Guard';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Newsletter } from '@/components/Newsletter';
 import { PrivateAvatar } from '@/components/care/PrivateAvatar';
 import { EmptyState } from '@/components/ui/Feedback';
 import { PetCard } from '@/components/pets/PetCard';
@@ -91,6 +92,7 @@ function ProfileContent() {
             ))}
           </div>
         </section>
+        <Newsletter key={user.id} />
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 md:items-start">
           {groups.map(([title, links]) => (
             <section key={title} className="min-w-0">

@@ -37,6 +37,7 @@ const session = {
       let oauth = false,
         enrolled = false,
         invalid = true;
+      let edition = null;
       let count = 0,
         assets = 0,
         errors = [],
@@ -102,7 +103,17 @@ const session = {
             id: "test",
             expires_at: Math.floor(Date.now() / 1000) + 120,
           };
-        else if (p.endsWith("/events")) {
+        else if (p.endsWith("/newsletter") && process.env.NEWSLETTER) {
+          assert.notEqual(width, 320);
+          const { op, args } = req.postDataJSON();
+          assert(["save", "open", "studio"].includes(op));
+          if (op === "save") edition = { ...args, id: "issue", revision: 1 };
+          data = {
+            count: args.region === "Gauteng" ? 2 : 8,
+            recent: edition ? [{ id: "issue", subject: edition.subject }] : [],
+            draft: op === "studio" ? null : edition,
+          };
+        } else if (p.endsWith("/events")) {
           assert.notEqual(width, 320);
           const { op } = req.postDataJSON();
           data =
@@ -228,6 +239,44 @@ const session = {
         width === 320 ? 0 : 1,
       );
       await page.evaluate(() => document.fonts.ready);
+      if (process.env.NEWSLETTER) {
+        const studio = page.getByText("Newsletter studio", { exact: true });
+        assert.equal(await studio.count(), width === 320 ? 0 : 1);
+        if (width !== 320) {
+          await studio.click();
+          await page.getByText("8 opted in").waitFor();
+          const panel = page
+            .locator("details")
+            .filter({ hasText: "Newsletter studio" });
+          await panel.getByLabel("Province").selectOption("Gauteng");
+          await page.getByText("2 opted in").waitFor();
+          await panel.getByLabel("Subject").fill("A quieter walk this summer");
+          await panel
+            .getByLabel("Story")
+            .fill(
+              "Choose a shaded route for a slow morning walk. Let your dog follow a scent and pause often for water.",
+            );
+          await panel
+            .getByLabel(/Sponsored message/)
+            .fill("Willow Pet Care · Fictional example");
+          await panel.getByText("Save draft", { exact: true }).click();
+          await page.getByText("Draft saved. Nothing sent.").waitFor();
+          await panel.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          await page.screenshot({ path: "/tmp/studio" + width + ".jpg" });
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          await panel.getByText("Reload saved draft").click();
+          await panel.getByLabel("Story").fill("<img src=x onerror=alert(1)>");
+          assert.equal(await panel.locator("article img").count(), 0);
+        }
+        assert.deepEqual(errors, []);
+        console.log("PASS studio", width);
+        await page.close();
+        continue;
+      }
       await shot("overview");
       assert(
         await page.evaluate(

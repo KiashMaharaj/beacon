@@ -19,6 +19,11 @@ const { chromium } = require('playwright'),
       [1366, 'dark'],
     ]) {
       const { db, ids, as } = await require('./household-db.cjs')();
+      if (process.env.NEWSLETTER)
+        await db.exec(
+          require('fs').readFileSync('supabase/ops/insights.sql', 'utf8') +
+            require('fs').readFileSync('supabase/ops/newsletter.sql', 'utf8'),
+        );
       // Fictional owner display data using Beacon's own generic pet illustration.
       const jpg = await require('sharp')('public/pet-care.webp').resize(260, 260).jpeg().toBuffer();
       const pixels = (
@@ -92,6 +97,13 @@ const { chromium } = require('playwright'),
           if (t === 'account_setting' && body.op === 'portrait') {
             return reply({ pixels: i ? null : pixels });
           }
+          if (t === 'newsletter' && process.env.NEWSLETTER) {
+            await as(i);
+            return reply(
+              (await db.query('select newsletter($1,$2) as result', [body.op, body.args])).rows[0]
+                .result,
+            );
+          }
           if (!['pet_care', 'pet_family'].includes(t)) return reply([]);
           q = q
             .then(async () => {
@@ -134,6 +146,30 @@ const { chromium } = require('playwright'),
         member = await actor(1);
       await owner.goto(root + '/welcome?mode=login&next=care');
       await login(owner, 0);
+      if (process.env.NEWSLETTER) {
+        await owner.waitForURL('**/care');
+        await owner.goto(root + '/profile');
+        const panel = owner.locator('details').filter({ hasText: 'Newsletter preferences' });
+        await panel.locator('summary').click();
+        const opt = btn(owner, 'Subscribe by email');
+        await opt.waitFor();
+        assert(await opt.isDisabled());
+        await panel.getByLabel('Province').selectOption('Gauteng');
+        await panel.getByRole('combobox', { name: 'Reader type' }).selectOption('Owner');
+        await panel.getByRole('checkbox').press('Space');
+        await panel.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await shot(owner, 'newsletter');
+        await opt.click();
+        await btn(owner, 'Unsubscribe').click();
+        await opt.waitFor();
+        assert(await opt.isDisabled());
+        assert.deepEqual(errors, []);
+        for (const p of pages) await p.close();
+        pages = [];
+        await db.close();
+        console.log('PASS preferences', width, theme);
+        continue;
+      }
       await owner.getByRole('link', { name: /Family · Maple/ }).press('Enter');
       await owner.getByRole('link', { name: /Family tree/ }).click();
       await owner.getByLabel('Family name').fill('The Willow family');
