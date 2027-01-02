@@ -74,7 +74,11 @@ begin
    if not found or f.cancelled is not null then return null; end if;
    -- A simultaneous redemption that committed first must also lose access.
    if f.consumed is not null then
-     perform beacon_pilot.household('end',jsonb_build_object('id',f.consumed));
+     if beacon_pilot.household('end',jsonb_build_object('id',f.consumed)) is distinct from 'true'::jsonb
+       then return null; end if;
+     if exists(select from beacon_pilot.household_invites i join beacon_pilot.family_links l
+         on l.id=any(i.links) where i.id=f.consumed and l.ended is null)
+     then return null; end if;
    end if;
    update beacon_pilot.family_passes set cancelled=clock_timestamp() where id=f.id;
    return 'true';

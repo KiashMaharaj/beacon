@@ -483,7 +483,7 @@ function FamilyPage() {
           <Link className={textLink} href="/welcome?mode=login&next=family">
             Sign in
           </Link>
-          {pass && <Link className={textLink} href="/welcome?mode=signup&next=family">Create account</Link>}
+          {pass && <Link className={textLink + " ml-5"} href="/welcome?mode=signup&next=family">Create account</Link>}
         </div>
       ) : pass ? (
         <JoinByLink token={pass} key={user.id + pass} />

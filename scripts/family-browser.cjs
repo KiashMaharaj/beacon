@@ -19,6 +19,7 @@ const { chromium } = require('playwright'),
       [1366, 'dark'],
     ]) {
       const { db, ids, as } = await require('./household-db.cjs')();
+      await db.exec("reset role;" + require('fs').readFileSync('supabase/ops/family_passes.sql','utf8'));
       // Fictional owner display data using Beacon's own generic pet illustration.
       const jpg = await require('sharp')('public/pet-care.webp').resize(260, 260).jpeg().toBuffer();
       const pixels = (
@@ -156,7 +157,7 @@ const { chromium } = require('playwright'),
       await owner.getByLabel('Family name').fill('The Willow family');
       await btn(owner, 'Create family').click();
       await btn(owner, 'Add family member').click();
-      await owner.getByLabel('Their Beacon email').fill('user1@example.invalid');
+      assert.equal(await owner.locator('input[type=email]').count(),0);
       await owner.getByLabel('Nickname for their updates').fill('Sam');
       await owner.getByLabel('Maple · dog').check();
       await owner.getByLabel('Ivy · cat').check();
@@ -169,7 +170,7 @@ const { chromium } = require('playwright'),
         Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.testCopy=s;}}});
       });
       const url = await owner.getByLabel('Private invitation link').inputValue();
-      assert(url.startsWith(root + '/family#'));
+      assert(url.startsWith(root + '/join-family.html#'));
       assert.equal(await owner.evaluate(()=>window.testDestination), undefined);
       await shot(owner, 'sheet');
       await btn(owner,'Copy link').press('Enter');
@@ -179,22 +180,31 @@ const { chromium } = require('playwright'),
       assert.equal(dest.origin,'https://wa.me');
       assert(dest.searchParams.get('text').endsWith(url));
       assert(!/Maple|Ivy|@|Sam/.test(dest.searchParams.get('text')));
-      await owner.keyboard.press('Escape');
-      assert.equal(await owner.getByRole('dialog').count(),0);
-      await btn(owner,'Share invitation').press('Enter');
+
       await owner.getByText('Show QR code').click();
       assert.equal(
         (await owner.locator('svg[title="Private Family invitation"],svg title').count()) > 0,
         true,
       );
-      await btn(owner, 'Close').press('Enter');
-      assert.equal(await owner.evaluate(()=>document.activeElement.textContent.trim()),'Share invitation');
+      await owner.keyboard.press('Escape');
+      await btn(owner,'Cancel link').waitFor();
+      assert.equal(await owner.getByRole('dialog').count(),0);
       await member.goto(url);
+      const signup=member.getByRole('link',{name:'Create account',exact:true});
+      await signup.waitFor();
+      assert.equal(member.url(),root+'/family');
+      assert.equal(await signup.getAttribute('href'),'/welcome?mode=signup&next=family');
+      if(width===320){
+        await signup.click();
+        await member.locator('#email').waitFor();
+        await member.goBack();
+      }
       await member.getByRole('link', { name: 'Sign in', exact: true }).click();
       assert(!member.url().includes(url.split('#')[1]));
       await login(member, 1);
       await btn(member, 'Join Family').waitFor();
       await member.evaluate(() => scrollTo(0, 0));
+      assert(!/Maple|Ivy|Sam|Willow/.test(await member.locator('main').innerText()));
       await shot(member, 'consent');
       await member.getByRole('checkbox').press('Space');
       await btn(member, 'Join Family').press('Enter');
@@ -301,7 +311,7 @@ const { chromium } = require('playwright'),
       assert.equal(await myPhoto.count(), 1);
       await shot(owner, 'tree');
       owner.once('dialog', (d) => d.accept());
-      await btn(owner, 'Revoke access').click();
+      await btn(owner, 'Remove member').click();
       await owner.getByText('Family access ended.').waitFor();
       await member.goto(active);
       await member.getByText('Family access unavailable').waitFor();
@@ -318,7 +328,7 @@ const { chromium } = require('playwright'),
       await db.close();
     }
   } catch (e) {
-    for (const p of pages) console.error((await p.locator('body').innerText()).slice(0, 400));
+    for (const p of pages) console.error(new URL(p.url()).pathname);
     throw e;
   } finally {
     await b.close();
