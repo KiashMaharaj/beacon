@@ -379,7 +379,7 @@ function InviteSheet({ url, close, single = false }: { single?: boolean; url: st
   }
   async function share() {
     try {
-      await navigator.share({ text, url });
+      await navigator.share({ title: 'Beacon · Pet Family invitation', text, url });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         setStatus('Sharing is unavailable. Try copying the link.');
