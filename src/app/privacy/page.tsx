@@ -156,9 +156,9 @@ export default function PrivacyPage() {
             notification settings.
           </li>
           <li>
-            <strong>Approximate location</strong>: only when you tap &ldquo;Use my location&rdquo;, we
-            request a single device location to place a pin or compute distances. Beacon never tracks
-            your location continuously or in the background.
+            <strong>Device location</strong>: when you choose to use your location, your device
+            may provide precise coordinates to place a pin or calculate distances. Beacon
+            does not track your location continuously or in the background.
           </li>
         </ul>
       </Section>
@@ -191,6 +191,14 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Community events">
+        <p>
+          We store the submitter’s account reference and the event details, including any
+          summary and cover image. Authorised reviewers can check submissions. Approved
+          upcoming listings are visible to members. Withdrawing a listing takes it out
+          of upcoming events but does not delete the submission.
+        </p>
+      </Section>
       <Section title="Service providers">
         <p>These services help run Beacon. Some only receive data when you use a particular feature.</p>
         <ul className="list-disc space-y-1.5 pl-5">
@@ -206,8 +214,10 @@ export default function PrivacyPage() {
             geocoding provider to find a place or label a map pin.
           </li>
           <li>
-            <strong>Vercel</strong> - hosting, usage analytics and performance measurement.
+            <strong>Vercel</strong> hosts Beacon and serves its pages. Where enabled,
+            Vercel Web Analytics and Speed Insights measure page use and performance.
           </li>
+          <li>Where configured, Sentry receives technical error and performance reports.</li>
           <li>Google Analytics measures site use. Firebase Cloud Messaging uses a device
             token for optional browser alerts. Resend processes the recipient address and
             message to deliver welcome emails.</li>
