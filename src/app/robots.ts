@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { siteUrl } from '@/lib/config';
+const siteUrl = 'https://www.usebeacon.co.za';
 
 // Tells search engines what to crawl. Public marketing/legal pages are open;
 // the in-app and auth routes are kept out of the index.

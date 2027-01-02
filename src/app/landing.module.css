@@ -138,6 +138,18 @@
   margin: 24px 0;
   font-size: 13px;
 }
+.policies,
+.site footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.site .policies a {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .site footer {
   border-top: 1px solid var(--line);
   padding: 8px 0 22px;

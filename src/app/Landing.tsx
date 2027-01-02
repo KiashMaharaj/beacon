@@ -28,10 +28,11 @@ export default function Landing() {
         <section className={styles.intro}>
           <div>
             <p className={styles.kicker}>Free for pet owners · South Africa</p>
-            <h1>A digital home for your pet’s whole life.</h1>
+            <h1>Beacon</h1>
             <p>
-              Keep track of care, save favourite moments and find places to go together. If a pet
-              goes missing, neighbours can help look.
+              Keep your pet’s digital ID, track treatments with your family and get help from
+              neighbours if your pet goes missing. Clinics, groomers and boarding teams can
+              log visits and follow up with owners who choose to connect.
             </p>
             <div className={styles.actions}>
               <Link href={owner}>{signedIn ? 'Open my pets' : 'Start free'} →</Link>
@@ -41,6 +42,10 @@ export default function Landing() {
               <SearchIcon aria-hidden="true" />
               Lost or found a pet? {signedIn ? 'Open Community' : 'Log in to help'} →
             </Link>
+            <div className={styles.policies}>
+              <Link href="/privacy">Privacy Policy</Link>
+              <Link href="/terms">Terms of Service</Link>
+            </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -72,7 +77,7 @@ export default function Landing() {
               Invite existing families and get to know each pet before they arrive.
             </Row>
             <Row icon={<CalendarIcon />} title="Keep in touch between visits">
-              Confirm visits together and post in-app service dates with permission.
+              Log visits and share follow-up dates with owners who opt in.
             </Row>
             <Link href="/for-business">Explore Beacon for Businesses →</Link>
           </div>
@@ -101,13 +106,13 @@ export default function Landing() {
           </p>
         )}
         <p className={styles.note}>
-          Business requests expire after seven days. Owners can revoke access sooner. Saved copies
+          One-off record requests expire after seven days. Linked providers stay connected until unlinked. Saved copies
           can’t be recalled.
         </p>
       </main>
       <footer>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
+        <Link href="/privacy">Privacy Policy</Link>
+        <Link href="/terms">Terms of Service</Link>
         <a href="mailto:support@usebeacon.co.za">Contact</a>
       </footer>
     </div>

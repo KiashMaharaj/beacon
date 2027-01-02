@@ -3,7 +3,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/Logo';
 
+const url = 'https://www.usebeacon.co.za/terms';
+
 export const metadata: Metadata = {
+  alternates: { canonical: url },
+  openGraph: { type: 'website', siteName: 'Beacon', title: 'Terms of Service · Beacon', url },
+  twitter: { card: 'summary', title: 'Terms of Service · Beacon' },
   title: 'Terms of Service',
   description: 'The terms for using Beacon.',
 };

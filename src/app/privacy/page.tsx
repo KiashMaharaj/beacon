@@ -3,7 +3,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/Logo';
 
+const url = 'https://www.usebeacon.co.za/privacy';
+
 export const metadata: Metadata = {
+  alternates: { canonical: url },
+  openGraph: { type: 'website', siteName: 'Beacon', title: 'Privacy Policy · Beacon', url },
+  twitter: { card: 'summary', title: 'Privacy Policy · Beacon' },
   title: 'Privacy Policy',
   description: 'How Beacon collects, uses and protects your information.',
 };
