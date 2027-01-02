@@ -25,7 +25,9 @@ export type Group = {
   accepted?: boolean;
   email?: string;
 };
-export type Household = { name: string | null; members: Group[]; shared: Group[] };
+export type Household = {
+  passes?: { id: string; label: string; expires: string; pets: string[] }[];
+  name: string | null; members: Group[]; shared: Group[] };
 export function useHousehold(reload = 0) {
   const [data, set] = useState<Household>();
   const [failed, fail] = useState(false);

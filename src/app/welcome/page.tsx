@@ -230,7 +230,7 @@ export default function WelcomePage() {
             <p className="mt-2 text-base text-ink-muted dark:text-stone-400">
               {destination === '/discover'
                 ? 'Start with local places. Add a pet or business whenever you’re ready.'
-                : destination === '/family' ? 'Use the invited email. After confirming your account, reopen your private link to review Family access.'
+                : destination === '/family' ? 'If the invitation specifies an email, use that account. After confirming, reopen your private link if needed.'
                 : destination === '/connect' ? 'Use the invited email. After confirmation, return to this tab or reopen the private link to choose a pet.' : destination === '/invite'
                   ? 'Use your invited email. After confirmation return to the invitation to review the request.'
                   : destination === '/business'
