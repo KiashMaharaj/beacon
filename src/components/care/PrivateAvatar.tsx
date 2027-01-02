@@ -18,10 +18,7 @@ export async function portrait(file: File) {
   if (!(
     (file.type === 'image/png' &&
       [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => head[i] === n)) ||
-    (file.type === 'image/jpeg' &&
-      head[0] === 255 &&
-      head[1] === 216 &&
-      head[2] === 255)
+    (file.type === 'image/jpeg' && head[0] === 255 && head[1] === 216 && head[2] === 255)
   ))
     throw Error();
   const bitmap = await createImageBitmap(file);
@@ -34,17 +31,7 @@ export async function portrait(file: File) {
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, side, side);
-    ctx.drawImage(
-      bitmap,
-      (w - size) / 2,
-      (h - size) / 2,
-      size,
-      size,
-      0,
-      0,
-      side,
-      side,
-    );
+    ctx.drawImage(bitmap, (w - size) / 2, (h - size) / 2, size, size, 0, 0, side, side);
     const { data } = ctx.getImageData(0, 0, side, side);
     let rgb = '';
     for (let i = 0; i < data.length; i += 4)
@@ -53,6 +40,58 @@ export async function portrait(file: File) {
   } finally {
     bitmap.close();
   }
+}
+function usePortraitCanvas(
+  canvas: React.RefObject<HTMLCanvasElement | null>,
+  visible: string | null,
+) {
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!visible || !ctx) return;
+    const rgb = atob(visible),
+      image = ctx.createImageData(side, side);
+    for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
+      image.data[j] = rgb.charCodeAt(i);
+      image.data[j + 1] = rgb.charCodeAt(i + 1);
+      image.data[j + 2] = rgb.charCodeAt(i + 2);
+      image.data[j + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }, [visible, canvas]);
+}
+
+// One authenticated self lookup per view. Never request another member's portrait.
+export function useMyPortrait(userId: string) {
+  const [data, set] = useState<{ userId: string; pixels: string | null }>();
+  useEffect(() => {
+    let active = true;
+    if (userId)
+      setting('portrait')
+        .then((value) => {
+          if (active) set({ userId, pixels: result.parse(value).pixels });
+        })
+        .catch(() => {
+          if (active) set(undefined);
+        });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+  return data?.userId === userId ? data.pixels : null;
+}
+export function MyPortrait({ pixels }: { pixels: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  usePortraitCanvas(canvas, pixels);
+  return (
+    <canvas
+      aria-label="Your private profile picture"
+      role="img"
+      ref={canvas}
+      width={side}
+      height={side}
+      className="h-11 w-11 rounded-full"
+    />
+  );
 }
 export function PrivateAvatar({ name }: { name: string }) {
   const [pixels, show] = useState<string | null>(null);
@@ -83,19 +122,7 @@ export function PrivateAvatar({ name }: { name: string }) {
       current = false;
     };
   }, [attempt]);
-  useEffect(() => {
-    const ctx = canvas.current?.getContext('2d');
-    if (!visible || !ctx) return;
-    const rgb = atob(visible),
-      image = ctx.createImageData(side, side);
-    for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
-      image.data[j] = rgb.charCodeAt(i);
-      image.data[j + 1] = rgb.charCodeAt(i + 1);
-      image.data[j + 2] = rgb.charCodeAt(i + 2);
-      image.data[j + 3] = 255;
-    }
-    ctx.putImageData(image, 0, 0);
-  }, [visible]);
+  usePortraitCanvas(canvas, visible);
   async function choose(file: File) {
     wait(true);
     say('');
@@ -114,9 +141,7 @@ export function PrivateAvatar({ name }: { name: string }) {
     wait(true);
     say('');
     try {
-      show(
-        result.parse(await setting(draft ? 'save' : 'detach', draft)).pixels,
-      );
+      show(result.parse(await setting(draft ? 'save' : 'detach', draft)).pixels);
       preview(null);
       confirmRemoval(false);
       say(draft ? 'Private photo saved.' : 'Photo removed from your profile.');
@@ -134,9 +159,7 @@ export function PrivateAvatar({ name }: { name: string }) {
             <canvas
               ref={canvas}
               role="img"
-              aria-label={
-                draft ? 'Unsaved photo preview' : 'Your private profile picture'
-              }
+              aria-label={draft ? 'Unsaved photo preview' : 'Your private profile picture'}
               width={side}
               height={side}
               className="h-20 w-20 rounded-full"
@@ -182,8 +205,7 @@ export function PrivateAvatar({ name }: { name: string }) {
         <p>Your photo is private. Choose a JPEG or PNG up to 4 MB.</p>
         {pixels && (
           <p className="mt-2">
-            Changing or removing your photo keeps the previous copy in private
-            storage.
+            Changing or removing your photo keeps the previous copy in private storage.
           </p>
         )}
         <label className="relative mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-white font-bold text-harbor-900 ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-harbor-600">
@@ -201,9 +223,7 @@ export function PrivateAvatar({ name }: { name: string }) {
             }}
           />
         </label>
-        {removing && (
-          <p className="mt-3">Use your initials instead of this photo?</p>
-        )}
+        {removing && <p className="mt-3">Use your initials instead of this photo?</p>}
         {draft || removing ? (
           <div className="mt-3 flex flex-wrap gap-3">
             <button
@@ -244,9 +264,7 @@ export function PrivateAvatar({ name }: { name: string }) {
         )}
       </details>
       <p role="status" className="text-sm">
-        {busy
-          ? 'Checking photo…'
-          : message || (draft ? 'Save to use this photo.' : '')}
+        {busy ? 'Checking photo…' : message || (draft ? 'Save to use this photo.' : '')}
       </p>
       {message && /unavailable|unconfirmed/.test(message) && (
         <button

@@ -1,4 +1,6 @@
 'use client';
+import { useBeacon } from '@/lib/store';
+import { useMyPortrait } from '@/components/care/PrivateAvatar';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -32,6 +34,8 @@ export function Scope() {
   );
 }
 export function Tree({ owner }: { owner: string }) {
+  const {user}=useBeacon();
+  const pixels=useMyPortrait(owner);
   const [reload, refresh] = useState(0);
   const { data, failed } = useHousehold(reload);
   const [pets, setPets] = useState<Pet[]>();
@@ -88,7 +92,7 @@ export function Tree({ owner }: { owner: string }) {
     return (
       <Card key={g.id} className="space-y-3 p-4">
         <div className="flex items-center gap-3">
-          <Person label={g.label} />
+          <Person label={g.label} pixels={own ? null : pixels} />
           <div className="min-w-0 break-words">
             <strong>{own ? g.label : g.name}</strong>
             <p>
@@ -241,7 +245,7 @@ export function Tree({ owner }: { owner: string }) {
             </button>
             <div className="flex flex-wrap justify-center gap-3">
               <span className="grid justify-items-center">
-                <Person label="Y" />
+                <Person label={user.name || "You"} pixels={pixels} />
                 You · Owner
               </span>
               {data.members
