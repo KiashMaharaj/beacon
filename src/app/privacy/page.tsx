@@ -81,10 +81,17 @@ export default function PrivacyPage() {
       </Section>
       <Section title="Pet Family and treatment history">
         <p>
-          We store the family name, invited email, nickname, selected pets and invitation status.
-          When you choose a messaging or email app to share an invitation, that app receives
-          the private link. Beacon does not send the invitation automatically. Only the matching
-          confirmed account can accept it within seven days.
+          We store the family name, nickname, selected pets, invitation status and timestamps.
+          A new private link works once and expires after 24 hours. The first eligible person
+          who explicitly accepts with a confirmed account joins without further approval,
+          even if the link was forwarded. Share it only with the person you trust and intend
+          to invite. The family admin can cancel unused links or remove members. We keep
+          the link reference in your browser tab during sign-in and store only a hash of
+          the reference on our server. We use the accepting account’s email internally
+          to check identity and don’t show it in the family roster for these links.
+          Older email-specific invitations require the matching confirmed account and
+          expire after seven days. A messaging or email app receives the link only if you
+          choose to share it there. Beacon does not send invitations automatically.
         </p>
         <p>
           Your pet’s care record can include treatments, products, dates, notes and reminders.
