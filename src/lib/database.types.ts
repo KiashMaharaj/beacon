@@ -215,6 +215,7 @@ export interface Database {
     };
     Views: { [_ in never]: never };
     Functions: {
+      newsletter: {Args:{op:string;args:Json};Returns:Json};
       guest_report_preview: { Args: { target: string }; Returns: Json };
       manage_report_preview: { Args: { target: string; op: string; expected?: string; label?: string; region?: string; consent_v1?: boolean }; Returns: Json };
       events: {Args:{op:string;args:Json};Returns:Json};
